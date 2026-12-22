@@ -1,5 +1,7 @@
 package com.petito.lievestudio.presentation.numbering
 
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.numbering.ApplyRenamePlan
 import com.petito.lievestudio.application.numbering.BuildRenamePlan
@@ -35,12 +37,12 @@ import kotlinx.coroutines.launch
 import java.nio.file.Path
 import java.time.LocalDateTime
 
-val StartOrder.label: String
+val StartOrder.label: Localized
     get() = when (this) {
-        StartOrder.NAME -> "Nome (A–Z)"
-        StartOrder.CREATION_DATE -> "Data di creazione"
-        StartOrder.MODIFICATION_DATE -> "Data di modifica"
-        StartOrder.CAPTURE_DATE -> "Data di acquisizione"
+        StartOrder.NAME -> loc("Nome (A–Z)", "Name (A–Z)")
+        StartOrder.CREATION_DATE -> loc("Data di creazione", "Creation date")
+        StartOrder.MODIFICATION_DATE -> loc("Data di modifica", "Modification date")
+        StartOrder.CAPTURE_DATE -> loc("Data di acquisizione", "Capture date")
     }
 
 data class NumberingRowUi(
@@ -59,7 +61,7 @@ data class NumberingRowUi(
 
 data class RenameConfirmUi(
     val folderName: String,
-    val orderLabel: String,
+    val orderLabel: Localized,
     val changed: Int,
     val unchanged: Int,
     val revision: Long,
@@ -75,9 +77,9 @@ data class NumberingUiState(
     val rows: List<NumberingRowUi> = emptyList(),
     val changedCount: Int = 0,
     val unchangedCount: Int = 0,
-    val status: String = "",
+    val status: Localized = Localized.EMPTY,
     val statusKind: StatusKind = StatusKind.INFO,
-    val warnings: List<String> = emptyList(),
+    val warnings: List<Localized> = emptyList(),
     val canRename: Boolean = false,
     val canUndo: Boolean = false,
     val running: Boolean = false,
@@ -85,11 +87,11 @@ data class NumberingUiState(
     val undoConfirm: Int? = null,
     val pendingOrder: StartOrder? = null,
 ) {
-    val renameLabel: String get() = "Rinomina ${Format.files(changedCount)}"
+    val renameLabel: Localized get() = loc("Rinomina ", "Rename ") + Format.files(changedCount)
 }
 
 /**
- * Numera: sequenza unica 1..N di foto e video. Nessuna scrittura durante l'anteprima; il piano
+ * Rinomina: sequenza unica 1..N di foto e video. Nessuna scrittura durante l'anteprima; il piano
  * si ricalcola a ogni modifica e viene congelato solo alla conferma.
  */
 class NumberingController(
@@ -113,7 +115,7 @@ class NumberingController(
     private var plan: RenamePlan? = null
     private var resortAfterRename = false
     private var orderJob: Job? = null
-    private var lastResult: Pair<String, StatusKind>? = null
+    private var lastResult: Pair<Localized, StatusKind>? = null
 
     init {
         scope.launch {
@@ -127,9 +129,9 @@ class NumberingController(
         }
     }
 
-    override fun folderChangeWarning(): String? = when {
-        history.last.value != null -> "Cambiando cartella non potrai più annullare l'ultima rinomina."
-        _state.value.manualEdits -> "Le correzioni manuali dell'ordine in Numera andranno perse."
+    override fun folderChangeWarning(): Localized? = when {
+        history.last.value != null -> loc("Cambiando cartella non potrai più annullare l'ultima rinomina.", "If you change folder you can no longer undo the last rename.")
+        _state.value.manualEdits -> loc("Le correzioni manuali dell'ordine in Rinomina andranno perse.", "Your manual changes to the order in Rename will be lost.")
         else -> null
     }
 
@@ -163,7 +165,7 @@ class NumberingController(
         val confirm = _state.value.confirm
         if (confirm != null && confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show("La cartella è cambiata. Controlla la nuova anteprima.", MessageKind.WARNING)
+            messages.show(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."), MessageKind.WARNING)
         }
         rebuild()
     }
@@ -209,38 +211,48 @@ class NumberingController(
         }
     }
 
-    private fun statusFor(p: RenamePlan, snap: FolderSnapshot): Pair<String, StatusKind> {
+    private fun statusFor(p: RenamePlan, snap: FolderSnapshot): Pair<Localized, StatusKind> {
         return when {
-            snap.items.isEmpty() -> "Nessun file da numerare." to StatusKind.INFO
-            !snap.writable -> "Non posso scrivere in questa cartella." to StatusKind.ERROR
+            snap.items.isEmpty() -> loc("Nessun file da numerare.", "No files to number.") to StatusKind.INFO
+            !snap.writable -> loc("Non posso scrivere in questa cartella.", "Cannot write to this folder.") to StatusKind.ERROR
             p.conflicts.isNotEmpty() -> {
                 val n = p.conflicts.size
                 val text = if (p.conflicts.all { it is RenameConflict.OccupiedByForeign }) {
-                    if (n == 1) "1 nome è già occupato. Controlla le righe evidenziate."
-                    else "$n nomi sono già occupati. Controlla le righe evidenziate."
+                    if (n == 1) loc("1 nome è già occupato. Controlla le righe evidenziate.", "1 name is already taken. Check the highlighted rows.")
+                    else loc("$n nomi sono già occupati. Controlla le righe evidenziate.", "$n names are already taken. Check the highlighted rows.")
                 } else {
-                    "Conflitti di nome: " + p.conflicts.joinToString { it.targetName }
+                    loc("Conflitti di nome: ", "Name conflicts: ") + p.conflicts.joinToString { it.targetName }
                 }
                 text to StatusKind.ERROR
             }
             lastResult != null -> lastResult!!
-            p.changedCount == 0 -> "Tutti i nomi sono già corretti." to StatusKind.OK
-            else -> "Nessun conflitto di nome" to StatusKind.OK
+            p.changedCount == 0 -> loc("Tutti i nomi sono già corretti.", "All names are already correct.") to StatusKind.OK
+            else -> loc("Nessun conflitto di nome", "No name conflicts") to StatusKind.OK
         }
     }
 
-    private fun warningsFor(snap: FolderSnapshot, missingKeys: Int): List<String> {
-        val out = mutableListOf<String>()
+    private fun warningsFor(snap: FolderSnapshot, missingKeys: Int): List<Localized> {
+        val out = mutableListOf<Localized>()
         val byBase = snap.items.groupBy { it.baseName.lowercase() }
         val livePairs = byBase.values.count { g -> g.any { it.kind == MediaKind.PHOTO } && g.any { it.kind == MediaKind.VIDEO } }
         if (livePairs > 0) {
-            out += "$livePairs possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare."
+            out += loc(
+                "$livePairs possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare.",
+                "$livePairs possible Live Photo${if (livePairs == 1) "" else "s"} (photo and video with the same name): renaming may break the match by name.",
+            )
         }
         val sidecars = snap.excluded.count { it.reason == ExclusionReason.SIDECAR }
-        if (sidecars > 0) out += if (sidecars == 1) "1 file ausiliario (XMP/AAE) non verrà rinominato né modificato." else "$sidecars file ausiliari (XMP/AAE) non verranno rinominati né modificati."
+        if (sidecars > 0) out += if (sidecars == 1) {
+            loc("1 file ausiliario (XMP/AAE) non verrà rinominato né modificato.", "1 sidecar file (XMP/AAE) will not be renamed or modified.")
+        } else {
+            loc("$sidecars file ausiliari (XMP/AAE) non verranno rinominati né modificati.", "$sidecars sidecar files (XMP/AAE) will not be renamed or modified.")
+        }
         val compressed = snap.items.count { it.isCompressedCopy }
-        if (compressed > 0) out += "La sequenza include ${if (compressed == 1) "1 copia compressa" else "$compressed copie compresse"}."
-        if (missingKeys > 0) out += "${Format.files(missingKeys)} senza data: in coda, evidenziati."
+        if (compressed > 0) out += loc(
+            "La sequenza include ${if (compressed == 1) "1 copia compressa" else "$compressed copie compresse"}.",
+            "The sequence includes ${if (compressed == 1) "1 compressed copy" else "$compressed compressed copies"}.",
+        )
+        if (missingKeys > 0) out += Format.files(missingKeys) + loc(" senza data: in coda, evidenziati.", " without a date: placed last and highlighted.")
         return out
     }
 
@@ -319,7 +331,7 @@ class NumberingController(
         val snap = snapshot ?: return
         if (!p.canApply) return
         _state.update {
-            it.copy(confirm = RenameConfirmUi(snap.folderName, if (it.manualEdits) "Manuale" else it.order.label, p.changedCount, p.unchangedCount, snap.revision))
+            it.copy(confirm = RenameConfirmUi(snap.folderName, if (it.manualEdits) loc("Manuale", "Manual") else it.order.label, p.changedCount, p.unchangedCount, snap.revision))
         }
     }
 
@@ -330,7 +342,7 @@ class NumberingController(
         val confirm = _state.value.confirm ?: return
         if (confirm.revision != p.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show("La cartella è cambiata. Controlla la nuova anteprima.", MessageKind.WARNING)
+            messages.show(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."), MessageKind.WARNING)
             return
         }
         _state.update { it.copy(confirm = null, running = true, canRename = false, canUndo = false) }
@@ -340,7 +352,7 @@ class NumberingController(
                 applyPlan(p)
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
-                RenameOutcome.Blocked("Un'altra operazione è in corso.")
+                RenameOutcome.Blocked(loc("Un'altra operazione è in corso.", "Another operation is in progress."))
             }
             report(outcome, undo = false)
         }
@@ -359,7 +371,7 @@ class NumberingController(
                 undoLast()
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
-                RenameOutcome.Blocked("Un'altra operazione è in corso.")
+                RenameOutcome.Blocked(loc("Un'altra operazione è in corso.", "Another operation is in progress."))
             }
             report(outcome, undo = true)
         }
@@ -369,19 +381,27 @@ class NumberingController(
         lastResult = when (outcome) {
             is RenameOutcome.Success -> {
                 val text = if (undo) {
-                    "Ripristinati i nomi precedenti di ${Format.files(outcome.renamedCount)}."
+                    loc("Ripristinati i nomi precedenti di ", "Previous names restored for ") + Format.files(outcome.renamedCount) + "."
                 } else {
-                    "Rinominati ${Format.files(outcome.renamedCount)}." +
-                        if (outcome.unchangedCount > 0) " ${outcome.unchangedCount} ${if (outcome.unchangedCount == 1) "era già corretto" else "erano già corretti"}." else ""
+                    loc("Rinominati ", "Renamed ") + Format.files(outcome.renamedCount) + "." +
+                        if (outcome.unchangedCount > 0) {
+                            loc(
+                                " ${outcome.unchangedCount} ${if (outcome.unchangedCount == 1) "era già corretto" else "erano già corretti"}.",
+                                " ${outcome.unchangedCount} ${if (outcome.unchangedCount == 1) "was" else "were"} already correct.",
+                            )
+                        } else {
+                            Localized.EMPTY
+                        }
                 }
                 text to StatusKind.OK
             }
             is RenameOutcome.Stale -> { resortAfterRename = false; outcome.reason to StatusKind.WARNING }
             is RenameOutcome.Blocked -> { resortAfterRename = false; outcome.reason to StatusKind.ERROR }
             is RenameOutcome.RolledBack ->
-                "Rinomina non riuscita (${outcome.cause}). Tutti i nomi di partenza sono stati ripristinati." to StatusKind.ERROR
+                loc("Rinomina non riuscita (", "Rename failed (") + outcome.cause +
+                    loc("). Tutti i nomi di partenza sono stati ripristinati.", "). All starting names were restored.") to StatusKind.ERROR
             is RenameOutcome.PartiallyRestored ->
-                ("Ripristino incompleto. Alcuni file hanno ancora nomi temporanei: " +
+                (loc("Ripristino incompleto. Alcuni file hanno ancora nomi temporanei: ", "Recovery incomplete. Some files still have temporary names: ") +
                     outcome.residual.joinToString { "${it.currentName} → ${it.originalName}" }) to StatusKind.ERROR
         }
         _state.update { it.copy(running = false) }

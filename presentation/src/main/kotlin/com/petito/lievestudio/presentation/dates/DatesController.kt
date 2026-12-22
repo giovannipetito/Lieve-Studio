@@ -1,5 +1,10 @@
 package com.petito.lievestudio.presentation.dates
 
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.joinLocalized
+import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.dates.ApplyDates
 import com.petito.lievestudio.application.dates.DateFileStatus
 import com.petito.lievestudio.application.dates.DatesOutcome
@@ -61,7 +66,7 @@ data class DateRowUi(
     val timeError: Boolean,
     val fromError: Boolean,
     val toError: Boolean,
-    val messages: List<String>,
+    val messages: List<Localized>,
     val matches: Int?,
     /** Con ALL: solo data e ora della prima riga restano attive. */
     val dateTimeEnabled: Boolean,
@@ -75,11 +80,11 @@ data class DatePreviewRow(
     val path: Path,
     val kind: MediaKind,
     val thumbnailKey: String,
-    val current: String,
+    val current: Localized,
     val currentSource: String?,
     val fileModified: String?,
-    val next: String,
-    val warning: String?,
+    val next: Localized,
+    val warning: Localized?,
     val blocking: Boolean,
     val excluded: Boolean,
 )
@@ -87,18 +92,18 @@ data class DatePreviewRow(
 data class DatesConfirmUi(
     val folderName: String,
     val count: Int,
-    val ranges: List<String>,
+    val ranges: List<Localized>,
     val excluded: Int,
-    val zone: String,
+    val zone: Localized,
     val revision: Long,
 )
 
 data class DatesProgressUi(val done: Int, val total: Int, val current: String?)
 
 data class DatesResultUi(
-    val summary: String,
-    val details: List<String>,
-    val log: String,
+    val summary: Localized,
+    val details: List<Localized>,
+    val log: Localized,
     val kind: MessageKind,
 )
 
@@ -110,9 +115,9 @@ data class DatesUiState(
     val selectedCount: Int = 0,
     val nonNumericCount: Int = 0,
     val allIncomplete: Boolean = false,
-    val notices: List<String> = emptyList(),
-    val blockingText: String? = null,
-    val zoneLabel: String = "",
+    val notices: List<Localized> = emptyList(),
+    val blockingText: Localized? = null,
+    val zoneLabel: Localized = Localized.EMPTY,
     val needsOverlapChoice: Boolean = false,
     val overlapChoice: OverlapChoice? = null,
     val canApply: Boolean = false,
@@ -123,7 +128,7 @@ data class DatesUiState(
     val progress: DatesProgressUi? = null,
     val result: DatesResultUi? = null,
 ) {
-    val applyLabel: String get() = "Aggiorna ${Format.files(selectedCount)}"
+    val applyLabel: Localized get() = loc("Aggiorna ", "Update ") + Format.files(selectedCount)
 }
 
 /**
@@ -171,10 +176,10 @@ class DatesController(
 
     private fun initialRow() = DateRowInput(nextId++, today().format(Format.DATE), "12:00", "", "")
 
-    override fun folderChangeWarning(): String? {
+    override fun folderChangeWarning(): Localized? {
         val r = rows
         val pristine = !allMode && r.size == 1 && r[0].fromText.isBlank() && r[0].toText.isBlank() && r[0].timeText == "12:00"
-        return if (pristine) null else "Gli intervalli inseriti in Date e orari verranno azzerati."
+        return if (pristine) null else loc("Gli intervalli inseriti in Date e orari verranno azzerati.", "The ranges entered in Dates and times will be cleared.")
     }
 
     override fun cancelSafely() = cancelRun()
@@ -193,7 +198,7 @@ class DatesController(
         val confirm = _state.value.confirm
         if (confirm != null && confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show("La cartella è cambiata. Controlla la nuova anteprima.", MessageKind.WARNING)
+            messages.show(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."), MessageKind.WARNING)
         }
         metadata = details.peek(snap) ?: emptyMap()
         recompute()
@@ -309,22 +314,35 @@ class DatesController(
         plan = p
         val indexOf = rows.mapIndexed { i, r -> RuleId(r.id) to i + 1 }.toMap()
         val previewRows = buildPreview(snap, p)
-        val notices = mutableListOf<String>()
+        val notices = mutableListOf<Localized>()
         if (p.nonNumericCount > 0) {
-            notices += if (p.nonNumericCount == 1) "1 file non ha un nome numerico. Controlla l'elenco."
-            else "${p.nonNumericCount} file non hanno un nome numerico. Controlla l'elenco."
+            notices += if (p.nonNumericCount == 1) loc("1 file non ha un nome numerico. Controlla l'elenco.", "1 file does not have a numeric name. Check the list.")
+            else loc("${p.nonNumericCount} file non hanno un nome numerico. Controlla l'elenco.", "${p.nonNumericCount} files do not have a numeric name. Check the list.")
         }
         if (p.assignments.any { DateWarning.DUPLICATE_NUMBER in it.warnings }) {
-            notices += "Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante."
+            notices += loc(
+                "Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante.",
+                "Some numbers are duplicated (e.g. 3.JPG and 3.MOV, or 3 and 003): they will get the same date and time.",
+            )
         }
         p.issues.filterIsInstance<RuleIssue.NoMatches>().forEach {
-            notices += "L'intervallo ${indexOf[it.ruleId]} non corrisponde a nessun file."
+            notices += loc("L'intervallo ${indexOf[it.ruleId]} non corrisponde a nessun file.", "Range ${indexOf[it.ruleId]} does not match any file.")
         }
         val blocking = when {
-            p.allModeIncomplete -> "ALL non può coprire tutti i file compatibili: ${p.nonNumericCount} senza nome numerico. " +
-                "Vai a Numera per numerarli oppure usa gli intervalli."
-            p.hasGap -> "Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario."
-            p.needsOverlapChoice -> "Un orario cade nell'ora ripetuta per il ritorno all'ora solare: scegli quale offset usare."
+            p.allModeIncomplete -> loc(
+                "ALL non può coprire tutti i file compatibili: ${p.nonNumericCount} senza nome numerico. " +
+                    "Vai a Rinomina per numerarli oppure usa gli intervalli.",
+                "ALL cannot cover every compatible file: ${p.nonNumericCount} without a numeric name. " +
+                    "Go to Rename to number them, or use ranges.",
+            )
+            p.hasGap -> loc(
+                "Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario.",
+                "A time falls in the hour skipped when daylight saving time starts. Choose another time.",
+            )
+            p.needsOverlapChoice -> loc(
+                "Un orario cade nell'ora ripetuta per il ritorno all'ora solare: scegli quale offset usare.",
+                "A time falls in the hour repeated when daylight saving time ends: choose which offset to use.",
+            )
             else -> null
         }
         _state.update {
@@ -346,9 +364,9 @@ class DatesController(
         }
     }
 
-    private fun zoneLabel(zone: ZoneId): String {
+    private fun zoneLabel(zone: ZoneId): Localized {
         val offset = zone.rules.getOffset(java.time.Instant.now())
-        return "Fuso orario: ${zone.id} (UTC${offset.id.replace("Z", "+00:00")})"
+        return loc("Fuso orario: ", "Time zone: ") + "${zone.id} (UTC${offset.id.replace("Z", "+00:00")})"
     }
 
     private fun rowUi(rules: List<DateRuleInput>, issues: List<RuleIssue>, matches: Map<RuleId, Int>): List<DateRowUi> {
@@ -360,11 +378,14 @@ class DatesController(
             val overlaps = mine.filterIsInstance<RuleIssue.Overlap>()
             val inverted = mine.any { it is RuleIssue.Inverted }
             val messages = buildList {
-                if (bad(RuleField.DATE)) add("Data non valida: usa GG/MM/AAAA.")
-                if (bad(RuleField.TIME)) add("Ora non valida: usa HH:mm (24 ore).")
-                if (bad(RuleField.FROM) || bad(RuleField.TO)) add("Gli estremi devono essere numeri interi non negativi.")
-                if (inverted) add("Da deve essere minore o uguale ad A.")
-                overlaps.forEach { add("Il numero ${it.number} appare negli intervalli ${indexOf[it.ruleId]} e ${indexOf[it.otherRuleId]}.") }
+                if (bad(RuleField.DATE)) add(loc("Data non valida: usa GG/MM/AAAA.", "Invalid date: use DD/MM/YYYY."))
+                if (bad(RuleField.TIME)) add(loc("Ora non valida: usa HH:mm (24 ore).", "Invalid time: use HH:mm (24-hour)."))
+                if (bad(RuleField.FROM) || bad(RuleField.TO)) add(loc("Gli estremi devono essere numeri interi non negativi.", "Range limits must be non-negative whole numbers."))
+                if (inverted) add(loc("Da deve essere minore o uguale ad A.", "From must be less than or equal to To."))
+                overlaps.forEach { add(loc(
+                    "Il numero ${it.number} appare negli intervalli ${indexOf[it.ruleId]} e ${indexOf[it.otherRuleId]}.",
+                    "Number ${it.number} appears in ranges ${indexOf[it.ruleId]} and ${indexOf[it.otherRuleId]}.",
+                )) }
             }
             val first = i == 0
             DateRowUi(
@@ -388,10 +409,10 @@ class DatesController(
         p.assignments.forEach { a ->
             val meta = metadata[snap.pathOf(a.item)]
             val warning = when {
-                DateWarning.OUT_OF_RANGE in a.warnings -> "Data fuori dal dominio supportato"
-                DateWarning.DST_GAP in a.warnings -> "Ora inesistente (ora legale)"
-                DateWarning.DST_OVERLAP in a.warnings -> "Ora ripetuta: offset " + (a.offset?.id ?: "da scegliere")
-                DateWarning.DUPLICATE_NUMBER in a.warnings -> "Numero duplicato"
+                DateWarning.OUT_OF_RANGE in a.warnings -> loc("Data fuori dal dominio supportato", "Date outside the supported range")
+                DateWarning.DST_GAP in a.warnings -> loc("Ora inesistente (ora legale)", "Non-existent time (daylight saving)")
+                DateWarning.DST_OVERLAP in a.warnings -> loc("Ora ripetuta: offset ", "Repeated hour: offset ") + (a.offset?.id?.let(::raw) ?: loc("da scegliere", "to be chosen"))
+                DateWarning.DUPLICATE_NUMBER in a.warnings -> loc("Numero duplicato", "Duplicate number")
                 else -> null
             }
             out += DatePreviewRow(
@@ -403,7 +424,7 @@ class DatesController(
                 current = currentText(meta),
                 currentSource = meta?.captureSource,
                 fileModified = meta?.fileModifyDate,
-                next = a.target?.let { Format.dateTime(it) } ?: "—",
+                next = raw(a.target?.let { Format.dateTime(it) } ?: "—"),
                 warning = warning,
                 blocking = a.blocking,
                 excluded = false,
@@ -421,8 +442,8 @@ class DatesController(
                 current = currentText(meta),
                 currentSource = meta?.captureSource,
                 fileModified = meta?.fileModifyDate,
-                next = "Escluso",
-                warning = if (e.reason == DateExclusionReason.NOT_NUMERIC) "Nome non numerico" else "Numero fuori dominio",
+                next = loc("Escluso", "Excluded"),
+                warning = if (e.reason == DateExclusionReason.NOT_NUMERIC) loc("Nome non numerico", "Non-numeric name") else loc("Numero fuori dominio", "Number out of range"),
                 blocking = p.allMode,
                 excluded = true,
             )
@@ -430,11 +451,11 @@ class DatesController(
         return out
     }
 
-    private fun currentText(meta: MetadataSnapshot?): String = when {
-        meta == null -> if (_state.value.metadataLoading) "Lettura…" else "Non disponibile"
-        meta.captureDate != null -> Format.dateTime(meta.captureDate!!)
-        meta.error != null -> "Non disponibile"
-        else -> "Non disponibile"
+    private fun currentText(meta: MetadataSnapshot?): Localized = when {
+        meta == null -> if (_state.value.metadataLoading) loc("Lettura…", "Reading…") else loc("Non disponibile", "Not available")
+        meta.captureDate != null -> raw(Format.dateTime(meta.captureDate!!))
+        meta.error != null -> loc("Non disponibile", "Not available")
+        else -> loc("Non disponibile", "Not available")
     }
 
     // ------------------------------------------------------------ Esecuzione
@@ -445,9 +466,9 @@ class DatesController(
         if (!p.canApply) return
         val ranges = if (allMode) {
             val r = rows.first()
-            listOf("ALL · ${r.dateText} ${r.timeText}")
+            listOf(raw("ALL · ${r.dateText} ${r.timeText}"))
         } else {
-            rows.mapIndexed { i, r -> "Intervallo ${i + 1}: ${r.fromText}–${r.toText} · ${r.dateText} ${r.timeText}" }
+            rows.mapIndexed { i, r -> loc("Intervallo", "Range") + " ${i + 1}: ${r.fromText}–${r.toText} · ${r.dateText} ${r.timeText}" }
         }
         _state.update {
             it.copy(
@@ -465,7 +486,7 @@ class DatesController(
         val confirm = _state.value.confirm ?: return
         if (confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show("La cartella è cambiata. Controlla la nuova anteprima.", MessageKind.WARNING)
+            messages.show(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."), MessageKind.WARNING)
             return
         }
         cancelFlag.set(false)
@@ -476,7 +497,7 @@ class DatesController(
                     _state.update { it.copy(progress = DatesProgressUi(pr.done, pr.total, pr.currentFile)) }
                 }
             } catch (e: OperationBusyException) {
-                DatesOutcome(emptyList(), false, "Un'altra operazione è in corso.", "")
+                DatesOutcome(emptyList(), false, loc("Un'altra operazione è in corso.", "Another operation is in progress."), Localized.EMPTY)
             }
             _state.update { it.copy(running = false, cancelling = false, progress = null, result = resultUi(outcome)) }
             recompute()
@@ -490,10 +511,11 @@ class DatesController(
         _state.update { it.copy(cancelling = true) }
     }
 
-    fun copyLog() {
-        val log = _state.value.result?.let { r -> (listOf(r.summary) + r.details + listOf("", r.log)).joinToString("\n") } ?: return
-        clipboard.copy(log)
-        messages.show("Registro copiato. Può contenere nomi di file e percorsi personali.", MessageKind.INFO)
+    /** Copia il registro nella lingua mostrata a schermo. */
+    fun copyLog(language: Language) {
+        val log = _state.value.result?.let { r -> (listOf(r.summary) + r.details + listOf(Localized.EMPTY, r.log)).joinLocalized("\n") } ?: return
+        clipboard.copy(log[language])
+        messages.show(loc("Registro copiato. Può contenere nomi di file e percorsi personali.", "Log copied. It may contain personal file names and paths."), MessageKind.INFO)
     }
 
     fun dismissResult() = _state.update { it.copy(result = null) }
@@ -506,24 +528,25 @@ class DatesController(
         val errors = o.count(DateFileStatus.ERROR)
         val notDone = o.count(DateFileStatus.NOT_PROCESSED)
         val parts = buildList {
-            add("$updated ${if (updated == 1) "aggiornato" else "aggiornati"}")
-            if (already > 0) add("$already già ${if (already == 1) "corretto" else "corretti"}")
-            if (partial > 0) add("$partial ${if (partial == 1) "parziale" else "parziali"}")
-            if (errors > 0) add("$errors con errore")
-            if (notDone > 0) add("$notDone non ${if (notDone == 1) "elaborato" else "elaborati"}")
+            add(loc("$updated ${if (updated == 1) "aggiornato" else "aggiornati"}", "$updated updated"))
+            if (already > 0) add(loc("$already già ${if (already == 1) "corretto" else "corretti"}", "$already already correct"))
+            if (partial > 0) add(loc("$partial ${if (partial == 1) "parziale" else "parziali"}", "$partial partial"))
+            if (errors > 0) add(loc("$errors con errore", "$errors failed"))
+            if (notDone > 0) add(loc("$notDone non ${if (notDone == 1) "elaborato" else "elaborati"}", "$notDone not processed"))
         }
-        val summary = parts.joinToString(", ") + "." + if (o.cancelled) " Operazione annullata: le date già scritte restano." else ""
+        val summary = parts.joinLocalized(", ") + "." +
+            if (o.cancelled) loc(" Operazione annullata: le date già scritte restano.", " Operation cancelled: dates already written are kept.") else Localized.EMPTY
         val details = o.results.filter { it.status != DateFileStatus.UPDATED && it.status != DateFileStatus.EXCLUDED || it.message != null }
             .map { r ->
                 val label = when (r.status) {
-                    DateFileStatus.UPDATED -> "aggiornato"
-                    DateFileStatus.ALREADY_CORRECT -> "già corretto"
-                    DateFileStatus.EXCLUDED -> "escluso"
-                    DateFileStatus.ERROR -> "errore"
-                    DateFileStatus.PARTIAL -> "parziale"
-                    DateFileStatus.NOT_PROCESSED -> "non elaborato"
+                    DateFileStatus.UPDATED -> loc("aggiornato", "updated")
+                    DateFileStatus.ALREADY_CORRECT -> loc("già corretto", "already correct")
+                    DateFileStatus.EXCLUDED -> loc("escluso", "excluded")
+                    DateFileStatus.ERROR -> loc("errore", "error")
+                    DateFileStatus.PARTIAL -> loc("parziale", "partial")
+                    DateFileStatus.NOT_PROCESSED -> loc("non elaborato", "not processed")
                 }
-                "${r.fileName}: $label" + (r.message?.let { " — $it" } ?: "")
+                raw("${r.fileName}: ") + label + (r.message?.let { raw(" — ") + it } ?: Localized.EMPTY)
             }
         val kind = when {
             errors > 0 || partial > 0 -> MessageKind.ERROR

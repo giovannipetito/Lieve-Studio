@@ -1,5 +1,8 @@
 package com.petito.lievestudio.infrastructure.process
 
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.LocalizedError
+import com.petito.lievestudio.domain.text.Localized
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -29,7 +32,7 @@ sealed interface ProcessEvent {
     data class Exit(val code: Int) : ProcessEvent
 }
 
-class ProcessStartException(message: String, cause: Throwable?) : Exception(message, cause)
+class ProcessStartException(override val text: Localized, cause: Throwable?) : Exception(text.it, cause), LocalizedError
 
 /**
  * Avvio di eseguibili locali senza shell: argomenti sempre distinti, nessuna concatenazione,
@@ -45,7 +48,7 @@ class ProcessRunner(
             .redirectInput(ProcessBuilder.Redirect.from(nullDevice()))
             .start()
     } catch (e: Exception) {
-        throw ProcessStartException("Impossibile avviare ${command.firstOrNull()}: ${e.message}", e)
+        throw ProcessStartException(loc("Impossibile avviare ${command.firstOrNull()}: ${e.message}", "Cannot start ${command.firstOrNull()}: ${e.message}"), e)
     }
 
     /** Esegue e raccoglie l'output (limitato). Timeout solo per le sonde, mai per le codifiche. */

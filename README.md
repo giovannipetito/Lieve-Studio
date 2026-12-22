@@ -1,16 +1,19 @@
 # Lieve Studio
 
-*Organizza. Ricorda. Libera.*
+*Organizza. Ricorda. Riduci.*
 
 App desktop per macOS (12 Monterey o successivo, Intel e Apple Silicon) e Windows 11 x64 che,
 su una cartella di foto e video:
 
-- **Numera** i file nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
+- **Rinomina** i file con numeri progressivi nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
   con riordino manuale e annullamento dell'ultima rinomina;
 - **imposta Date e orari** nei metadati (data + ora di base + numero del file in minuti,
   per intervalli o per tutti i file);
 - **Comprime** i video in HEVC (CRF 26, preset Medium o Slow) creando una copia, senza
   mai toccare l'originale.
+
+Interfaccia in italiano (predefinita) e inglese, tema chiaro e scuro: si scelgono dall'ingranaggio in alto
+a destra e restano salvati.
 
 Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 
@@ -18,7 +21,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 
 | Modulo | Contenuto |
 |---|---|
-| `:domain` | Regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
+| `:domain` | Testi nelle due lingue (`Localized`) e regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
 | `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
 | `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, registro su disco, miniature, preferenze |
 | `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
@@ -30,7 +33,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 ## Requisiti
 
 - JDK 17 o successivo (Gradle scarica il toolchain se manca).
-- Per usare Numera non serve altro; Date e Comprimi richiedono gli strumenti esterni (sotto).
+- Per usare Rinomina non serve altro; Date e Comprimi richiedono gli strumenti esterni (sotto).
 
 ## Strumenti esterni (FFmpeg, FFprobe, ExifTool)
 
@@ -66,6 +69,11 @@ Test end-to-end su una **copia** di una cartella di prova e rendering delle sche
 ./gradlew :desktopApp:test -Plieve.fixture=/cartella/di/prova \
   -Plieve.resourcesDir="desktopApp/build/compose/binaries/main/app/Lieve Studio.app/Contents/app/resources"
 ```
+
+## Testi e lingue
+
+Ogni testo per l'utente ha le due versioni affiancate: `tr("…", "…")` nelle schermate, `loc("…", "…")`
+negli altri moduli. Stati ed esiti conservano entrambe, quindi il cambio lingua è immediato.
 
 ## Pacchetti
 

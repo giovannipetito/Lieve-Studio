@@ -129,3 +129,22 @@ class ToolLocatorTest {
         assertNull(found)
     }
 }
+
+class PreferencesTest {
+    /** Tema e lingua si salvano in modo indipendente; un valore sconosciuto equivale a nessuna scelta. */
+    @Test
+    fun languageRoundTrip() {
+        val node = java.util.prefs.Preferences.userRoot().node("com/petito/lievestudio-test-${java.util.UUID.randomUUID()}")
+        try {
+            val store = com.petito.lievestudio.infrastructure.preferences.JavaPreferencesStore(node)
+            assertEquals(null, store.readLanguage())
+            store.writeLanguage(com.petito.lievestudio.domain.text.Language.EN).getOrThrow()
+            assertEquals(com.petito.lievestudio.domain.text.Language.EN, store.readLanguage())
+            assertEquals(null, store.readTheme())
+            node.put("language", "XX")
+            assertEquals(null, store.readLanguage())
+        } finally {
+            node.removeNode()
+        }
+    }
+}

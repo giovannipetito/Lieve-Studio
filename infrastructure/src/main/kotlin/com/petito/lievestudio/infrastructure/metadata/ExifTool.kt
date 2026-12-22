@@ -1,5 +1,8 @@
 package com.petito.lievestudio.infrastructure.metadata
 
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.domain.text.localizedText
+import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.application.port.ExternalTool
 import com.petito.lievestudio.application.port.MetadataReader
 import com.petito.lievestudio.application.port.MetadataSnapshot
@@ -156,14 +159,22 @@ class ExifToolMetadataWriter(
         val res = try {
             runExifTool(locator, runner, ExifToolArgs.writeDates(file, exifValue), timeoutMillis = 5 * 60_000L)
         } catch (e: Exception) {
-            return MetadataWriteResult(-1, emptyList(), e.message ?: "ExifTool non risponde", "")
-        } ?: return MetadataWriteResult(-1, emptyList(), "ExifTool non è disponibile in questa installazione.", "")
+            return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: loc("ExifTool non risponde", "ExifTool is not responding"), "")
+        } ?: return MetadataWriteResult(
+            -1, emptyList(),
+            loc("ExifTool non è disponibile in questa installazione.", "ExifTool is not available in this installation."), "",
+        )
         val (code, streams) = res
         val (stdout, stderr) = streams
         val lines = (stdout.lines() + stderr.lines()).map { it.trim() }.filter { it.isNotEmpty() }
         val warnings = lines.filter { it.startsWith("Warning") }
         val error = lines.firstOrNull { it.startsWith("Error") }
             ?: lines.firstOrNull { it.contains("weren't updated due to errors") }
-        return MetadataWriteResult(code, warnings, if (code != 0 && error == null) "ExifTool ha restituito il codice $code" else error, lines.joinToString("\n"))
+        val message = if (code != 0 && error == null) {
+            loc("ExifTool ha restituito il codice $code", "ExifTool returned code $code")
+        } else {
+            error?.let(::raw)
+        }
+        return MetadataWriteResult(code, warnings, message, lines.joinToString("\n"))
     }
 }

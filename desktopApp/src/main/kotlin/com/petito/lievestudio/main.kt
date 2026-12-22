@@ -30,6 +30,9 @@ import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.HostPlatform
 import com.petito.lievestudio.application.port.OsFamily
 import com.petito.lievestudio.application.port.ThemePreference
+import androidx.compose.runtime.remember
+import com.petito.lievestudio.domain.text.Language
+import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.di.MainWindowScope
 import com.petito.lievestudio.di.WindowFrameHolder
 import com.petito.lievestudio.di.appModules
@@ -47,6 +50,7 @@ import com.petito.lievestudio.ui.window.MainContent
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.awt.Dimension
+import java.util.Locale
 import java.awt.GraphicsEnvironment
 
 fun main(args: Array<String>) {
@@ -105,19 +109,22 @@ fun main(args: Array<String>) {
             }
             LaunchedEffect(ui.exitNow) { if (ui.exitNow) exit() }
 
+            val lang = ui.language
+            // Testi e calendario dei componenti di sistema (selettore data, menu contestuali) nella stessa lingua.
+            remember(lang) { Locale.setDefault(if (lang == Language.EN) Locale.UK else Locale.ITALY) }
             val primary = host.os == OsFamily.MAC
             MenuBar {
                 Menu("File", mnemonic = 'F') {
-                    Item("Apri cartella…", shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
-                    Item("Aggiorna cartella", shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), onClick = controller::refresh)
+                    Item(loc("Apri cartella…", "Open folder…")[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
+                    Item(loc("Aggiorna cartella", "Refresh folder")[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), onClick = controller::refresh)
                 }
-                Menu("Vista", mnemonic = 'V') {
-                    Item("Numera", shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.NUMBERING) }
-                    Item("Date e orari", shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.DATES) }
-                    Item("Comprimi", shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.COMPRESS) }
+                Menu(loc("Vista", "View")[lang], mnemonic = 'V') {
+                    Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.NUMBERING) }
+                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.DATES) }
+                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.COMPRESS) }
                     Separator()
-                    Item("Tema chiaro") { controller.setTheme(ThemePreference.LIGHT) }
-                    Item("Tema scuro") { controller.setTheme(ThemePreference.DARK) }
+                    Item(loc("Tema chiaro", "Light theme")[lang]) { controller.setTheme(ThemePreference.LIGHT) }
+                    Item(loc("Tema scuro", "Dark theme")[lang]) { controller.setTheme(ThemePreference.DARK) }
                 }
             }
 
@@ -136,7 +143,7 @@ fun main(args: Array<String>) {
                         compress = compress,
                         copyText = { text ->
                             clipboard.copy(text)
-                            messages.show("Percorso copiato.")
+                            messages.show(loc("Percorso copiato.", "Path copied."))
                         },
                         leadingInset = 0.dp,
                         // Mac: la testata sta sotto la barra del titolo trasparente, quindi ne assume i
@@ -161,11 +168,11 @@ fun main(args: Array<String>) {
 private const val MIN_WIDTH = 760
 private const val MIN_HEIGHT = 560
 
-/** 920 × 680 dp iniziali (layout compatto), limitati allo spazio disponibile. */
+/** 920 × 710 dp iniziali (layout compatto), limitati allo spazio disponibile. */
 private fun initialSize(): DpSize {
     val bounds = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
     val w = bounds?.width?.coerceAtMost(920) ?: 920
-    val h = bounds?.height?.coerceAtMost(680) ?: 680
+    val h = bounds?.height?.coerceAtMost(710) ?: 710
     return DpSize(w.dp, h.dp)
 }
 

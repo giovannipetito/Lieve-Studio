@@ -1,5 +1,7 @@
 package com.petito.lievestudio.infrastructure.filesystem
 
+import com.petito.lievestudio.domain.text.localizedText
+import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.application.port.FileOperationException
 import com.petito.lievestudio.application.port.FileOperations
 import com.petito.lievestudio.application.port.FileTimeResult
@@ -48,7 +50,7 @@ class NioFileOperations(private val io: CoroutineDispatcher) : FileOperations {
      */
     override suspend fun moveNoReplace(from: Path, to: Path) = withContext(io) {
         if (Files.exists(to, LinkOption.NOFOLLOW_LINKS)) {
-            throw FileOperationException("${to.fileName} esiste già", FileOperationException.Kind.ALREADY_EXISTS)
+            throw FileOperationException(loc("${to.fileName} esiste già", "${to.fileName} already exists"), FileOperationException.Kind.ALREADY_EXISTS)
         }
         try {
             Files.move(from, to)
@@ -122,11 +124,11 @@ class NioFileTimeWriter(private val io: CoroutineDispatcher) : FileTimeWriter {
             val delta = kotlin.math.abs(readBack.toEpochMilli() - instant.toEpochMilli())
             when {
                 delta == 0L -> FileTimeResult(true, null, null)
-                delta <= 2000L -> FileTimeResult(true, null, "Il volume registra la data di modifica con precisione ridotta.")
-                else -> FileTimeResult(false, "La data di modifica letta non coincide ($readBack).", null)
+                delta <= 2000L -> FileTimeResult(true, null, loc("Il volume registra la data di modifica con precisione ridotta.", "The volume stores the modification date with reduced precision."))
+                else -> FileTimeResult(false, loc("La data di modifica letta non coincide ($readBack).", "The modification date read back does not match ($readBack)."), null)
             }
         } catch (e: IOException) {
-            FileTimeResult(false, e.message ?: "Impossibile impostare le date del file.", null)
+            FileTimeResult(false, e.localizedText() ?: loc("Impossibile impostare le date del file.", "Cannot set the file dates."), null)
         }
     }
 }

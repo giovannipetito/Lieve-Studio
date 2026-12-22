@@ -1,5 +1,14 @@
 package com.petito.lievestudio.ui.window
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.petito.lievestudio.domain.text.Language
+import com.petito.lievestudio.ui.components.LocalLanguage
+import com.petito.lievestudio.ui.components.localized
+import com.petito.lievestudio.ui.components.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -54,11 +62,8 @@ import com.petito.lievestudio.presentation.window.FolderUi
 import com.petito.lievestudio.presentation.window.WindowController
 import com.petito.lievestudio.presentation.window.WindowUiState
 import com.petito.lievestudio.ui.compression.CompressScreen
-import com.petito.lievestudio.ui.components.AppBadge
 import com.petito.lievestudio.ui.components.FolderGlyph
 import com.petito.lievestudio.ui.components.LieveIcons
-import com.petito.lievestudio.ui.components.Segment
-import com.petito.lievestudio.ui.components.SegmentedControl
 import com.petito.lievestudio.ui.components.StatusLine
 import com.petito.lievestudio.ui.components.dashedBorder
 import com.petito.lievestudio.ui.components.fileDropTarget
@@ -97,40 +102,44 @@ fun MainContent(
     val state by window.state.collectAsState()
     var hovering by remember { mutableStateOf(false) }
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                // Testata, tab e cartella accettano il rilascio di una cartella.
-                Column(
-                    Modifier.fillMaxWidth().fileDropTarget(onHover = { hovering = it }, onDrop = window::dropOnHeader),
-                ) {
-                    headerContainer { Header(state.theme, window::setTheme, leadingInset, onHeaderDoubleClick) }
-                    TabBar(state.tab, window::selectTab)
-                    FolderBar(state.folder, hovering, onBrowse = window::browse, copyText = copyText)
-                }
-                if (state.activeOperation != null) {
-                    LinearProgressIndicator(
-                        Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = state.activeOperation!! },
-                    )
-                }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (state.tab) {
-                        Tab.NUMBERING -> NumberingScreen(numbering)
-                        Tab.DATES -> DatesScreen(dates)
-                        Tab.COMPRESS -> CompressScreen(compress)
+    CompositionLocalProvider(LocalLanguage provides state.language) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    // Testata, tab e cartella accettano il rilascio di una cartella.
+                    Column(
+                        Modifier.fillMaxWidth().fileDropTarget(onHover = { hovering = it }, onDrop = window::dropOnHeader),
+                    ) {
+                        headerContainer { Header(state, window::setTheme, window::setLanguage, leadingInset, onHeaderDoubleClick) }
+                        TabBar(state.tab, window::selectTab)
+                        FolderBar(state.folder, hovering, onBrowse = window::browse, copyText = copyText)
+                    }
+                    // Distanza dalla zona di rilascio; ospita l'avanzamento senza spostare il contenuto.
+                    Box(Modifier.fillMaxWidth().height(LieveDimens.folderBarGap), contentAlignment = Alignment.Center) {
+                        state.activeOperation?.localized()?.let { operation ->
+                            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = operation })
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (state.tab) {
+                            Tab.NUMBERING -> NumberingScreen(numbering)
+                            Tab.DATES -> DatesScreen(dates)
+                            Tab.COMPRESS -> CompressScreen(compress)
+                        }
                     }
                 }
+                MessageBar(state, window::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = LieveDimens.actionBarHeight + LieveDimens.s))
             }
-            MessageBar(state, window::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = LieveDimens.actionBarHeight + LieveDimens.s))
         }
+        WindowDialogs(state, window)
     }
-    WindowDialogs(state, window)
 }
 
 @Composable
 private fun Header(
-    theme: ThemePreference?,
+    state: WindowUiState,
     onTheme: (ThemePreference) -> Unit,
+    onLanguage: (Language) -> Unit,
     leadingInset: androidx.compose.ui.unit.Dp,
     onDoubleClick: (() -> Unit)?,
 ) {
@@ -139,24 +148,16 @@ private fun Header(
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .then(if (onDoubleClick != null) Modifier.onEmptyAreaDoubleClick(onDoubleClick) else Modifier),
     ) {
-        Row(Modifier.align(Alignment.Center).padding(start = leadingInset), verticalAlignment = Alignment.CenterVertically) {
-            AppBadge()
-            Spacer(Modifier.width(LieveDimens.s))
-            Column {
-                Text("Lieve Studio", style = LieveTextStyles.appTitle, modifier = Modifier.semantics { heading() })
-                Text("Organizza. Ricorda. Libera.", style = LieveTextStyles.slogan, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Column(Modifier.align(Alignment.Center).padding(start = leadingInset), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Lieve Studio", style = LieveTextStyles.appTitle, modifier = Modifier.semantics { heading() })
+            Text(
+                tr("Organizza. Ricorda. Riduci.", "Organize. Remember. Reduce."),
+                style = LieveTextStyles.slogan, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        val dark = theme == ThemePreference.DARK || (theme == null && androidx.compose.foundation.isSystemInDarkTheme())
-        SegmentedControl(
-            segments = listOf(
-                Segment(ThemePreference.LIGHT, null, LieveIcons.Sun, "Tema chiaro"),
-                Segment(ThemePreference.DARK, null, LieveIcons.Moon, "Tema scuro"),
-            ),
-            selected = if (dark) ThemePreference.DARK else ThemePreference.LIGHT,
-            onSelect = onTheme,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = LieveDimens.screenPadding).width(64.dp),
-        )
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = LieveDimens.screenPadding)) {
+            SettingsMenu(state.theme, onTheme, state.language, onLanguage)
+        }
     }
 }
 
@@ -176,24 +177,33 @@ private fun Modifier.onEmptyAreaDoubleClick(onDoubleClick: () -> Unit): Modifier
     }
 }
 
+/** Tab attaccati alla testata, a tutta larghezza e di pari misura. */
 @Composable
 private fun TabBar(tab: Tab, onSelect: (Tab) -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = LieveDimens.screenPadding, vertical = LieveDimens.s),
-        contentAlignment = Alignment.Center,
-    ) {
-        SegmentedControl(
-            segments = listOf(
-                Segment(Tab.NUMBERING, Tab.NUMBERING.label, LieveIcons.Numbered, "Numera, scorciatoia 1"),
-                Segment(Tab.DATES, Tab.DATES.label, LieveIcons.Calendar, "Date e orari, scorciatoia 2"),
-                Segment(Tab.COMPRESS, Tab.COMPRESS.label, LieveIcons.Compress, "Comprimi, scorciatoia 3"),
-            ),
-            selected = tab,
-            onSelect = onSelect,
-            height = LieveDimens.tabBarHeight,
-            iconSize = LieveDimens.iconTab,
-            modifier = Modifier.widthIn(max = LieveDimens.tabBarMaxWidth).fillMaxWidth(),
-        )
+    val colors = MaterialTheme.colorScheme
+    val tabs = listOf(Tab.NUMBERING to LieveIcons.Numbered, Tab.DATES to LieveIcons.Calendar, Tab.COMPRESS to LieveIcons.Compress)
+    Row(Modifier.fillMaxWidth().height(LieveDimens.tabBarHeight).background(colors.outlineVariant).selectableGroup()) {
+        tabs.forEachIndexed { index, (value, icon) ->
+            val selected = value == tab
+            val label = value.label.localized()
+            val description = label + tr(", scorciatoia ", ", shortcut ") + (index + 1)
+            // Lo sfondo della barra affiora come linea sopra, sotto e tra due tab non attivi.
+            if (index > 0 && !selected && tabs[index - 1].first != tab) Spacer(Modifier.width(1.dp))
+            Row(
+                Modifier.weight(1f).fillMaxHeight()
+                    .padding(vertical = if (selected) 0.dp else 1.dp)
+                    .background(if (selected) colors.primary else colors.surfaceContainer)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(value) })
+                    .semantics { contentDescription = description },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val content = if (selected) colors.onPrimary else colors.onSurface
+                Icon(icon, null, tint = content, modifier = Modifier.size(LieveDimens.iconTab))
+                Spacer(Modifier.width(LieveDimens.s))
+                Text(label, color = content, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -204,7 +214,7 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
     val borderColor = if (hovering) MaterialTheme.colorScheme.primary else c.dropZoneBorder
     Row(
         Modifier
-            .padding(horizontal = LieveDimens.screenPadding)
+            .padding(start = LieveDimens.screenPadding, end = LieveDimens.screenPadding, top = LieveDimens.l)
             .fillMaxWidth()
             .heightIn(min = LieveDimens.folderBarMinHeight)
             .clip(LieveShapes.panel)
@@ -226,31 +236,32 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
                     },
                     tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 16.dp)),
                 ) {
+                    val folderDescription = tr("Cartella", "Folder") + " $folderName, ${folder.path}"
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             folderName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = "Cartella $folderName, ${folder.path}" },
+                            modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = folderDescription },
                         )
                         IconButton(onClick = { copyText(folder.path.orEmpty()) }, modifier = Modifier.size(22.dp)) {
-                            Icon(LieveIcons.Copy, contentDescription = "Copia percorso", modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(LieveIcons.Copy, contentDescription = tr("Copia percorso", "Copy path"), modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             } else {
-                Text("Nessuna cartella", style = MaterialTheme.typography.titleLarge)
+                Text(tr("Nessuna cartella", "No folder"), style = MaterialTheme.typography.titleLarge)
             }
             val summaryColor = if (folder.status == FolderStatus.FAILED) c.danger else MaterialTheme.colorScheme.onSurfaceVariant
-            Text(folder.summary, style = MaterialTheme.typography.bodySmall, color = summaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(folder.summary.localized(), style = MaterialTheme.typography.bodySmall, color = summaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(LieveDimens.m))
         Text(
-            "Trascina qui una cartella",
+            tr("Trascina qui una cartella", "Drop a folder here"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.width(LieveDimens.m))
-        SecondaryButton("Sfoglia…", onBrowse)
+        SecondaryButton(tr("Sfoglia…", "Browse…"), onBrowse)
     }
 }
 
@@ -271,10 +282,10 @@ private fun MessageBar(state: WindowUiState, onDismiss: (Long) -> Unit, modifier
         shadowElevation = 8.dp,
     ) {
         Row(Modifier.padding(start = LieveDimens.m, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(message.text, message.kind, Modifier.weight(1f, fill = false), maxLines = 4)
+            StatusLine(message.text.localized(), message.kind, Modifier.weight(1f, fill = false), maxLines = 4)
             Spacer(Modifier.width(LieveDimens.s))
             IconButton(onClick = { onDismiss(message.id) }, modifier = Modifier.size(24.dp)) {
-                Icon(LieveIcons.Close, contentDescription = "Chiudi messaggio", modifier = Modifier.size(14.dp))
+                Icon(LieveIcons.Close, contentDescription = tr("Chiudi messaggio", "Close message"), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -285,55 +296,69 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
     state.pendingFolderChange?.let { pending ->
         AlertDialog(
             onDismissRequest = window::cancelFolderChange,
-            title = { Text("Cambiare cartella?") },
+            title = { Text(tr("Cambiare cartella?", "Change folder?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Nuova cartella: ${pending.path.fileName}")
-                    pending.warnings.forEach { Text("• $it") }
+                    Text(tr("Nuova cartella", "New folder") + ": ${pending.path.fileName}")
+                    pending.warnings.forEach { Text("• " + it.localized()) }
                 }
             },
-            confirmButton = { PrimaryButton("Cambia cartella", window::confirmFolderChange) },
-            dismissButton = { QuietButton("Annulla", window::cancelFolderChange) },
+            confirmButton = { PrimaryButton(tr("Cambia cartella", "Change folder"), window::confirmFolderChange) },
+            dismissButton = { QuietButton(tr("Annulla", "Cancel"), window::cancelFolderChange) },
         )
     }
     state.closeRequest?.let { req ->
         AlertDialog(
             onDismissRequest = { if (!req.closing) window.keepWaiting() },
-            title = { Text("Operazione in corso") },
+            title = { Text(tr("Operazione in corso", "Operation in progress")) },
             text = {
+                val operation = req.operationLabel.localized()
                 Text(
-                    if (req.closing) "Chiusura in attesa del termine sicuro: ${req.operationLabel.lowercase()}…"
-                    else "${req.operationLabel}. Puoi attendere la fine oppure " +
-                        (if (req.cancellable) "annullare in modo sicuro e chiudere." else "chiudere automaticamente al termine."),
+                    when {
+                        req.closing -> tr("Chiusura in attesa del termine sicuro: ", "Waiting to close safely: ") + operation.lowercase() + "…"
+                        req.cancellable -> "$operation. " + tr(
+                            "Puoi attendere la fine oppure annullare in modo sicuro e chiudere.",
+                            "You can wait for it to finish, or cancel safely and close.",
+                        )
+                        else -> "$operation. " + tr(
+                            "Puoi attendere la fine oppure chiudere automaticamente al termine.",
+                            "You can wait for it to finish, or close automatically when done.",
+                        )
+                    },
                 )
             },
             confirmButton = {
                 if (!req.closing) {
                     PrimaryButton(
-                        if (req.cancellable) "Annulla e chiudi" else "Chiudi al termine",
+                        if (req.cancellable) tr("Annulla e chiudi", "Cancel and close") else tr("Chiudi al termine", "Close when done"),
                         { if (req.cancellable) window.cancelAndClose() else window.closeWhenDone() },
                     )
                 }
             },
-            dismissButton = { if (!req.closing) QuietButton("Attendi", window::keepWaiting) },
+            dismissButton = { if (!req.closing) QuietButton(tr("Attendi", "Wait"), window::keepWaiting) },
         )
     }
     state.recovery?.let { rec ->
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Rinomina interrotta") },
+            title = { Text(tr("Rinomina interrotta", "Interrupted rename")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Ripristino incompleto. Alcuni file hanno ancora nomi temporanei. Prima di altre modifiche puoi riportarli ai nomi di partenza.")
+                    Text(
+                        tr(
+                            "Ripristino incompleto. Alcuni file hanno ancora nomi temporanei. Prima di altre modifiche puoi riportarli ai nomi di partenza.",
+                            "Recovery incomplete. Some files still have temporary names. Before making other changes you can restore their starting names.",
+                        ),
+                    )
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                         rec.lines.forEach { Text(it, style = LieveTextStyles.mono) }
                     }
                 }
             },
             confirmButton = {
-                PrimaryButton("Ripristina nomi originali", window::recoverAll, enabled = !rec.running)
+                PrimaryButton(tr("Ripristina nomi originali", "Restore original names"), window::recoverAll, enabled = !rec.running)
             },
-            dismissButton = { QuietButton("Più tardi", window::postponeRecovery, enabled = !rec.running) },
+            dismissButton = { QuietButton(tr("Più tardi", "Later"), window::postponeRecovery, enabled = !rec.running) },
         )
     }
     if (state.missingTools.isNotEmpty()) {
@@ -341,15 +366,18 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
         if (shown) {
             AlertDialog(
                 onDismissRequest = { shown = false },
-                title = { Text("Strumenti non disponibili") },
+                title = { Text(tr("Strumenti non disponibili", "Tools not available")) },
                 text = {
                     Text(
-                        "${state.missingTools.joinToString(", ")} non " +
-                            (if (state.missingTools.size == 1) "è disponibile" else "sono disponibili") +
-                            " in questa installazione. Le funzioni che li usano sono disattivate; le altre restano utilizzabili.",
+                        state.missingTools.joinToString(", ") +
+                            (if (state.missingTools.size == 1) tr(" non è disponibile", " is not available") else tr(" non sono disponibili", " are not available")) +
+                            tr(
+                                " in questa installazione. Le funzioni che li usano sono disattivate; le altre restano utilizzabili.",
+                                " in this installation. Features that use them are turned off; the others still work.",
+                            ),
                     )
                 },
-                confirmButton = { PrimaryButton("Ho capito", { shown = false }) },
+                confirmButton = { PrimaryButton(tr("Ho capito", "Got it"), { shown = false }) },
             )
         }
     }

@@ -154,10 +154,11 @@ object LieveDimens {
 
     // Struttura finestra
     val headerHeight = 52.dp
-    val appBadge = 28.dp
-    val tabBarHeight = 32.dp
-    val tabBarMaxWidth = 560.dp
+    val tabBarHeight = 36.dp
+    val settingsMenuWidth = 264.dp
     val folderBarMinHeight = 52.dp
+    /** Distanza tra la zona di rilascio e il contenuto del tab. */
+    val folderBarGap = 20.dp
     val sectionTitleHeight = 40.dp
     val actionBarHeight = 48.dp
 

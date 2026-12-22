@@ -169,12 +169,13 @@ fun SelectField(
 
 /** Voce di menu compatta. */
 @Composable
-fun MenuItem(onClick: () -> Unit, content: @Composable () -> Unit) {
+fun MenuItem(onClick: () -> Unit, selected: Boolean = false, content: @Composable () -> Unit) {
     DropdownMenuItem(
         text = content,
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = LieveDimens.m),
-        modifier = Modifier.height(30.dp),
+        modifier = Modifier.height(30.dp)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent),
     )
 }
 

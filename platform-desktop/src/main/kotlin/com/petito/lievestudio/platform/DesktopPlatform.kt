@@ -1,5 +1,8 @@
 package com.petito.lievestudio.platform
 
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.FolderPicker
@@ -35,14 +38,16 @@ object AppDirectories {
 /** Dialogo nativo per directory. Su Mac il FileDialog di sistema, su Windows quello di Swing con aspetto di sistema. */
 class AwtFolderPicker(
     private val host: HostPlatform,
+    private val language: () -> Language,
     private val parent: () -> Frame?,
 ) : FolderPicker {
     override suspend fun pickFolder(initial: Path?): Path? = withContext(Dispatchers.Swing) {
+        val title = loc("Scegli una cartella", "Choose a folder")[language()]
         if (host.os == OsFamily.MAC) {
             val previous = System.getProperty("apple.awt.fileDialogForDirectories")
             System.setProperty("apple.awt.fileDialogForDirectories", "true")
             try {
-                val dialog = FileDialog(parent(), "Scegli una cartella", FileDialog.LOAD)
+                val dialog = FileDialog(parent(), title, FileDialog.LOAD)
                 initial?.let { dialog.directory = it.toString() }
                 dialog.isVisible = true
                 val dir = dialog.directory
@@ -56,7 +61,7 @@ class AwtFolderPicker(
             runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
             val chooser = JFileChooser(initial?.toFile()).apply {
                 fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                dialogTitle = "Scegli una cartella"
+                dialogTitle = title
                 isAcceptAllFileFilterUsed = false
             }
             if (chooser.showOpenDialog(parent()) == JFileChooser.APPROVE_OPTION) chooser.selectedFile?.toPath() else null
@@ -66,11 +71,11 @@ class AwtFolderPicker(
 
 /** "Mostra nel Finder" / "Mostra in Esplora file" con selezione del file. Nessuna shell. */
 class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
-    override val revealLabel: String
+    override val revealLabel: Localized
         get() = when (host.os) {
-            OsFamily.MAC -> "Mostra nel Finder"
-            OsFamily.WINDOWS -> "Mostra in Esplora file"
-            OsFamily.OTHER -> "Mostra nella cartella"
+            OsFamily.MAC -> loc("Mostra nel Finder", "Show in Finder")
+            OsFamily.WINDOWS -> loc("Mostra in Esplora file", "Show in File Explorer")
+            OsFamily.OTHER -> loc("Mostra nella cartella", "Show in folder")
         }
 
     override fun reveal(file: Path): Boolean {

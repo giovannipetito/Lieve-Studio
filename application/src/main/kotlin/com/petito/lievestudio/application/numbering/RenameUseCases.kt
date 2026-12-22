@@ -1,5 +1,7 @@
 package com.petito.lievestudio.application.numbering
 
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.operation.OperationKind
@@ -23,10 +25,10 @@ import java.util.UUID
 sealed interface RenameOutcome {
     data class Success(val renamedCount: Int, val unchangedCount: Int) : RenameOutcome
     /** La cartella è cambiata dopo l'anteprima: nessuna mossa eseguita. */
-    data class Stale(val reason: String) : RenameOutcome
-    data class Blocked(val reason: String) : RenameOutcome
-    data class RolledBack(val cause: String) : RenameOutcome
-    data class PartiallyRestored(val cause: String, val residual: List<ResidualFile>) : RenameOutcome
+    data class Stale(val reason: Localized) : RenameOutcome
+    data class Blocked(val reason: Localized) : RenameOutcome
+    data class RolledBack(val cause: Localized) : RenameOutcome
+    data class PartiallyRestored(val cause: Localized, val residual: List<ResidualFile>) : RenameOutcome
 }
 
 /** Ultima rinomina completa della sessione: un solo livello di annullamento. */
@@ -70,31 +72,31 @@ class ApplyRenamePlan(
     suspend operator fun invoke(plan: RenamePlan): RenameOutcome =
         coordinator.runExclusive(OperationKind.RENAME) {
             val snapshot = session.currentSnapshot
-                ?: return@runExclusive RenameOutcome.Stale("Nessuna cartella attiva.")
+                ?: return@runExclusive RenameOutcome.Stale(loc("Nessuna cartella attiva.", "No active folder."))
             if (snapshot.folder != plan.folder || snapshot.revision != plan.revision) {
-                return@runExclusive RenameOutcome.Stale("La cartella è cambiata. Controlla la nuova anteprima.")
+                return@runExclusive RenameOutcome.Stale(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."))
             }
-            if (!plan.canApply) return@runExclusive RenameOutcome.Blocked("Il piano contiene conflitti.")
-            if (!snapshot.writable) return@runExclusive RenameOutcome.Blocked("Non posso scrivere in questa cartella.")
+            if (!plan.canApply) return@runExclusive RenameOutcome.Blocked(loc("Il piano contiene conflitti.", "The plan contains conflicts."))
+            if (!snapshot.writable) return@runExclusive RenameOutcome.Blocked(loc("Non posso scrivere in questa cartella.", "Cannot write to this folder."))
 
             // Se cambia la revisione reale (file toccati dopo la conferma) si interrompe prima della prima mossa.
             val moves = plan.moves
             for (entry in moves) {
                 val item = snapshot.byId(entry.id)
-                    ?: return@runExclusive RenameOutcome.Stale("La cartella è cambiata. Controlla la nuova anteprima.")
+                    ?: return@runExclusive RenameOutcome.Stale(loc("La cartella è cambiata. Controlla la nuova anteprima.", "The folder has changed. Check the new preview."))
                 val current = files.fingerprint(snapshot.pathOf(item))
                 if (current == null || !sameFile(current, item.fingerprint)) {
-                    return@runExclusive RenameOutcome.Stale("${item.fileName} è cambiato. Controlla la nuova anteprima.")
+                    return@runExclusive RenameOutcome.Stale(loc("${item.fileName} è cambiato. Controlla la nuova anteprima.", "${item.fileName} has changed. Check the new preview."))
                 }
                 if (files.exists(plan.folder.resolve(entry.tempName!!))) {
-                    return@runExclusive RenameOutcome.Blocked("Il nome temporaneo ${entry.tempName} è già presente.")
+                    return@runExclusive RenameOutcome.Blocked(loc("Il nome temporaneo ${entry.tempName} è già presente.", "The temporary name ${entry.tempName} already exists."))
                 }
             }
             val movingKeys = moves.map { nameKey(it.originalName, snapshot.caseInsensitive) }.toSet()
             for (entry in moves) {
                 val targetKey = nameKey(entry.targetName, snapshot.caseInsensitive)
                 if (targetKey !in movingKeys && files.exists(plan.folder.resolve(entry.targetName))) {
-                    return@runExclusive RenameOutcome.Blocked("${entry.targetName} è già occupato da un altro file.")
+                    return@runExclusive RenameOutcome.Blocked(loc("${entry.targetName} è già occupato da un altro file.", "${entry.targetName} is already used by another file."))
                 }
             }
 
@@ -129,25 +131,25 @@ class UndoLastRename(
     private val tokenFactory: () -> String = { UUID.randomUUID().toString().take(8) },
 ) {
     suspend operator fun invoke(): RenameOutcome = coordinator.runExclusive(OperationKind.UNDO_RENAME) {
-        val last = history.last.value ?: return@runExclusive RenameOutcome.Blocked("Nessuna rinomina da annullare.")
+        val last = history.last.value ?: return@runExclusive RenameOutcome.Blocked(loc("Nessuna rinomina da annullare.", "No rename to undo."))
         val snapshot = session.currentSnapshot
         if (snapshot == null || snapshot.folder != last.folder || snapshot.sessionId != last.sessionId) {
-            return@runExclusive RenameOutcome.Blocked("L'annullamento vale solo per la cartella in cui è stata eseguita la rinomina.")
+            return@runExclusive RenameOutcome.Blocked(loc("L'annullamento vale solo per la cartella in cui è stata eseguita la rinomina.", "Undo only works in the folder where the rename was made."))
         }
         // Ogni file rinominato deve essere ancora lì e invariato.
         for ((_, target) in last.moves) {
             val now = files.fingerprint(last.folder.resolve(target))
             val then = last.fingerprints[target]
-            if (now == null) return@runExclusive RenameOutcome.Blocked("$target non è più presente. Annullamento bloccato.")
+            if (now == null) return@runExclusive RenameOutcome.Blocked(loc("$target non è più presente. Annullamento bloccato.", "$target no longer exists. Undo blocked."))
             if (then != null && !sameFile(now, then)) {
-                return@runExclusive RenameOutcome.Blocked("$target è stato modificato o sostituito. Annullamento bloccato.")
+                return@runExclusive RenameOutcome.Blocked(loc("$target è stato modificato o sostituito. Annullamento bloccato.", "$target was modified or replaced. Undo blocked."))
             }
         }
         // I vecchi nomi devono essere liberi, salvo che li occupi un altro file del piano.
         val targetKeys = last.moves.map { nameKey(it.second, snapshot.caseInsensitive) }.toSet()
         for ((original, _) in last.moves) {
             if (nameKey(original, snapshot.caseInsensitive) !in targetKeys && files.exists(last.folder.resolve(original))) {
-                return@runExclusive RenameOutcome.Blocked("Il nome $original è ora occupato. Annullamento bloccato.")
+                return@runExclusive RenameOutcome.Blocked(loc("Il nome $original è ora occupato. Annullamento bloccato.", "The name $original is now taken. Undo blocked."))
             }
         }
         val token = tokenFactory()

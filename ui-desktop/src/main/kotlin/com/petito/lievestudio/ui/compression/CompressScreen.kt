@@ -1,10 +1,12 @@
 package com.petito.lievestudio.ui.compression
 
+import com.petito.lievestudio.ui.components.LocalLanguage
+import com.petito.lievestudio.ui.components.localized
+import com.petito.lievestudio.ui.components.tr
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LinearProgressIndicator
@@ -27,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +49,6 @@ import com.petito.lievestudio.presentation.compression.CompressUiState
 import com.petito.lievestudio.ui.components.FieldLabel
 import com.petito.lievestudio.ui.components.MediaThumbnail
 import com.petito.lievestudio.ui.components.MenuItem
-import com.petito.lievestudio.ui.components.Panel
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.SecondaryButton
 import com.petito.lievestudio.ui.components.Segment
@@ -62,7 +61,6 @@ import com.petito.lievestudio.ui.components.fileDropTarget
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LieveShapes
 import com.petito.lievestudio.ui.theme.LieveTextStyles
-import com.petito.lievestudio.ui.theme.LocalLieveColors
 
 private val VideoThumbWidth = 128.dp
 private val VideoThumbHeight = 72.dp
@@ -71,7 +69,7 @@ private val VideoThumbHeight = 72.dp
 fun CompressScreen(controller: CompressController) {
     val state by controller.state.collectAsState()
     TabScaffold(
-        title = "Comprimi video",
+        title = tr("Comprimi video", "Compress video"),
         trailing = {
             Text(state.profileLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(LieveDimens.s))
@@ -88,16 +86,14 @@ fun CompressScreen(controller: CompressController) {
         actions = { CompressActions(state, controller) },
     ) {
         val scroll = rememberScrollState()
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // Il registro occupa lo spazio rimanente; sotto una certa altezza l'insieme scorre.
-            val logHeight = maxOf(maxHeight - 250.dp, 120.dp)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 10.dp)) {
                 VideoCard(state, controller)
-                state.toolProblem?.let { StatusLine(it, MessageKind.ERROR, Modifier.padding(top = LieveDimens.s)) }
+                state.toolProblem?.let { StatusLine(it.localized(), MessageKind.ERROR, Modifier.padding(top = LieveDimens.s)) }
                 Spacer(Modifier.height(LieveDimens.m))
                 Progress(state)
-                Spacer(Modifier.height(LieveDimens.m))
-                LogSection(state, controller, logHeight)
+                Spacer(Modifier.height(LieveDimens.l))
+                ResultAndLog(state, controller)
             }
             VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
@@ -126,18 +122,18 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
                 Modifier.size(VideoThumbWidth, VideoThumbHeight).clip(LieveShapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Trascina qui un video\ndella cartella", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Trascina qui un video\ndella cartella", "Drop a video from\nthe folder here"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         Spacer(Modifier.width(LieveDimens.l))
         Column(Modifier.weight(1.2f)) {
-            FieldLabel(if (state.hasFolder) "Video in ${state.folderName}" else "Nessuna cartella")
+            FieldLabel(if (state.hasFolder) tr("Video in ${state.folderName}", "Videos in ${state.folderName}") else tr("Nessuna cartella", "No folder"))
             Spacer(Modifier.height(LieveDimens.xs))
             Box {
                 SelectField(
-                    text = state.selectedName ?: state.emptyMessage ?: "Scegli un video",
+                    text = state.selectedName ?: state.emptyMessage?.localized() ?: tr("Scegli un video", "Choose a video"),
                     onClick = { expanded = true },
-                    accessibleLabel = "Video selezionato: ${state.selectedName ?: "nessuno"}",
+                    accessibleLabel = tr("Video selezionato: ", "Selected video: ") + (state.selectedName ?: tr("nessuno", "none")),
                     enabled = state.videos.isNotEmpty() && !state.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -152,7 +148,7 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
                                 )
                                 Spacer(Modifier.width(LieveDimens.m))
                                 Text(
-                                    v.detail + if (v.compressedCopy) " · Copia compressa" else "",
+                                    v.detail.localized() + if (v.compressedCopy) tr(" · Copia compressa", " · Compressed copy") else "",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -165,9 +161,9 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
         VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.width(LieveDimens.l))
         Column(Modifier.weight(1f)) {
-            val headline = listOf(state.sizeText, state.durationText).filter { it.isNotBlank() }.joinToString("  ·  ")
+            val headline = listOf(state.sizeText.localized(), state.durationText.localized()).filter { it.isNotBlank() }.joinToString("  ·  ")
             Text(headline.ifBlank { "—" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(state.availableText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.availableText.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -175,8 +171,8 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
 @Composable
 private fun Progress(state: CompressUiState) {
     val stats = state.stats
-    Subheader("Avanzamento") {
-        Text(stats.percentText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Subheader(tr("Avanzamento", "Progress")) {
+        Text(stats.percentText.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(LieveDimens.xs))
     val active = state.phase == CompressPhase.ENCODING || state.phase == CompressPhase.FINALIZING
@@ -188,13 +184,13 @@ private fun Progress(state: CompressUiState) {
     }
     Spacer(Modifier.height(LieveDimens.m))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Stat("Tempo trascorso", stats.elapsed, Modifier.weight(1f))
+        Stat(tr("Tempo trascorso", "Elapsed time"), stats.elapsed, Modifier.weight(1f))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat("Tempo residuo", stats.remainingTime, Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(tr("Tempo residuo", "Time left"), stats.remainingTime.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat("Input residuo", stats.remainingInput, Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(tr("Input residuo", "Input left"), stats.remainingInput.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat("Output scritto", stats.outputWritten, Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(tr("Output scritto", "Output written"), stats.outputWritten.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
     }
 }
 
@@ -208,58 +204,40 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun CompressStatus(state: CompressUiState) {
-    val status = state.statusText.ifBlank {
-        if (!state.hasFolder) "Scegli una cartella con dei video." else if (state.selectedId == null) "Scegli un video." else ""
+    val status = state.statusText.localized().ifBlank {
+        if (!state.hasFolder) tr("Scegli una cartella con dei video.", "Choose a folder with videos.") else if (state.selectedId == null) tr("Scegli un video.", "Choose a video.") else ""
     }
-    Column {
-        Text(status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        state.resultText?.takeIf { it != state.statusText }?.let {
-            StatusLine(it, state.resultKind, maxLines = 1)
-        }
-    }
+    Text(status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
 private fun CompressActions(state: CompressUiState, controller: CompressController) {
     when {
         state.canCancel || state.phase == CompressPhase.FINALIZING ->
-            SecondaryButton("Annulla", controller::cancel, enabled = state.canCancel)
+            SecondaryButton(tr("Annulla", "Cancel"), controller::cancel, enabled = state.canCancel)
         state.canReveal ->
-            PrimaryButton(state.revealLabel, controller::reveal)
+            PrimaryButton(state.revealLabel.localized(), controller::reveal)
         else ->
             PrimaryButton(
-                "Comprimi", controller::start,
+                tr("Comprimi", "Compress"), controller::start,
                 enabled = state.canStart || (state.phase == CompressPhase.CANCELLED && state.selectedId != null),
             )
     }
 }
 
+/** Esito completo (anche su più righe) e copia del registro, che non è mostrato a schermo. */
 @Composable
-private fun LogSection(state: CompressUiState, controller: CompressController, height: androidx.compose.ui.unit.Dp) {
-    Subheader("Registro di compressione") {
-        SecondaryButton("Copia registro", controller::copyLog, enabled = state.log.isNotBlank())
-    }
-    Spacer(Modifier.height(LieveDimens.xs))
-    val scroll = rememberScrollState()
-    // Segue la coda solo se l'utente è già in fondo: non si forza lo scorrimento durante la lettura.
-    var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(scroll.value, scroll.maxValue) {
-        if (!scroll.isScrollInProgress) follow = scroll.value >= scroll.maxValue - 24
-    }
-    LaunchedEffect(state.log) {
-        if (follow) scroll.scrollTo(scroll.maxValue)
-    }
-    Panel(Modifier.fillMaxWidth().height(height).background(LocalLieveColors.current.tableHeader.copy(alpha = 0.4f))) {
-        Box(Modifier.fillMaxSize()) {
-            SelectionContainer {
-                Text(
-                    state.log.ifBlank { "Il registro mostrerà origine, destinazione, preset, CRF, versione di FFmpeg, avvisi e codice di uscita." },
-                    style = LieveTextStyles.mono,
-                    color = if (state.log.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth().verticalScroll(scroll).padding(LieveDimens.m),
-                )
-            }
-            VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(2.dp))
+private fun ResultAndLog(state: CompressUiState, controller: CompressController) {
+    val language = LocalLanguage.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            state.resultText?.let { StatusLine(it.localized(), state.resultKind, maxLines = 6) }
         }
+        Spacer(Modifier.width(LieveDimens.m))
+        SecondaryButton(
+            tr("Copia registro di compressione", "Copy compression log"),
+            { controller.copyLog(language) },
+            enabled = state.log.isNotBlank(),
+        )
     }
 }

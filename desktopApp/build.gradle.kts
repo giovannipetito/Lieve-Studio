@@ -37,7 +37,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "Lieve Studio"
             packageVersion = "1.0.0"
-            description = "Organizza. Ricorda. Libera."
+            description = "Organizza. Ricorda. Riduci."
             vendor = "Lieve Studio"
             copyright = "© 2026 Lieve Studio"
 
@@ -56,7 +56,7 @@ compose.desktop {
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSHumanReadableCopyright</key>
-                        <string>Organizza. Ricorda. Libera.</string>
+                        <string>Organizza. Ricorda. Riduci.</string>
                     """.trimIndent()
                 }
             }

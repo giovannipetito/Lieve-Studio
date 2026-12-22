@@ -1,5 +1,8 @@
 package com.petito.lievestudio.ui.dates
 
+import com.petito.lievestudio.ui.components.LocalLanguage
+import com.petito.lievestudio.ui.components.localized
+import com.petito.lievestudio.ui.components.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.VerticalScrollbar
@@ -95,7 +98,7 @@ fun DatesScreen(controller: DatesController) {
     val state by controller.state.collectAsState()
     var pickerFor by remember { mutableStateOf<Long?>(null) }
     TabScaffold(
-        title = "Modifica date e orari",
+        title = tr("Modifica date e orari", "Edit dates and times"),
         trailing = {
             Row(
                 Modifier.clip(RoundedCornerShape(LieveDimens.radiusSmall))
@@ -105,15 +108,15 @@ fun DatesScreen(controller: DatesController) {
             ) {
                 Checkbox(checked = state.allMode, onCheckedChange = null, enabled = !state.running, modifier = Modifier.size(20.dp).scale(0.8f))
                 Spacer(Modifier.width(4.dp))
-                Text("ALL · Tutti i file", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("ALL · Tutti i file", "ALL · All files"), style = MaterialTheme.typography.bodyMedium)
             }
         },
         status = { DatesStatus(state) },
         actions = {
             if (state.running && state.progress != null) {
-                SecondaryButton("Annulla", controller::cancelRun, enabled = !state.cancelling)
+                SecondaryButton(tr("Annulla", "Cancel"), controller::cancelRun, enabled = !state.cancelling)
             } else {
-                PrimaryButton(state.applyLabel, controller::requestApply, enabled = state.canApply)
+                PrimaryButton(state.applyLabel.localized(), controller::requestApply, enabled = state.canApply)
             }
         },
     ) {
@@ -124,9 +127,9 @@ fun DatesScreen(controller: DatesController) {
             Column(Modifier.fillMaxSize().verticalScroll(outer).padding(end = 10.dp)) {
                 RulesForm(state, controller, onPickDate = { pickerFor = it })
                 HorizontalDivider(Modifier.padding(vertical = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
-                Subheader("Anteprima") {
+                Subheader(tr("Anteprima", "Preview")) {
                     Text(
-                        if (state.selectedCount == 1) "1 file selezionato" else "${state.selectedCount} file selezionati",
+                        Format.files(state.selectedCount).localized() + if (state.selectedCount == 1) tr(" selezionato", " selected") else tr(" selezionati", " selected"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -134,7 +137,7 @@ fun DatesScreen(controller: DatesController) {
                 Notices(state, controller)
                 Box(Modifier.height(previewHeight).fillMaxWidth().padding(top = LieveDimens.xs)) {
                     when {
-                        !state.hasFolder -> EmptyHint("Scegli una cartella per vedere l'anteprima.")
+                        !state.hasFolder -> EmptyHint(tr("Scegli una cartella per vedere l'anteprima.", "Choose a folder to see the preview."))
                         state.result != null -> ResultPanel(state, controller)
                         else -> PreviewTable(state)
                     }
@@ -159,8 +162,8 @@ private fun DatesStatus(state: DatesUiState) {
     if (state.running && progress != null) {
         Column(Modifier.fillMaxWidth()) {
             Text(
-                (if (state.cancelling) "Arresto dopo il file corrente… " else "Aggiornamento ") +
-                    "${progress.done} di ${progress.total}" + (progress.current?.let { " · $it" } ?: ""),
+                (if (state.cancelling) tr("Arresto dopo il file corrente… ", "Stopping after the current file… ") else tr("Aggiornamento ", "Updating ")) +
+                    progress.done + tr(" di ", " of ") + progress.total + (progress.current?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             LinearProgressIndicator(
@@ -169,7 +172,7 @@ private fun DatesStatus(state: DatesUiState) {
             )
         }
     } else {
-        StatusLine("Le modifiche si applicano agli originali.", MessageKind.WARNING)
+        StatusLine(tr("Le modifiche si applicano agli originali.", "Changes are applied to the original files."), MessageKind.WARNING)
     }
 }
 
@@ -177,10 +180,10 @@ private fun DatesStatus(state: DatesUiState) {
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit) {
     Column {
         Row(Modifier.padding(bottom = LieveDimens.xs)) {
-            FieldLabel("Data", Modifier.weight(W_DATE).padding(end = FieldGap))
-            FieldLabel("Ora di base", Modifier.weight(W_TIME).padding(end = FieldGap))
-            FieldLabel("Da", Modifier.weight(W_FROM).padding(end = FieldGap))
-            FieldLabel("A", Modifier.weight(W_TO).padding(end = FieldGap))
+            FieldLabel(tr("Data", "Date"), Modifier.weight(W_DATE).padding(end = FieldGap))
+            FieldLabel(tr("Ora di base", "Base time"), Modifier.weight(W_TIME).padding(end = FieldGap))
+            FieldLabel(tr("Da", "From"), Modifier.weight(W_FROM).padding(end = FieldGap))
+            FieldLabel(tr("A", "To"), Modifier.weight(W_TO).padding(end = FieldGap))
             Spacer(Modifier.width(RemoveColumn))
         }
         // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
@@ -188,14 +191,14 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
             state.rows.forEach { row -> RuleRow(row, state.running, controller, onPickDate) }
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            SquareIconButton(LieveIcons.Add, "Aggiungi intervallo", enabled = !state.allMode && !state.running && state.hasFolder, onClick = controller::addRow)
+            SquareIconButton(LieveIcons.Add, tr("Aggiungi intervallo", "Add range"), enabled = !state.allMode && !state.running && state.hasFolder, onClick = controller::addRow)
             Spacer(Modifier.width(LieveDimens.s))
             Text(
-                "Aggiungi intervallo", style = MaterialTheme.typography.bodyMedium,
+                tr("Aggiungi intervallo", "Add range"), style = MaterialTheme.typography.bodyMedium,
                 color = if (!state.allMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             )
             Spacer(Modifier.weight(1f))
-            Text(state.zoneLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(state.zoneLabel.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -209,41 +212,41 @@ private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesControlle
             StepperField(
                 value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
                 onStep = { controller.stepDate(id, it.toLong()) },
-                accessibleLabel = "Data, intervallo $n", leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) },
-                enabled = row.dateTimeEnabled && !running, isError = row.dateError, placeholder = "GG/MM/AAAA",
+                accessibleLabel = tr("Data, intervallo $n", "Date, range $n"), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) },
+                enabled = row.dateTimeEnabled && !running, isError = row.dateError, placeholder = tr("GG/MM/AAAA", "DD/MM/YYYY"),
                 modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
             )
             StepperField(
                 value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
                 onStep = { controller.stepTime(id, it.toLong()) },
-                accessibleLabel = "Ora di base, intervallo $n", leadingIcon = LieveIcons.Clock,
+                accessibleLabel = tr("Ora di base, intervallo $n", "Base time, range $n"), leadingIcon = LieveIcons.Clock,
                 enabled = row.dateTimeEnabled && !running, isError = row.timeError, placeholder = "HH:mm",
                 modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
             )
             StepperField(
                 value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
                 onStep = { controller.stepFrom(id, it.toLong()) },
-                accessibleLabel = "Da, intervallo $n", numeric = true,
+                accessibleLabel = tr("Da, intervallo $n", "From, range $n"), numeric = true,
                 enabled = row.boundsEnabled && !running, isError = row.fromError,
                 modifier = Modifier.weight(W_FROM).padding(end = FieldGap),
             )
             StepperField(
                 value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
                 onStep = { controller.stepTo(id, it.toLong()) },
-                accessibleLabel = "A, intervallo $n", numeric = true,
+                accessibleLabel = tr("A, intervallo $n", "To, range $n"), numeric = true,
                 enabled = row.boundsEnabled && !running, isError = row.toError,
                 modifier = Modifier.weight(W_TO).padding(end = FieldGap),
             )
             Box(Modifier.width(RemoveColumn)) {
                 if (row.index > 1) {
-                    SquareIconButton(LieveIcons.Remove, "Rimuovi intervallo $n", enabled = row.removable && !running) { controller.removeRow(id) }
+                    SquareIconButton(LieveIcons.Remove, tr("Rimuovi intervallo $n", "Remove range $n"), enabled = row.removable && !running) { controller.removeRow(id) }
                 }
             }
         }
         val info = buildList {
-            addAll(row.messages)
+            row.messages.forEach { add(it.localized()) }
             if (row.matches != null && row.messages.isEmpty() && row.input.fromText.isNotBlank() && row.input.toText.isNotBlank()) {
-                add(if (row.matches == 1) "1 file nell'intervallo $n" else "${row.matches} file nell'intervallo $n")
+                add(Format.files(row.matches ?: 0).localized() + tr(" nell'intervallo $n", " in range $n"))
             }
         }
         if (info.isNotEmpty()) {
@@ -259,25 +262,25 @@ private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesControlle
 
 @Composable
 private fun Notices(state: DatesUiState, controller: DatesController) {
-    state.blockingText?.let { text ->
+    state.blockingText?.localized()?.let { text ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
             StatusLine(text, MessageKind.ERROR, Modifier.weight(1f), maxLines = 3)
             if (state.allIncomplete) {
                 Spacer(Modifier.width(LieveDimens.m))
-                SecondaryButton("Vai a Numera", controller::goToNumbering)
+                SecondaryButton(tr("Vai a Rinomina", "Go to Rename"), controller::goToNumbering)
                 ButtonGap()
-                SecondaryButton("Usa intervalli", controller::useRanges)
+                SecondaryButton(tr("Usa intervalli", "Use ranges"), controller::useRanges)
             }
         }
     }
     if (state.needsOverlapChoice) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-            Text("Ora ripetuta:", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Ora ripetuta:", "Repeated hour:"), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.width(LieveDimens.s))
             SegmentedControl<OverlapChoice?>(
                 segments = listOf(
-                    Segment(OverlapChoice.EARLIER_OFFSET, "Prima (ora legale)", null, "Usa la prima occorrenza, ora legale"),
-                    Segment(OverlapChoice.LATER_OFFSET, "Seconda (ora solare)", null, "Usa la seconda occorrenza, ora solare"),
+                    Segment(OverlapChoice.EARLIER_OFFSET, tr("Prima (ora legale)", "First (daylight time)"), null, tr("Usa la prima occorrenza, ora legale", "Use the first occurrence, daylight time")),
+                    Segment(OverlapChoice.LATER_OFFSET, tr("Seconda (ora solare)", "Second (standard time)"), null, tr("Usa la seconda occorrenza, ora solare", "Use the second occurrence, standard time")),
                 ),
                 selected = state.overlapChoice,
                 onSelect = { choice -> choice?.let(controller::setOverlapChoice) },
@@ -285,7 +288,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
             )
         }
     }
-    state.notices.forEach { StatusLine(it, MessageKind.WARNING, Modifier.padding(vertical = 2.dp)) }
+    state.notices.forEach { StatusLine(it.localized(), MessageKind.WARNING, Modifier.padding(vertical = 2.dp)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -297,12 +300,12 @@ private fun PreviewTable(state: DatesUiState) {
         modifier = Modifier.fillMaxSize(),
         header = {
             TableHeaderCell("File", Modifier.weight(1.1f))
-            TableHeaderCell("Data e ora attuali", Modifier.weight(1f))
-            TableHeaderCell("Nuova data e ora", Modifier.weight(1f))
+            TableHeaderCell(tr("Data e ora attuali", "Current date and time"), Modifier.weight(1f))
+            TableHeaderCell(tr("Nuova data e ora", "New date and time"), Modifier.weight(1f))
         },
     ) {
         if (state.preview.isEmpty()) {
-            EmptyHint(if (state.metadataLoading) "Lettura dei metadati…" else "Nessun file corrisponde agli intervalli.")
+            EmptyHint(if (state.metadataLoading) tr("Lettura dei metadati…", "Reading metadata…") else tr("Nessun file corrisponde agli intervalli.", "No files match the ranges."))
             return@TableFrame
         }
         Box(Modifier.weight(1f)) {
@@ -324,7 +327,8 @@ private fun PreviewTable(state: DatesUiState) {
                             tooltip = {
                                 Surface(shape = RoundedCornerShape(LieveDimens.radiusSmall), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 4.dp) {
                                     Text(
-                                        "Tag: ${row.currentSource ?: "nessuno"}\nModifica file: ${row.fileModified ?: "Non disponibile"}",
+                                        "Tag: " + (row.currentSource ?: tr("nessuno", "none")) + "\n" +
+                                            tr("Modifica file: ", "File modified: ") + (row.fileModified ?: tr("Non disponibile", "Not available")),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(6.dp),
                                     )
@@ -332,17 +336,17 @@ private fun PreviewTable(state: DatesUiState) {
                             },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(row.current, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            Text(row.current.localized(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                         }
                         Column(Modifier.weight(1f)) {
                             Text(
-                                row.next,
+                                row.next.localized(),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (row.excluded) FontWeight.Normal else FontWeight.SemiBold),
                                 color = if (row.excluded) MaterialTheme.colorScheme.onSurfaceVariant else c.newValue,
                                 maxLines = 1,
                             )
                             row.warning?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
+                                Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
                             }
                         }
                     }
@@ -357,19 +361,20 @@ private fun PreviewTable(state: DatesUiState) {
 @Composable
 private fun ResultPanel(state: DatesUiState, controller: DatesController) {
     val result = state.result ?: return
+    val language = LocalLanguage.current
     Panel(Modifier.fillMaxSize()) {
         Row(Modifier.padding(LieveDimens.m), verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(result.summary, result.kind, Modifier.weight(1f), maxLines = 3)
-            SecondaryButton("Copia registro", controller::copyLog)
+            StatusLine(result.summary.localized(), result.kind, Modifier.weight(1f), maxLines = 3)
+            SecondaryButton(tr("Copia registro", "Copy log"), { controller.copyLog(language) })
             ButtonGap()
-            QuietButton("Nuova anteprima", controller::dismissResult)
+            QuietButton(tr("Nuova anteprima", "New preview"), controller::dismissResult)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         val scroll = rememberScrollState()
         Box(Modifier.weight(1f).padding(LieveDimens.m)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                result.details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 1.dp)) }
-                if (result.details.isEmpty()) Text("Tutti i file previsti sono stati aggiornati e verificati.", style = MaterialTheme.typography.bodyMedium)
+                result.details.forEach { Text(it.localized(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 1.dp)) }
+                if (result.details.isEmpty()) Text(tr("Tutti i file previsti sono stati aggiornati e verificati.", "All planned files were updated and verified."), style = MaterialTheme.typography.bodyMedium)
             }
             VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
@@ -381,18 +386,18 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
     state.confirm?.let { c ->
         AlertDialog(
             onDismissRequest = controller::cancelDialog,
-            title = { Text("Aggiornare ${c.count} file originali?") },
+            title = { Text(if (c.count == 1) tr("Aggiornare 1 file originale?", "Update 1 original file?") else tr("Aggiornare ${c.count} file originali?", "Update ${c.count} original files?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Le date verranno modificate senza creare copie di sicurezza.")
-                    Text("Cartella: ${c.folderName}")
-                    c.ranges.forEach { Text("• $it") }
-                    if (c.excluded > 0) Text("Esclusi: ${c.excluded}")
-                    Text(c.zone, style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Le date verranno modificate senza creare copie di sicurezza.", "Dates will be changed without making backup copies."))
+                    Text(tr("Cartella", "Folder") + ": ${c.folderName}")
+                    c.ranges.forEach { Text("• " + it.localized()) }
+                    if (c.excluded > 0) Text(tr("Esclusi: ${c.excluded}", "Excluded: ${c.excluded}"))
+                    Text(c.zone.localized(), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { PrimaryButton("Aggiorna ${c.count} file", controller::confirmApply) },
-            dismissButton = { QuietButton("Annulla", controller::cancelDialog) },
+            confirmButton = { PrimaryButton(tr("Aggiorna ", "Update ") + Format.files(c.count).localized(), controller::confirmApply) },
+            dismissButton = { QuietButton(tr("Annulla", "Cancel"), controller::cancelDialog) },
         )
     }
 }
@@ -409,7 +414,7 @@ private fun DatePickerFor(current: String, onDismiss: () -> Unit, onPicked: (Loc
                 pickerState.selectedDateMillis?.let { onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss()
             })
         },
-        dismissButton = { QuietButton("Annulla", onDismiss) },
+        dismissButton = { QuietButton(tr("Annulla", "Cancel"), onDismiss) },
     ) {
         DatePicker(state = pickerState)
     }

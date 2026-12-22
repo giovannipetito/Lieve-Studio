@@ -40,6 +40,7 @@ import com.petito.lievestudio.application.port.VideoEncoder
 import com.petito.lievestudio.application.port.VideoProbePort
 import com.petito.lievestudio.application.port.ZoneProvider
 import com.petito.lievestudio.application.preferences.CopyOperationLog
+import com.petito.lievestudio.application.preferences.LanguageSettings
 import com.petito.lievestudio.application.preferences.ThemeSettings
 import com.petito.lievestudio.infrastructure.filesystem.NioFileOperations
 import com.petito.lievestudio.infrastructure.filesystem.NioFileTimeWriter
@@ -99,6 +100,7 @@ val coreModule = module {
     single<ToolInventory> { ToolInventoryImpl(get(), get(), get()) }
     single<PreferencesStore> { JavaPreferencesStore() }
     single { ThemeSettings(get()) }
+    single { LanguageSettings(get()) }
     single<ZoneProvider> { SystemZoneProvider() }
     single<MonotonicClock> { SystemMonotonicClock() }
 }
@@ -127,7 +129,8 @@ fun platformModule(host: HostPlatform): Module = module {
     single<DesktopShell> { SystemDesktopShell(get()) }
     single<FolderPicker> {
         val holder = get<WindowFrameHolder>()
-        AwtFolderPicker(get()) { holder.frame }
+        val settings = get<LanguageSettings>()
+        AwtFolderPicker(get(), language = { settings.language.value }) { holder.frame }
     }
     if (host.os == OsFamily.OTHER) {
         // Linux non è un obiettivo del prodotto: stessi adattatori generici, nessuna garanzia.
@@ -172,6 +175,7 @@ val presentationModule = module {
                 session = get(),
                 coordinator = get(),
                 themeSettings = get(),
+                languageSettings = get(),
                 pickFolder = get(),
                 classifyDrop = get(),
                 history = get(),

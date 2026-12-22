@@ -1,5 +1,9 @@
 package com.petito.lievestudio.application.port
 
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.domain.text.LocalizedError
+import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.domain.model.FileFingerprint
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.model.MediaKind
@@ -90,7 +94,10 @@ interface PathPolicy {
 
 // ---------------------------------------------------------------- File
 
-class FileOperationException(message: String, val kind: Kind, cause: Throwable? = null) : Exception(message, cause) {
+class FileOperationException(override val text: Localized, val kind: Kind, cause: Throwable? = null) :
+    Exception(text.it, cause), LocalizedError {
+    constructor(message: String, kind: Kind, cause: Throwable? = null) : this(raw(message), kind, cause)
+
     enum class Kind { ALREADY_EXISTS, NOT_FOUND, ACCESS_DENIED, NO_SPACE, IN_USE, OTHER }
 }
 
@@ -165,7 +172,7 @@ interface MetadataReader {
 data class MetadataWriteResult(
     val exitCode: Int,
     val warnings: List<String>,
-    val error: String?,
+    val error: Localized?,
     val log: String,
 ) {
     val succeeded: Boolean get() = exitCode == 0 && error == null
@@ -179,7 +186,7 @@ interface MetadataWriter {
     suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult
 }
 
-data class FileTimeResult(val ok: Boolean, val message: String?, val precisionNote: String?)
+data class FileTimeResult(val ok: Boolean, val message: Localized?, val precisionNote: Localized?)
 
 interface FileTimeWriter {
     /** Imposta mtime e atime, come `touch -t`. Non tocca la data di creazione. */
@@ -204,7 +211,7 @@ data class VideoProbe(
 
 sealed interface VideoProbeResult {
     data class Ok(val probe: VideoProbe) : VideoProbeResult
-    data class Failed(val message: String, val raw: String) : VideoProbeResult
+    data class Failed(val message: Localized, val raw: String) : VideoProbeResult
 }
 
 interface VideoProbePort {
@@ -224,7 +231,7 @@ sealed interface EncodeEvent {
     data class Started(val commandLine: String, val toolVersion: String?) : EncodeEvent
     data class Progress(val outTimeSeconds: Double?, val ended: Boolean) : EncodeEvent
     data class Diagnostic(val line: String) : EncodeEvent
-    data class Finished(val exitCode: Int, val failure: EncodeFailure?, val failureLine: String?) : EncodeEvent
+    data class Finished(val exitCode: Int, val failure: EncodeFailure?, val failureLine: Localized?) : EncodeEvent
 }
 
 interface VideoEncoder {
@@ -238,7 +245,7 @@ interface MonotonicClock {
 
 interface DesktopShell {
     /** "Mostra nel Finder" oppure "Mostra in Esplora file". */
-    val revealLabel: String
+    val revealLabel: Localized
     fun reveal(file: Path): Boolean
 }
 
@@ -257,6 +264,9 @@ interface PreferencesStore {
     /** null = mai scelto: si propone il tema del sistema. */
     fun readTheme(): ThemePreference?
     fun writeTheme(theme: ThemePreference): Result<Unit>
+    /** null = mai scelta: si usa [Language.DEFAULT]. */
+    fun readLanguage(): Language?
+    fun writeLanguage(language: Language): Result<Unit>
 }
 
 interface ClipboardPort {

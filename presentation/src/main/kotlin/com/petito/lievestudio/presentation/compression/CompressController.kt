@@ -1,5 +1,9 @@
 package com.petito.lievestudio.presentation.compression
 
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.compression.CompressVideo
 import com.petito.lievestudio.application.compression.CompressionListener
 import com.petito.lievestudio.application.compression.CompressionOutcome
@@ -42,15 +46,15 @@ import java.nio.file.Path
 
 enum class CompressPhase { IDLE, PROBING, READY, ENCODING, FINALIZING, COMPLETED, FAILED, CANCELLED }
 
-data class VideoOptionUi(val id: MediaId, val name: String, val detail: String, val compressedCopy: Boolean)
+data class VideoOptionUi(val id: MediaId, val name: String, val detail: Localized, val compressedCopy: Boolean)
 
 data class CompressStatsUi(
     val progress: Float?,
-    val percentText: String,
+    val percentText: Localized,
     val elapsed: String,
-    val remainingTime: String,
-    val remainingInput: String,
-    val outputWritten: String,
+    val remainingTime: Localized,
+    val remainingInput: Localized,
+    val outputWritten: Localized,
 )
 
 data class CompressUiState(
@@ -63,19 +67,19 @@ data class CompressUiState(
     val selectedName: String? = null,
     val selectedPath: Path? = null,
     val thumbnailKey: String? = null,
-    val sizeText: String = "",
-    val durationText: String = "",
-    val availableText: String = "",
+    val sizeText: Localized = Localized.EMPTY,
+    val durationText: Localized = Localized.EMPTY,
+    val availableText: Localized = Localized.EMPTY,
     val phase: CompressPhase = CompressPhase.IDLE,
-    val statusText: String = "",
+    val statusText: Localized = Localized.EMPTY,
     val stats: CompressStatsUi = emptyStats(),
-    val log: String = "",
+    val log: Localized = Localized.EMPTY,
     val outputPath: Path? = null,
-    val resultText: String? = null,
+    val resultText: Localized? = null,
     val resultKind: MessageKind = MessageKind.INFO,
-    val emptyMessage: String? = null,
-    val revealLabel: String = "",
-    val toolProblem: String? = null,
+    val emptyMessage: Localized? = null,
+    val revealLabel: Localized = Localized.EMPTY,
+    val toolProblem: Localized? = null,
 ) {
     val busy: Boolean get() = phase == CompressPhase.ENCODING || phase == CompressPhase.FINALIZING || phase == CompressPhase.PROBING
     val canStart: Boolean get() = selectedId != null && phase == CompressPhase.READY && toolProblem == null
@@ -84,7 +88,9 @@ data class CompressUiState(
     val presetLocked: Boolean get() = busy
 
     companion object {
-        fun emptyStats() = CompressStatsUi(0f, "0%  ·  100% rimanente", "00:00:00", "—", "—", "0 B")
+        fun emptyStats() = CompressStatsUi(
+            0f, loc("0%  ·  100% rimanente", "0%  ·  100% remaining"), "00:00:00", raw("—"), raw("—"), raw("0 B"),
+        )
     }
 }
 
@@ -120,8 +126,14 @@ class CompressController(
         val missing = listOf(ExternalTool.FFMPEG, ExternalTool.FFPROBE).filter { !tools.status(it).available }
         if (missing.isNotEmpty()) {
             _state.update {
-                it.copy(toolProblem = "${missing.joinToString(" e ") { t -> t.displayName }} non " +
-                    (if (missing.size == 1) "è disponibile" else "sono disponibili") + " in questa installazione.")
+                it.copy(
+                    toolProblem = loc(
+                        "${missing.joinToString(" e ") { t -> t.displayName }} non " +
+                            (if (missing.size == 1) "è disponibile" else "sono disponibili") + " in questa installazione.",
+                        "${missing.joinToString(" and ") { t -> t.displayName }} " +
+                            (if (missing.size == 1) "is" else "are") + " not available in this installation.",
+                    ),
+                )
             }
         }
         scope.launch {
@@ -153,11 +165,11 @@ class CompressController(
                 folderName = snap.folderName,
                 videos = options,
                 availableText = when (videos.size) {
-                    0 -> "Nessun video"
-                    1 -> "1 video disponibile"
-                    else -> "${videos.size} video disponibili"
+                    0 -> loc("Nessun video", "No videos")
+                    1 -> loc("1 video disponibile", "1 video available")
+                    else -> loc("${videos.size} video disponibili", "${videos.size} videos available")
                 },
-                emptyMessage = if (videos.isEmpty()) "La cartella contiene solo foto o file non compatibili." else null,
+                emptyMessage = if (videos.isEmpty()) loc("La cartella contiene solo foto o file non compatibili.", "The folder only contains photos or unsupported files.") else null,
             )
         }
         if (newFolder) {
@@ -167,7 +179,7 @@ class CompressController(
             log.clear()
             _state.update {
                 it.copy(selectedId = null, selectedName = null, selectedPath = null, thumbnailKey = null, phase = CompressPhase.IDLE,
-                    statusText = "", stats = CompressUiState.emptyStats(), log = "", outputPath = null, resultText = null, sizeText = "", durationText = "")
+                    statusText = Localized.EMPTY, stats = CompressUiState.emptyStats(), log = Localized.EMPTY, outputPath = null, resultText = null, sizeText = Localized.EMPTY, durationText = Localized.EMPTY)
             }
             videos.firstOrNull { !it.isCompressedCopy }?.let { select(it.id) }
             return
@@ -183,7 +195,7 @@ class CompressController(
             selected = null
             _state.update {
                 it.copy(selectedId = null, selectedName = null, selectedPath = null, thumbnailKey = null, phase = CompressPhase.IDLE,
-                    statusText = "Il video selezionato non è più presente. Scegline un altro.", sizeText = "", durationText = "")
+                    statusText = loc("Il video selezionato non è più presente. Scegline un altro.", "The selected video no longer exists. Choose another one."), sizeText = Localized.EMPTY, durationText = Localized.EMPTY)
             }
         } else if (same != current) {
             selected = same
@@ -214,12 +226,12 @@ class CompressController(
         _state.update {
             it.copy(
                 selectedId = id, selectedName = item.fileName, selectedPath = snap.pathOf(item), thumbnailKey = thumbKey(snap, item),
-                sizeText = Format.bytes(item.sizeBytes), durationText = "", phase = CompressPhase.PROBING,
-                statusText = "Analisi del video…", stats = CompressUiState.emptyStats(), log = "", outputPath = null, resultText = null,
+                sizeText = Format.bytes(item.sizeBytes), durationText = Localized.EMPTY, phase = CompressPhase.PROBING,
+                statusText = loc("Analisi del video…", "Analyzing video…"), stats = CompressUiState.emptyStats(), log = Localized.EMPTY, outputPath = null, resultText = null,
             )
         }
         if (item.isCompressedCopy) {
-            messages.show("${item.fileName} è già una copia compressa: verrà creata una nuova copia.", MessageKind.WARNING)
+            messages.show(loc("${item.fileName} è già una copia compressa: verrà creata una nuova copia.", "${item.fileName} is already a compressed copy: a new copy will be created."), MessageKind.WARNING)
         }
         probeJob = scope.launch {
             val result = probeVideo(snap.pathOf(item))
@@ -230,8 +242,8 @@ class CompressController(
                     _state.update {
                         it.copy(
                             phase = CompressPhase.READY,
-                            durationText = result.probe.durationSeconds?.let { d -> Format.duration(d) } ?: "durata ignota",
-                            statusText = "Pronto",
+                            durationText = result.probe.durationSeconds?.let { d -> raw(Format.duration(d)) } ?: loc("durata ignota", "unknown duration"),
+                            statusText = loc("Pronto", "Ready"),
                         )
                     }
                 }
@@ -250,13 +262,13 @@ class CompressController(
     /** Un video trascinato nel riquadro deve appartenere alla cartella attiva. */
     fun dropVideo(paths: List<Path>) {
         val snap = snapshot ?: run {
-            messages.show("Scegli prima una cartella con Sfoglia… o trascinandola sulla testata.", MessageKind.WARNING); return
+            messages.show(loc("Scegli prima una cartella con Sfoglia… o trascinandola sulla testata.", "First choose a folder with Browse… or by dropping it on the header."), MessageKind.WARNING); return
         }
         when (val r = selectFolderVideo(snap, paths)) {
             is VideoDropResult.Selected -> select(r.item.id)
-            VideoDropResult.NotInFolder -> messages.show("Questo video non appartiene alla cartella selezionata.", MessageKind.WARNING)
-            VideoDropResult.NotAVideo -> messages.show("Il file non è un video compatibile della cartella.", MessageKind.WARNING)
-            VideoDropResult.Ambiguous -> messages.show("Rilascia un solo video alla volta.", MessageKind.WARNING)
+            VideoDropResult.NotInFolder -> messages.show(loc("Questo video non appartiene alla cartella selezionata.", "This video is not in the selected folder."), MessageKind.WARNING)
+            VideoDropResult.NotAVideo -> messages.show(loc("Il file non è un video compatibile della cartella.", "The file is not a supported video in the folder."), MessageKind.WARNING)
+            VideoDropResult.Ambiguous -> messages.show(loc("Rilascia un solo video alla volta.", "Drop one video at a time."), MessageKind.WARNING)
         }
     }
 
@@ -276,16 +288,16 @@ class CompressController(
         val preset = _state.value.preset
         log.clear()
         _state.update {
-            it.copy(phase = CompressPhase.ENCODING, statusText = "Compressione in corso…", stats = CompressUiState.emptyStats(),
-                outputPath = null, resultText = null, log = "")
+            it.copy(phase = CompressPhase.ENCODING, statusText = loc("Compressione in corso…", "Compressing…"), stats = CompressUiState.emptyStats(),
+                outputPath = null, resultText = null, log = Localized.EMPTY)
         }
         val listener = object : CompressionListener {
             override fun onStarted(commandLine: String, toolVersion: String?, destinationHint: String) {
-                log.append("Origine        ${snap.folderName}/${item.fileName}")
-                log.append("Destinazione   ${snap.folderName}/$destinationHint")
+                log.append(loc("Origine        ${snap.folderName}/${item.fileName}", "Source         ${snap.folderName}/${item.fileName}"))
+                log.append(loc("Destinazione   ${snap.folderName}/$destinationHint", "Destination    ${snap.folderName}/$destinationHint"))
                 log.append("${CompressionProfile.CODEC_LABEL}  ·  Preset ${preset.label}  ·  CRF ${CompressionProfile.CRF}")
-                log.append("FFmpeg         ${toolVersion ?: "versione sconosciuta"}")
-                log.append("Comando        $commandLine")
+                log.append(raw("FFmpeg         ") + (toolVersion?.let(::raw) ?: loc("versione sconosciuta", "unknown version")))
+                log.append(loc("Comando        $commandLine", "Command        $commandLine"))
                 log.append("")
             }
 
@@ -294,7 +306,7 @@ class CompressController(
                     it.copy(
                         stats = statsUi(stats, item.sizeBytes),
                         phase = if (stats.finalizing && it.phase == CompressPhase.ENCODING) CompressPhase.FINALIZING else it.phase,
-                        statusText = if (stats.finalizing) "Finalizzazione…" else it.statusText,
+                        statusText = if (stats.finalizing) loc("Finalizzazione…", "Finalizing…") else it.statusText,
                         log = log.text(),
                     )
                 }
@@ -308,13 +320,13 @@ class CompressController(
                 finish(outcome, item)
             } catch (e: CancellationException) {
                 log.append("")
-                log.append("Annullato dall'utente. Temporanei rimossi, nessun file finale creato.")
+                log.append(loc("Annullato dall'utente. Temporanei rimossi, nessun file finale creato.", "Cancelled by the user. Temporary files removed, no final file created."))
                 _state.update {
-                    it.copy(phase = CompressPhase.CANCELLED, statusText = "Compressione annullata. L'originale è intatto.",
+                    it.copy(phase = CompressPhase.CANCELLED, statusText = loc("Compressione annullata. L'originale è intatto.", "Compression cancelled. The original is untouched."),
                         log = log.text(), stats = CompressUiState.emptyStats())
                 }
             } catch (e: OperationBusyException) {
-                _state.update { it.copy(phase = CompressPhase.READY, statusText = "Un'altra operazione è in corso.") }
+                _state.update { it.copy(phase = CompressPhase.READY, statusText = loc("Un'altra operazione è in corso.", "Another operation is in progress.")) }
             }
         }
     }
@@ -323,31 +335,37 @@ class CompressController(
         when (outcome) {
             is CompressionOutcome.Success -> {
                 val savings = outcome.savingsPercent
+                val size = Format.bytes(outcome.outputBytes)
+                val created = loc("Copia creata: ", "Copy created: ") + "${outcome.output.fileName}"
                 val result = when {
-                    savings == null -> "Copia creata: ${outcome.output.fileName} (${Format.bytes(outcome.outputBytes)})."
-                    savings >= 0 -> "Copia creata: ${outcome.output.fileName} · ${Format.bytes(outcome.outputBytes)} · risparmio ${Format.percent(savings)}."
-                    else -> "Copia creata: ${outcome.output.fileName} · ${Format.bytes(outcome.outputBytes)} · file più grande del ${Format.percent(-savings)}. Nessuna copia è stata eliminata."
+                    savings == null -> created + " (" + size + ")."
+                    savings >= 0 -> created + " · " + size +
+                        loc(" · risparmio ${Format.percent(savings)}.", " · ${Format.percent(savings)} saved.")
+                    else -> created + " · " + size + loc(
+                        " · file più grande del ${Format.percent(-savings)}. Nessuna copia è stata eliminata.",
+                        " · file ${Format.percent(-savings)} larger. No copy was deleted.",
+                    )
                 }
                 log.append("")
-                log.append("Codice di uscita 0 · ${outcome.output}")
+                log.append(loc("Codice di uscita 0 · ${outcome.output}", "Exit code 0 · ${outcome.output}"))
                 log.append(result)
                 _state.update {
                     it.copy(
                         phase = CompressPhase.COMPLETED,
-                        statusText = "Compressione completata",
+                        statusText = loc("Compressione completata", "Compression complete"),
                         outputPath = outcome.output,
                         resultText = result,
                         resultKind = if (savings != null && savings < 0) MessageKind.WARNING else MessageKind.SUCCESS,
-                        stats = CompressStatsUi(1f, "100%  ·  0% rimanente", Format.duration(outcome.elapsedSeconds), "00:00:00",
-                            "0 B", Format.bytes(outcome.outputBytes)),
+                        stats = CompressStatsUi(1f, loc("100%  ·  0% rimanente", "100%  ·  0% remaining"), Format.duration(outcome.elapsedSeconds),
+                            raw("00:00:00"), raw("0 B"), Format.bytes(outcome.outputBytes)),
                         log = log.text(),
                     )
                 }
             }
             is CompressionOutcome.Failed -> {
                 log.append("")
-                log.append("Errore: ${outcome.message}")
-                outcome.toolLine?.let { log.append("Strumento: $it") }
+                log.append(loc("Errore: ", "Error: ") + outcome.message)
+                outcome.toolLine?.let { log.append(loc("Strumento: ", "Tool: ") + it) }
                 _state.update {
                     it.copy(phase = CompressPhase.FAILED, statusText = outcome.message, resultText = outcome.message,
                         resultKind = MessageKind.ERROR, outputPath = outcome.recoverableOutput, log = log.text())
@@ -364,33 +382,34 @@ class CompressController(
         val pct = s.completedPercent
         return CompressStatsUi(
             progress = s.fraction?.toFloat(),
-            percentText = if (pct == null) "Avanzamento non stimabile" else "$pct%  ·  ${s.remainingPercent}% rimanente",
+            percentText = if (pct == null) loc("Avanzamento non stimabile", "Progress cannot be estimated") else loc("$pct%  ·  ${s.remainingPercent}% rimanente", "$pct%  ·  ${s.remainingPercent}% remaining"),
             elapsed = Format.duration(s.elapsedSeconds),
             remainingTime = when {
-                s.finalizing -> "Finalizzazione…"
-                s.remainingSeconds == null -> "—"
-                else -> "≈ " + Format.duration(s.remainingSeconds!!)
+                s.finalizing -> loc("Finalizzazione…", "Finalizing…")
+                s.remainingSeconds == null -> raw("—")
+                else -> raw("≈ " + Format.duration(s.remainingSeconds!!))
             },
-            remainingInput = s.remainingInputBytes?.let { "≈ " + Format.bytes(it) } ?: "—",
+            remainingInput = s.remainingInputBytes?.let { raw("≈ ") + Format.bytes(it) } ?: raw("—"),
             outputWritten = Format.bytes(s.outputWrittenBytes),
         )
     }
 
     fun cancel() {
         if (_state.value.phase == CompressPhase.ENCODING || _state.value.phase == CompressPhase.FINALIZING) {
-            _state.update { it.copy(statusText = "Annullamento…") }
+            _state.update { it.copy(statusText = loc("Annullamento…", "Cancelling…")) }
             encodeJob?.cancel()
         }
     }
 
     fun reveal() {
         val out = _state.value.outputPath ?: return
-        if (!revealOutput(out)) messages.show("Impossibile mostrare il file.", MessageKind.WARNING)
+        if (!revealOutput(out)) messages.show(loc("Impossibile mostrare il file.", "Cannot show the file."), MessageKind.WARNING)
     }
 
-    fun copyLog() {
-        clipboard.copy(log.text())
-        messages.show("Registro copiato. Può contenere nomi di file e percorsi personali.", MessageKind.INFO)
+    /** Copia il registro nella lingua mostrata a schermo. */
+    fun copyLog(language: Language) {
+        clipboard.copy(log.text()[language])
+        messages.show(loc("Registro copiato. Può contenere nomi di file e percorsi personali.", "Log copied. It may contain personal file names and paths."), MessageKind.INFO)
     }
 
     /** Anteprima del nome di destinazione, calcolata dalla sola politica dei nomi. */

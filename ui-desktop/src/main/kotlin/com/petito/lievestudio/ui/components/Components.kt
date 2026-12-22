@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -67,12 +66,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.petito.lievestudio.domain.model.MediaKind
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.ui.theme.LieveDimens
@@ -137,18 +134,6 @@ fun <T> SegmentedControl(
 }
 
 // ------------------------------------------------------------------ Grafica
-
-/** Icona della testata: quadrato blu con fotografie sovrapposte. */
-@Composable
-fun AppBadge(size: Dp = LieveDimens.appBadge) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.24f))
-            .background(Brush.verticalGradient(listOf(Color(0xFF2B95FF), Color(0xFF0062F0)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(LieveIcons.Photos, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.62f))
-    }
-}
 
 /** Cartella in stile sistema, colorata. */
 @Composable
@@ -278,7 +263,7 @@ fun MediaThumbnail(
             is ThumbState.Ready -> Image(s.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             ThumbState.Loading -> Unit
             ThumbState.Missing -> Icon(
-                LieveIcons.Image, contentDescription = "Anteprima non disponibile",
+                LieveIcons.Image, contentDescription = tr("Anteprima non disponibile", "Preview not available"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(LieveDimens.iconSmall),
             )
         }
@@ -368,12 +353,12 @@ fun StepperField(
         }
         Column(Modifier.width(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                LieveIcons.ChevronUp, contentDescription = "Aumenta $accessibleLabel",
+                LieveIcons.ChevronUp, contentDescription = tr("Aumenta", "Increase") + " $accessibleLabel",
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(12.dp).clickable(enabled = enabled) { onStep(1) },
             )
             Icon(
-                LieveIcons.ChevronDown, contentDescription = "Diminuisci $accessibleLabel",
+                LieveIcons.ChevronDown, contentDescription = tr("Diminuisci", "Decrease") + " $accessibleLabel",
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(12.dp).clickable(enabled = enabled) { onStep(-1) },
             )

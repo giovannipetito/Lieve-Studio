@@ -1,5 +1,8 @@
 package com.petito.lievestudio.presentation.common
 
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.dates.ReadMediaDetails
 import com.petito.lievestudio.application.port.MetadataSnapshot
 import com.petito.lievestudio.domain.model.FolderSnapshot
@@ -19,15 +22,15 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /** I tre tab fissi, da sinistra (P03). */
-enum class Tab(val label: String) {
-    NUMBERING("Numera"),
-    DATES("Date e orari"),
-    COMPRESS("Comprimi"),
+enum class Tab(val label: Localized) {
+    NUMBERING(loc("Rinomina", "Rename")),
+    DATES(loc("Date e orari", "Dates and times")),
+    COMPRESS(loc("Comprimi", "Compress")),
 }
 
 enum class MessageKind { INFO, SUCCESS, WARNING, ERROR }
 
-data class UiMessage(val id: Long, val text: String, val kind: MessageKind)
+data class UiMessage(val id: Long, val text: Localized, val kind: MessageKind)
 
 /** Avvisi transitori a livello di finestra. */
 class MessageCenter {
@@ -35,7 +38,7 @@ class MessageCenter {
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message.asStateFlow()
 
-    fun show(text: String, kind: MessageKind = MessageKind.INFO) {
+    fun show(text: Localized, kind: MessageKind = MessageKind.INFO) {
         _message.value = UiMessage(ids.incrementAndGet(), text, kind)
     }
 
@@ -53,7 +56,7 @@ class Navigation {
 
 /** Un tab può segnalare che cambiare cartella scarterebbe una bozza o l'annullamento. */
 fun interface FolderChangeGuard {
-    fun folderChangeWarning(): String?
+    fun folderChangeWarning(): Localized?
 }
 
 /** Un tab con un lavoro annullabile in sicurezza alla chiusura della finestra. */
@@ -62,7 +65,7 @@ fun interface SafeCanceller {
 }
 
 /**
- * Metadati letti una volta per revisione della cartella e condivisi tra Numera (ordine per
+ * Metadati letti una volta per revisione della cartella e condivisi tra Rinomina (ordine per
  * data di acquisizione) e Date e orari (anteprima). Le richieste concorrenti attendono la stessa lettura.
  */
 class MediaDetailsCache(private val readDetails: ReadMediaDetails) {
@@ -93,7 +96,10 @@ class MediaDetailsCache(private val readDetails: ReadMediaDetails) {
     }
 }
 
-/** Formattazione italiana con unità decimali coerenti in tutta l'app. */
+/**
+ * Formattazione con unità decimali coerenti in tutta l'app. Le date restano GG/MM/AAAA in ogni
+ * lingua, perché sono anche il formato di inserimento; cambia solo il separatore decimale.
+ */
 object Format {
     private val it = Locale.ITALY
     val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu", it)
@@ -126,14 +132,16 @@ object Format {
     }
 
     /** Byte in unità decimali: 1,20 GB · 432 MB · 15,3 MB · 820 kB. */
-    fun bytes(value: Long): String {
+    fun bytes(value: Long): Localized = Localized.of { bytes(value, if (it == Language.IT) Locale.ITALY else Locale.UK) }
+
+    private fun bytes(value: Long, locale: Locale): String {
         val v = value.toDouble()
         return when {
             value < 1_000 -> "$value B"
             value < 1_000_000 -> "${(v / 1_000).toInt()} kB"
-            value < 100_000_000 -> String.format(it, "%.1f MB", v / 1_000_000)
-            value < 1_000_000_000 -> String.format(it, "%.0f MB", v / 1_000_000)
-            else -> String.format(it, "%.2f GB", v / 1_000_000_000)
+            value < 100_000_000 -> String.format(locale, "%.1f MB", v / 1_000_000)
+            value < 1_000_000_000 -> String.format(locale, "%.0f MB", v / 1_000_000)
+            else -> String.format(locale, "%.2f GB", v / 1_000_000_000)
         }
     }
 
@@ -145,13 +153,12 @@ object Format {
 
     fun percent(value: Double): String = String.format(it, "%.0f%%", value)
 
-    fun files(n: Int): String = if (n == 1) "1 file" else "$n file"
+    fun files(n: Int): Localized = loc("$n file", if (n == 1) "1 file" else "$n files")
 
-    fun mediaSummary(photos: Int, videos: Int): String {
-        val p = if (photos == 1) "1 foto" else "$photos foto"
-        val v = if (videos == 1) "1 video" else "$videos video"
-        return "$p e $v"
-    }
+    fun mediaSummary(photos: Int, videos: Int): Localized = loc(
+        "$photos foto e $videos video",
+        (if (photos == 1) "1 photo" else "$photos photos") + " and " + (if (videos == 1) "1 video" else "$videos videos"),
+    )
 }
 
 sealed interface ParseResult<out T> {

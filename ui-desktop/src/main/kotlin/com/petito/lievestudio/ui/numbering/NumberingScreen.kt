@@ -1,5 +1,8 @@
 package com.petito.lievestudio.ui.numbering
 
+import com.petito.lievestudio.presentation.common.Format
+import com.petito.lievestudio.ui.components.localized
+import com.petito.lievestudio.ui.components.tr
 import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.VerticalScrollbar
@@ -93,7 +96,7 @@ private val NumberWidth = 40.dp
 fun NumberingScreen(controller: NumberingController) {
     val state by controller.state.collectAsState()
     TabScaffold(
-        title = "Numera i file",
+        title = tr("Rinomina i file", "Rename files"),
         trailing = { OrderControls(state, controller) },
         status = {
             if (state.hasFolder) {
@@ -103,25 +106,25 @@ fun NumberingScreen(controller: NumberingController) {
                     StatusKind.ERROR -> MessageKind.ERROR
                     StatusKind.INFO -> MessageKind.INFO
                 }
-                StatusLine(if (state.running) "Rinomina in corso…" else state.status, kind)
+                StatusLine(if (state.running) tr("Rinomina in corso…", "Renaming…") else state.status.localized(), kind)
             }
         },
         actions = {
-            SecondaryButton("Annulla rinomina", controller::requestUndo, enabled = state.canUndo && !state.running)
+            SecondaryButton(tr("Annulla rinomina", "Undo rename"), controller::requestUndo, enabled = state.canUndo && !state.running)
             ButtonGap()
-            PrimaryButton(state.renameLabel, controller::requestRename, enabled = state.canRename && !state.running)
+            PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
         },
     ) {
         Text(
-            if (state.loadingOrder) "Lettura delle date di acquisizione…" else "Trascina le righe per correggere l'ordine prima di rinominare.",
+            if (state.loadingOrder) tr("Lettura delle date di acquisizione…", "Reading capture dates…") else tr("Trascina le righe per correggere l'ordine prima di rinominare.", "Drag the rows to adjust the order before renaming."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = LieveDimens.s),
         )
-        state.warnings.forEach { w -> StatusLine(w, MessageKind.WARNING, Modifier.padding(bottom = LieveDimens.xs)) }
+        state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING, Modifier.padding(bottom = LieveDimens.xs)) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!state.hasFolder) {
-                EmptyHint("Trascina una cartella sulla testata o usa Sfoglia… per iniziare.")
+                EmptyHint(tr("Trascina una cartella sulla testata o usa Sfoglia… per iniziare.", "Drop a folder on the header or use Browse… to start."))
             } else {
                 NumberingTable(state, controller)
             }
@@ -133,25 +136,25 @@ fun NumberingScreen(controller: NumberingController) {
 @Composable
 private fun OrderControls(state: NumberingUiState, controller: NumberingController) {
     var expanded by remember { mutableStateOf(false) }
-    FieldLabel("Ordine di partenza")
+    FieldLabel(tr("Ordine di partenza", "Starting order"))
     Spacer(Modifier.width(LieveDimens.s))
     Box {
         SelectField(
-            text = if (state.manualEdits) "${state.order.label} · modificato" else state.order.label,
+            text = state.order.label.localized() + if (state.manualEdits) tr(" · modificato", " · edited") else "",
             onClick = { expanded = true },
-            accessibleLabel = "Ordine di partenza: ${state.order.label}",
+            accessibleLabel = tr("Ordine di partenza", "Starting order") + ": " + state.order.label.localized(),
             enabled = state.hasFolder && !state.running,
             modifier = Modifier.width(200.dp),
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             StartOrder.entries.forEach { o ->
-                MenuItem(onClick = { expanded = false; controller.selectOrder(o) }) { Text(o.label, style = MaterialTheme.typography.bodyMedium) }
+                MenuItem(onClick = { expanded = false; controller.selectOrder(o) }) { Text(o.label.localized(), style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }
     ButtonGap()
     SecondaryButton(
-        "Inverti ordine", controller::invert,
+        tr("Inverti ordine", "Reverse order"), controller::invert,
         enabled = state.hasFolder && state.rows.size > 1 && !state.running,
         icon = LieveIcons.SwapVert,
     )
@@ -170,9 +173,9 @@ private fun NumberingTable(state: NumberingUiState, controller: NumberingControl
         modifier = Modifier.fillMaxSize(),
         header = {
             Spacer(Modifier.width(HandleWidth))
-            TableHeaderCell("N.", Modifier.width(NumberWidth))
-            TableHeaderCell("Nome attuale", Modifier.weight(1.3f))
-            TableHeaderCell("Nuovo nome", Modifier.weight(1f))
+            TableHeaderCell(tr("N.", "No."), Modifier.width(NumberWidth))
+            TableHeaderCell(tr("Nome attuale", "Current name"), Modifier.weight(1.3f))
+            TableHeaderCell(tr("Nuovo nome", "New name"), Modifier.weight(1f))
         },
     ) {
         Box(Modifier.weight(1f)) {
@@ -224,8 +227,11 @@ private fun NumberingRow(
     val hovered by interaction.collectIsHoveredAsState()
     val handleInteraction = remember { MutableInteractionSource() }
     val handleFocused by handleInteraction.collectIsFocusedAsState()
+    val moveUpLabel = tr("Sposta su", "Move up")
+    val moveDownLabel = tr("Sposta giù", "Move down")
+    val handleDescription = tr("Sposta ${row.currentName}: usa le frecce su e giù", "Move ${row.currentName}: use the up and down arrows")
     ContextMenuArea(items = {
-        if (enabled) listOf(ContextMenuItem("Sposta su", onMoveUp), ContextMenuItem("Sposta giù", onMoveDown)) else emptyList()
+        if (enabled) listOf(ContextMenuItem(moveUpLabel, onMoveUp), ContextMenuItem(moveDownLabel, onMoveDown)) else emptyList()
     }) {
         Row(
             modifier.fillMaxWidth().height(LieveDimens.rowHeight).hoverable(interaction)
@@ -246,7 +252,7 @@ private fun NumberingRow(
                             else -> false
                         }
                     }
-                    .semantics { contentDescription = "Sposta ${row.currentName}: usa le frecce su e giù" },
+                    .semantics { contentDescription = handleDescription },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Icon(LieveIcons.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(LieveDimens.iconSmall))
@@ -261,8 +267,8 @@ private fun NumberingRow(
                 Column(Modifier.weight(1f)) {
                     Text(row.currentName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val tags = buildList {
-                        if (row.compressedCopy) add("Copia compressa")
-                        if (row.missingSortKey) add("Data mancante")
+                        if (row.compressedCopy) add(tr("Copia compressa", "Compressed copy"))
+                        if (row.missingSortKey) add(tr("Data mancante", "Missing date"))
                     }
                     if (tags.isNotEmpty()) {
                         Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.warning)
@@ -280,20 +286,20 @@ private fun NumberingRow(
                     )
                 } else {
                     Text(
-                        "${row.newName} · già corretto",
+                        row.newName + tr(" · già corretto", " · already correct"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f), maxLines = 1,
                     )
                 }
-                if (row.conflict) Icon(LieveIcons.Error, "Conflitto di nome", tint = c.danger, modifier = Modifier.size(LieveDimens.iconSmall))
+                if (row.conflict) Icon(LieveIcons.Error, tr("Conflitto di nome", "Name conflict"), tint = c.danger, modifier = Modifier.size(LieveDimens.iconSmall))
                 // Comandi espliciti Sposta su / giù, visibili al passaggio o con il focus.
                 Row(Modifier.alpha(if (hovered || handleFocused) 1f else 0f)) {
                     IconButton(onClick = onMoveUp, enabled = enabled, modifier = Modifier.size(24.dp)) {
-                        Icon(LieveIcons.ArrowUp, "Sposta su", Modifier.size(14.dp))
+                        Icon(LieveIcons.ArrowUp, moveUpLabel, Modifier.size(14.dp))
                     }
                     IconButton(onClick = onMoveDown, enabled = enabled, modifier = Modifier.size(24.dp)) {
-                        Icon(LieveIcons.ArrowDown, "Sposta giù", Modifier.size(14.dp))
+                        Icon(LieveIcons.ArrowDown, moveDownLabel, Modifier.size(14.dp))
                     }
                 }
             }
@@ -306,36 +312,46 @@ private fun Dialogs(state: NumberingUiState, controller: NumberingController) {
     state.confirm?.let { c ->
         AlertDialog(
             onDismissRequest = controller::cancelDialogs,
-            title = { Text("Rinominare ${if (c.changed == 1) "1 file" else "${c.changed} file"}?") },
+            title = { Text(tr("Rinominare ", "Rename ") + Format.files(c.changed).localized() + "?") },
             text = {
                 Column {
-                    Text("Cartella: ${c.folderName}")
-                    Text("Ordine: ${c.orderLabel}")
-                    Text("File modificati: ${c.changed} · invariati: ${c.unchanged}")
+                    Text(tr("Cartella", "Folder") + ": ${c.folderName}")
+                    Text(tr("Ordine", "Order") + ": " + c.orderLabel.localized())
+                    Text(tr("File modificati: ${c.changed} · invariati: ${c.unchanged}", "Files changed: ${c.changed} · unchanged: ${c.unchanged}"))
                     Spacer(Modifier.height(LieveDimens.s))
-                    Text("I contenuti e le estensioni non cambiano. Potrai annullare l'ultima rinomina in questa sessione.")
+                    Text(
+                        tr(
+                            "I contenuti e le estensioni non cambiano. Potrai annullare l'ultima rinomina in questa sessione.",
+                            "Contents and extensions do not change. You can undo the last rename during this session.",
+                        ),
+                    )
                 }
             },
-            confirmButton = { PrimaryButton("Rinomina ${c.changed} file", controller::confirmRename) },
-            dismissButton = { QuietButton("Annulla", controller::cancelDialogs) },
+            confirmButton = { PrimaryButton(tr("Rinomina ", "Rename ") + Format.files(c.changed).localized(), controller::confirmRename) },
+            dismissButton = { QuietButton(tr("Annulla", "Cancel"), controller::cancelDialogs) },
         )
     }
     state.undoConfirm?.let { n ->
         AlertDialog(
             onDismissRequest = controller::cancelDialogs,
-            title = { Text("Annullare l'ultima rinomina?") },
-            text = { Text("I nomi precedenti di $n file verranno ripristinati. Date e compressioni non vengono annullate.") },
-            confirmButton = { PrimaryButton("Ripristina nomi", controller::confirmUndo) },
-            dismissButton = { QuietButton("Annulla", controller::cancelDialogs) },
+            title = { Text(tr("Annullare l'ultima rinomina?", "Undo the last rename?")) },
+            text = { Text(
+                    tr("I nomi precedenti di ", "The previous names of ") + Format.files(n).localized() + tr(
+                        " verranno ripristinati. Date e compressioni non vengono annullate.",
+                        " will be restored. Dates and compressions are not undone.",
+                    ),
+                ) },
+            confirmButton = { PrimaryButton(tr("Ripristina nomi", "Restore names"), controller::confirmUndo) },
+            dismissButton = { QuietButton(tr("Annulla", "Cancel"), controller::cancelDialogs) },
         )
     }
     state.pendingOrder?.let { order ->
         AlertDialog(
             onDismissRequest = controller::cancelOrderChange,
-            title = { Text("Applicare l'ordine \"${order.label}\"?") },
-            text = { Text("Le correzioni manuali dell'ordine andranno perse.") },
-            confirmButton = { PrimaryButton("Applica ordine", controller::confirmOrderChange) },
-            dismissButton = { QuietButton("Mantieni correzioni", controller::cancelOrderChange) },
+            title = { Text(tr("Applicare l'ordine ", "Apply the order ") + "\"" + order.label.localized() + "\"?") },
+            text = { Text(tr("Le correzioni manuali dell'ordine andranno perse.", "Your manual changes to the order will be lost.")) },
+            confirmButton = { PrimaryButton(tr("Applica ordine", "Apply order"), controller::confirmOrderChange) },
+            dismissButton = { QuietButton(tr("Mantieni correzioni", "Keep my changes"), controller::cancelOrderChange) },
         )
     }
 }

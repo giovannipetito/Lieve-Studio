@@ -1,5 +1,9 @@
 package com.petito.lievestudio.application.numbering
 
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.domain.text.localizedText
+import com.petito.lievestudio.domain.text.loc
+import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.port.EntryLocation
 import com.petito.lievestudio.application.port.FileOperations
 import com.petito.lievestudio.application.port.JournalEntry
@@ -15,10 +19,10 @@ sealed interface RenameExecution {
     data class Completed(val renamed: Map<String, String>) : RenameExecution
 
     /** Errore durante una fase, ma tutti i nomi di partenza sono stati ripristinati. */
-    data class RolledBack(val cause: String) : RenameExecution
+    data class RolledBack(val cause: Localized) : RenameExecution
 
     /** Ripristino incompleto: il registro resta per il recupero guidato. */
-    data class PartiallyRestored(val cause: String, val residual: List<ResidualFile>) : RenameExecution
+    data class PartiallyRestored(val cause: Localized, val residual: List<ResidualFile>) : RenameExecution
 }
 
 data class ResidualFile(val currentName: String, val originalName: String)
@@ -53,7 +57,7 @@ class TwoPhaseRenamer(
                     journal.markMoved(token, i, EntryLocation.TARGET)
                 }
             } catch (e: Exception) {
-                val cause = e.message ?: e::class.simpleName.orEmpty()
+                val cause = e.localizedText() ?: raw(e::class.simpleName.orEmpty())
                 val restore = restore(folder, token, entries, locations)
                 return@withContext if (restore.complete) {
                     journal.delete(token)
@@ -65,7 +69,7 @@ class TwoPhaseRenamer(
             val missing = entries.filter { !files.exists(folder.resolve(it.targetName)) }
             if (missing.isNotEmpty()) {
                 return@withContext RenameExecution.PartiallyRestored(
-                    "Verifica finale non superata",
+                    loc("Verifica finale non superata", "Final check failed"),
                     missing.map { ResidualFile(it.targetName, it.originalName) },
                 )
             }
