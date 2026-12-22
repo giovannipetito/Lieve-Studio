@@ -1,0 +1,234 @@
+package com.petito.lievestudio.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.petito.lievestudio.ui.theme.LieveDimens
+import com.petito.lievestudio.ui.theme.LieveShapes
+import com.petito.lievestudio.ui.theme.LocalLieveColors
+
+// ------------------------------------------------------------------ Struttura comune dei tab
+
+/**
+ * Struttura unica dei tre tab: titolo di sezione sempre alla stessa altezza, controlli
+ * secondari a destra sulla stessa riga, contenuto, barra delle azioni fissa in basso
+ * (stato a sinistra, pulsanti a destra con il primario per ultimo).
+ */
+@Composable
+fun TabScaffold(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit = {},
+    status: @Composable RowScope.() -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize().padding(horizontal = LieveDimens.screenPadding)) {
+        Row(
+            Modifier.fillMaxWidth().height(LieveDimens.sectionTitleHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionTitle(title)
+            Spacer(Modifier.weight(1f).width(LieveDimens.m))
+            Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth(), content = content)
+        HorizontalDivider(Modifier.padding(top = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().height(LieveDimens.actionBarHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = status)
+            Spacer(Modifier.width(LieveDimens.m))
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+    }
+}
+
+/** Spazio orizzontale standard tra pulsanti affiancati. */
+@Composable
+fun ButtonGap() = Spacer(Modifier.width(LieveDimens.s))
+
+// ------------------------------------------------------------------ Pulsanti compatti
+
+private val ButtonPadding = PaddingValues(horizontal = LieveDimens.buttonPaddingH, vertical = 0.dp)
+
+/** Pulsante primario compatto (28 dp). */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = LieveShapes.control,
+        contentPadding = ButtonPadding,
+        modifier = modifier.height(LieveDimens.controlHeight),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+}
+
+/** Pulsante secondario con bordo, opzionalmente con icona. */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = LieveShapes.control,
+        contentPadding = ButtonPadding,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else 0.5f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = modifier.height(LieveDimens.controlHeight),
+    ) {
+        icon?.let {
+            Icon(it, null, Modifier.size(LieveDimens.iconSmall))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+/** Pulsante testuale compatto (dialoghi, azioni minori). */
+@Composable
+fun QuietButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = LieveShapes.control,
+        contentPadding = ButtonPadding,
+        modifier = Modifier.height(LieveDimens.controlHeight),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+}
+
+/** Selettore a tendina chiuso: testo e frecce su/giù, stessa altezza degli altri controlli. */
+@Composable
+fun SelectField(
+    text: String,
+    onClick: () -> Unit,
+    accessibleLabel: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = LieveShapes.control,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier.height(LieveDimens.controlHeight).alpha(if (enabled) 1f else 0.45f)
+            .semantics { contentDescription = accessibleLabel },
+    ) {
+        Row(Modifier.padding(start = LieveDimens.s, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(LieveIcons.ChevronUp, null, Modifier.size(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(LieveIcons.ChevronDown, null, Modifier.size(10.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Voce di menu compatta. */
+@Composable
+fun MenuItem(onClick: () -> Unit, content: @Composable () -> Unit) {
+    DropdownMenuItem(
+        text = content,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = LieveDimens.m),
+        modifier = Modifier.height(30.dp),
+    )
+}
+
+// ------------------------------------------------------------------ Tabelle e pannelli
+
+/** Telaio comune delle tabelle: bordo, raggio, intestazione e divisore identici ovunque. */
+@Composable
+fun TableFrame(
+    modifier: Modifier = Modifier,
+    header: @Composable RowScope.() -> Unit,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalLieveColors.current
+    Column(
+        modifier.clip(LieveShapes.panel).border(1.dp, MaterialTheme.colorScheme.outlineVariant, LieveShapes.panel),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(c.tableHeader).height(LieveDimens.tableHeaderHeight)
+                .padding(horizontal = LieveDimens.m),
+            verticalAlignment = Alignment.CenterVertically,
+            content = header,
+        )
+        HorizontalDivider(color = c.rowDivider)
+        body()
+    }
+}
+
+/** Pannello con bordo per contenuti non tabellari (risultati, registro, scheda video). */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.clip(LieveShapes.panel).border(1.dp, MaterialTheme.colorScheme.outlineVariant, LieveShapes.panel),
+        content = content,
+    )
+}
+
+@Composable
+fun EmptyHint(text: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Etichetta di campo o di gruppo (es. "Data", "Ordine di partenza"). */
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+}
+
+/** Sottotitolo interno a un tab ("Anteprima", "Avanzamento", "Registro"): stesso stile ovunque. */
+@Composable
+fun Subheader(title: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().height(LieveDimens.controlHeight), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+    }
+}

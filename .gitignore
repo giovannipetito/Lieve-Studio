@@ -1,0 +1,26 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+
+# Strumenti esterni (~730 MB): si ricreano con tools/fetch-tools.sh (URL e SHA-256 fissati)
+desktopApp/resources/*/tools/
+desktopApp/resources/common/licenses/
+
+# Documentazione interna di progetto: resta solo in locale
+Documentation/

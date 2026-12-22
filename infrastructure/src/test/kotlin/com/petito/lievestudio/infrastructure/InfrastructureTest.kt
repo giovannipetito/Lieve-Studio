@@ -1,0 +1,131 @@
+package com.petito.lievestudio.infrastructure
+
+import com.petito.lievestudio.application.port.EncodeFailure
+import com.petito.lievestudio.application.port.HostPlatform
+import com.petito.lievestudio.application.port.VideoProbeResult
+import com.petito.lievestudio.infrastructure.metadata.ExifToolArgs
+import com.petito.lievestudio.infrastructure.metadata.parseExifDate
+import com.petito.lievestudio.infrastructure.process.LineSplitter
+import com.petito.lievestudio.infrastructure.process.ProcessRunner
+import com.petito.lievestudio.infrastructure.tools.ToolLocator
+import com.petito.lievestudio.infrastructure.video.FfmpegArguments
+import com.petito.lievestudio.infrastructure.video.FfmpegDiagnosis
+import com.petito.lievestudio.infrastructure.video.FfmpegProgressParser
+import com.petito.lievestudio.infrastructure.video.FfprobeVideoProbe
+import kotlinx.coroutines.Dispatchers
+import java.nio.file.Path
+import java.time.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class FfmpegArgumentsTest {
+    /** Contratto dello script: ordine e valori esatti; cambia solo il preset. */
+    @Test fun exactCompressArguments() {
+        val args = FfmpegArguments.compress(listOf("ffmpeg"), Path.of("/v/In put.MOV"), Path.of("/v/.lieve-compress-x/out.mov"), "medium")
+        assertEquals(
+            listOf(
+                "ffmpeg", "-nostdin", "-nostats", "-progress", "pipe:1", "-y", "-i", "/v/In put.MOV",
+                "-map", "0", "-c:v", "libx265", "-crf", "26", "-preset", "medium", "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
+                "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart", "/v/.lieve-compress-x/out.mov",
+            ),
+            args,
+        )
+        val slow = FfmpegArguments.compress(listOf("ffmpeg"), Path.of("/v/a.mp4"), Path.of("/v/o.mp4"), "slow")
+        assertEquals(args.size, slow.size)
+        assertEquals("slow", slow[slow.indexOf("-preset") + 1])
+        assertFailsWith<IllegalArgumentException> { FfmpegArguments.compress(listOf("ffmpeg"), Path.of("/a"), Path.of("/b"), "fast") }
+    }
+
+    @Test fun progressParserHandlesNaAndEnd() {
+        val p = FfmpegProgressParser()
+        assertNull(p.accept("frame=10"))
+        p.accept("out_time_us=N/A")
+        assertNull(p.accept("progress=continue")!!.outTimeSeconds)
+        p.accept("out_time_us=332800000")
+        assertEquals(332.8, p.accept("progress=continue")!!.outTimeSeconds)
+        assertTrue(p.accept("progress=end")!!.ended)
+    }
+
+    @Test fun diagnosis() {
+        assertEquals(EncodeFailure.NO_SPACE, FfmpegDiagnosis.classify(listOf("av_interleaved_write_frame(): No space left on device")).first)
+        assertEquals(EncodeFailure.ODD_DIMENSIONS, FfmpegDiagnosis.classify(listOf("[libx265] width not divisible by 2 (1279x720)")).first)
+    }
+}
+
+class ProcessTextTest {
+    @Test fun lineSplitterHandlesCrLfCrAndSplitUtf8() {
+        val lines = mutableListOf<String>()
+        val s = LineSplitter()
+        val bytes = "a\r\nb\rc\nè".toByteArray()
+        // Spezza a metà del carattere multibyte finale.
+        s.feed(bytes, bytes.size - 1) { lines += it }
+        s.feed(byteArrayOf(bytes.last()), 1) { lines += it }
+        s.finish { lines += it }
+        assertEquals(listOf("a", "b", "c", "è"), lines)
+    }
+}
+
+class ParsingTest {
+    private val probe = FfprobeVideoProbe(ToolLocator(HostPlatform.current()), ProcessRunner(Dispatchers.IO))
+
+    @Test fun ffprobeIgnoresAttachedPictures() {
+        val raw = """{"streams":[{"codec_type":"video","disposition":{"attached_pic":1}},
+            {"codec_type":"audio","disposition":{"attached_pic":0}}],"format":{"duration":"8.0"}}"""
+        val r = probe.parse(raw) as VideoProbeResult.Ok
+        assertEquals(0, r.probe.videoTracks)
+        assertEquals(1, r.probe.audioTracks)
+        assertEquals(8.0, r.probe.durationSeconds)
+    }
+
+    @Test fun ffprobeUnknownDuration() {
+        val r = probe.parse("""{"streams":[{"codec_type":"video"}],"format":{"duration":"N/A"}}""") as VideoProbeResult.Ok
+        assertNull(r.probe.durationSeconds)
+        assertEquals(1, r.probe.videoTracks)
+    }
+
+    @Test fun exifDates() {
+        assertEquals(LocalDateTime.of(2026, 8, 20, 9, 3), parseExifDate("2026:08:20 09:03:00"))
+        assertEquals(LocalDateTime.of(2026, 8, 20, 9, 3), parseExifDate("2026:08:20 09:03:00+02:00"))
+        assertNull(parseExifDate("0000:00:00 00:00:00"))
+        assertNull(parseExifDate("garbage"))
+    }
+
+    @Test fun exiftoolWriteNeverCreatesBackupsOrUsesRiskyFlags() {
+        val args = ExifToolArgs.writeDates(Path.of("/v/1.JPG"), "2026:08:20 09:01:00")
+        assertTrue("-overwrite_original" in args)
+        assertFalse(args.any { it == "-F" || it == "-m" || it.contains("MakerNotes", ignoreCase = true) })
+        assertEquals("/v/1.JPG", args.last())
+    }
+}
+
+class ToolLocatorTest {
+    private val mac = HostPlatform(com.petito.lievestudio.application.port.OsFamily.MAC, "x64")
+
+    private fun checkout(): Path {
+        val root = java.nio.file.Files.createTempDirectory("lieve-checkout")
+        val tools = java.nio.file.Files.createDirectories(root.resolve("desktopApp/resources/${mac.resourceKey}/tools"))
+        java.nio.file.Files.writeString(tools.resolve("ffmpeg"), "bin")
+        return root
+    }
+
+    /** Avvio dai sorgenti (es. Hot Reload): si usano gli strumenti del progetto. */
+    @Test fun sourceCheckoutFallback() {
+        val root = checkout()
+        val found = ToolLocator(mac, resourcesDir = null, devToolsDir = null, workingDir = root.resolve("desktopApp"))
+            .locate(com.petito.lievestudio.application.port.ExternalTool.FFMPEG)
+        assertEquals(root.resolve("desktopApp/resources/${mac.resourceKey}/tools/ffmpeg").toRealPath(), found?.toRealPath())
+    }
+
+    /** App installata: solo le risorse del pacchetto, mai i sorgenti o il PATH. */
+    @Test fun packagedAppIgnoresCheckout() {
+        val root = checkout()
+        val emptyResources = java.nio.file.Files.createTempDirectory("lieve-res")
+        val found = ToolLocator(mac, resourcesDir = emptyResources, devToolsDir = null, workingDir = root)
+            .locate(com.petito.lievestudio.application.port.ExternalTool.FFMPEG)
+        assertNull(found)
+    }
+}

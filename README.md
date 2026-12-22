@@ -1,0 +1,84 @@
+# Lieve Studio
+
+*Organizza. Ricorda. Libera.*
+
+App desktop per macOS (12 Monterey o successivo, Intel e Apple Silicon) e Windows 11 x64 che,
+su una cartella di foto e video:
+
+- **Numera** i file nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
+  con riordino manuale e annullamento dell'ultima rinomina;
+- **imposta Date e orari** nei metadati (data + ora di base + numero del file in minuti,
+  per intervalli o per tutti i file);
+- **Comprime** i video in HEVC (CRF 26, preset Medium o Slow) creando una copia, senza
+  mai toccare l'originale.
+
+Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
+
+## Moduli
+
+| Modulo | Contenuto |
+|---|---|
+| `:domain` | Regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
+| `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
+| `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, registro su disco, miniature, preferenze |
+| `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
+| `:presentation` | Controller e stato immutabile della finestra e dei tre tab |
+| `:ui-desktop` | Composable, tema chiaro/scuro, token di design (`Theme.kt`), icone e logo |
+| `:desktopApp` | Avvio, grafo Koin, finestra, pacchetti DMG/MSI |
+| `:test-support` | Fake per i test (file system in memoria con errori iniettabili) |
+
+## Requisiti
+
+- JDK 17 o successivo (Gradle scarica il toolchain se manca).
+- Per usare Numera non serve altro; Date e Comprimi richiedono gli strumenti esterni (sotto).
+
+## Strumenti esterni (FFmpeg, FFprobe, ExifTool)
+
+L'app usa **solo** gli strumenti inclusi nelle proprie risorse, mai quelli installati nel sistema.
+I binari (~730 MB) non sono nel repository: si scaricano e verificano (SHA-256 fissati) con
+
+```bash
+tools/fetch-tools.sh            # tutti: macos-x64, macos-arm64, windows-x64
+tools/fetch-tools.sh macos-x64  # solo uno
+```
+
+Vengono installati in `desktopApp/resources/<sistema-cpu>/tools` insieme alle licenze.
+Dettagli in `desktopApp/resources/README.md`; licenze di terze parti in `tools/THIRD-PARTY.md`
+(FFmpeg con x265 è GPL).
+
+## Sviluppo
+
+```bash
+./gradlew :desktopApp:run                                   # avvio
+./gradlew :desktopApp:run -Plieve.open=/percorso/cartella   # apre subito una cartella
+./gradlew test                                              # test unitari
+```
+
+Avviata dai sorgenti (anche con Compose Hot Reload da Android Studio), l'app trova da sola gli
+strumenti in `desktopApp/resources/<sistema-cpu>/tools`. In alternativa si può indicare una
+cartella in `local.properties` con `lieve.devTools=/percorso` (vale solo per lo sviluppo).
+
+Test end-to-end su una **copia** di una cartella di prova e rendering delle schermate:
+
+```bash
+./gradlew :desktopApp:test -Plieve.fixture=/cartella/di/prova -Plieve.screenshots=/tmp/shots
+# con i soli strumenti del pacchetto già costruito:
+./gradlew :desktopApp:test -Plieve.fixture=/cartella/di/prova \
+  -Plieve.resourcesDir="desktopApp/build/compose/binaries/main/app/Lieve Studio.app/Contents/app/resources"
+```
+
+## Pacchetti
+
+```bash
+tools/fetch-tools.sh
+./gradlew :desktopApp:packageDmg   # su Mac: un DMG per la CPU del Mac che compila
+./gradlew :desktopApp:packageMsi   # su Windows
+```
+
+Il DMG si trova in `desktopApp/build/compose/binaries/main/dmg/`. Non è firmato: al primo avvio
+macOS lo blocca. Fino a Sonoma: clic destro sull'app → **Apri**. Da Sequoia: **Impostazioni di
+Sistema → Privacy e sicurezza → Apri comunque**. Il DMG Intel funziona anche sui Mac Apple Silicon
+tramite Rosetta, con compressione più lenta.
+
+Le icone dell'app (`desktopApp/icons`) si rigenerano dal logo con `tools/icons/GenerateIcons.java`
+(istruzioni nel file).
