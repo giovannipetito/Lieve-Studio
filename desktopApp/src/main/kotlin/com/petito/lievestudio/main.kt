@@ -32,7 +32,6 @@ import com.petito.lievestudio.application.port.OsFamily
 import com.petito.lievestudio.application.port.ThemePreference
 import androidx.compose.runtime.remember
 import com.petito.lievestudio.domain.text.Language
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.di.MainWindowScope
 import com.petito.lievestudio.di.WindowFrameHolder
 import com.petito.lievestudio.di.appModules
@@ -42,6 +41,7 @@ import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.numbering.NumberingController
 import com.petito.lievestudio.presentation.window.WindowController
+import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.LocalThumbnails
 import com.petito.lievestudio.ui.components.ThumbnailCache
@@ -115,16 +115,16 @@ fun main(args: Array<String>) {
             val primary = host.os == OsFamily.MAC
             MenuBar {
                 Menu("File", mnemonic = 'F') {
-                    Item(loc("Apri cartella…", "Open folder…")[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
-                    Item(loc("Aggiorna cartella", "Refresh folder")[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), onClick = controller::refresh)
+                    Item(Strings.menu_open_folder[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
+                    Item(Strings.menu_refresh_folder[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), onClick = controller::refresh)
                 }
-                Menu(loc("Vista", "View")[lang], mnemonic = 'V') {
+                Menu(Strings.menu_view[lang], mnemonic = 'V') {
                     Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.NUMBERING) }
                     Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.DATES) }
                     Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.COMPRESS) }
                     Separator()
-                    Item(loc("Tema chiaro", "Light theme")[lang]) { controller.setTheme(ThemePreference.LIGHT) }
-                    Item(loc("Tema scuro", "Dark theme")[lang]) { controller.setTheme(ThemePreference.DARK) }
+                    Item(Strings.settings_theme_light[lang]) { controller.setTheme(ThemePreference.LIGHT) }
+                    Item(Strings.settings_theme_dark[lang]) { controller.setTheme(ThemePreference.DARK) }
                 }
             }
 
@@ -143,7 +143,7 @@ fun main(args: Array<String>) {
                         compress = compress,
                         copyText = { text ->
                             clipboard.copy(text)
-                            messages.show(loc("Percorso copiato.", "Path copied."))
+                            messages.show(Strings.folder_path_copied)
                         },
                         leadingInset = 0.dp,
                         // Mac: la testata sta sotto la barra del titolo trasparente, quindi ne assume i

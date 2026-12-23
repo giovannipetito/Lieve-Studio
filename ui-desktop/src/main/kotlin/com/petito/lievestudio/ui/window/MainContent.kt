@@ -6,9 +6,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.petito.lievestudio.domain.text.Language
+import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
-import com.petito.lievestudio.ui.components.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
@@ -183,7 +183,7 @@ private fun TabBar(tab: Tab, onSelect: (Tab) -> Unit) {
         tabs.forEachIndexed { index, value ->
             val selected = value == tab
             val label = value.label.localized()
-            val description = label + tr(", scorciatoia ", ", shortcut ") + (index + 1)
+            val description = Strings.tab_description(label, index + 1).localized()
             // Lo sfondo della barra affiora come linea sopra, sotto e tra due tab non attivi.
             if (index > 0 && !selected && tabs[index - 1] != tab) Spacer(Modifier.width(1.dp))
             Box(
@@ -229,32 +229,32 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
                     },
                     tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 16.dp)),
                 ) {
-                    val folderDescription = tr("Cartella", "Folder") + " $folderName, ${folder.path}"
+                    val folderDescription = Strings.folder_description(folderName, folder.path).localized()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             folderName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = folderDescription },
                         )
                         IconButton(onClick = { copyText(folder.path.orEmpty()) }, modifier = Modifier.size(22.dp)) {
-                            Icon(LieveIcons.Copy, contentDescription = tr("Copia percorso", "Copy path"), modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(LieveIcons.Copy, contentDescription = Strings.folder_copy_path.localized(), modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             } else {
-                Text(tr("Nessuna cartella", "No folder"), style = MaterialTheme.typography.titleLarge)
+                Text(Strings.folder_none.localized(), style = MaterialTheme.typography.titleLarge)
             }
             val summaryColor = if (folder.status == FolderStatus.FAILED) c.danger else MaterialTheme.colorScheme.onSurfaceVariant
             Text(folder.summary.localized(), style = MaterialTheme.typography.bodySmall, color = summaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(LieveDimens.m))
         Text(
-            tr("Trascina qui una cartella", "Drop a folder here"),
+            Strings.folder_drop_here.localized(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.width(LieveDimens.m))
-        SecondaryButton(tr("Sfoglia…", "Browse…"), onBrowse)
+        SecondaryButton(Strings.folder_browse.localized(), onBrowse)
     }
 }
 
@@ -278,7 +278,7 @@ private fun MessageBar(state: WindowUiState, onDismiss: (Long) -> Unit, modifier
             StatusLine(message.text.localized(), message.kind, Modifier.weight(1f, fill = false), maxLines = 4)
             Spacer(Modifier.width(LieveDimens.s))
             IconButton(onClick = { onDismiss(message.id) }, modifier = Modifier.size(24.dp)) {
-                Icon(LieveIcons.Close, contentDescription = tr("Chiudi messaggio", "Close message"), modifier = Modifier.size(14.dp))
+                Icon(LieveIcons.Close, contentDescription = Strings.message_close.localized(), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -286,62 +286,39 @@ private fun MessageBar(state: WindowUiState, onDismiss: (Long) -> Unit, modifier
 
 @Composable
 private fun WindowDialogs(state: WindowUiState, window: WindowController) {
-    state.pendingFolderChange?.let { pending ->
-        AlertDialog(
-            onDismissRequest = window::cancelFolderChange,
-            title = { Text(tr("Cambiare cartella?", "Change folder?")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Nuova cartella", "New folder") + ": ${pending.path.fileName}")
-                    pending.warnings.forEach { Text("• " + it.localized()) }
-                }
-            },
-            confirmButton = { PrimaryButton(tr("Cambia cartella", "Change folder"), window::confirmFolderChange) },
-            dismissButton = { QuietButton(tr("Annulla", "Cancel"), window::cancelFolderChange) },
-        )
-    }
     state.closeRequest?.let { req ->
         AlertDialog(
             onDismissRequest = { if (!req.closing) window.keepWaiting() },
-            title = { Text(tr("Operazione in corso", "Operation in progress")) },
+            title = { Text(Strings.close_title.localized()) },
             text = {
                 val operation = req.operationLabel.localized()
                 Text(
                     when {
-                        req.closing -> tr("Chiusura in attesa del termine sicuro: ", "Waiting to close safely: ") + operation.lowercase() + "…"
-                        req.cancellable -> "$operation. " + tr(
-                            "Puoi attendere la fine oppure annullare in modo sicuro e chiudere.",
-                            "You can wait for it to finish, or cancel safely and close.",
-                        )
-                        else -> "$operation. " + tr(
-                            "Puoi attendere la fine oppure chiudere automaticamente al termine.",
-                            "You can wait for it to finish, or close automatically when done.",
-                        )
+                        req.closing -> Strings.close_waiting(operation.lowercase()).localized()
+                        req.cancellable -> "$operation. " + Strings.close_text_cancellable.localized()
+                        else -> "$operation. " + Strings.close_text_wait.localized()
                     },
                 )
             },
             confirmButton = {
                 if (!req.closing) {
                     PrimaryButton(
-                        if (req.cancellable) tr("Annulla e chiudi", "Cancel and close") else tr("Chiudi al termine", "Close when done"),
+                        if (req.cancellable) Strings.close_cancel_and_close.localized() else Strings.close_when_done.localized(),
                         { if (req.cancellable) window.cancelAndClose() else window.closeWhenDone() },
                     )
                 }
             },
-            dismissButton = { if (!req.closing) QuietButton(tr("Attendi", "Wait"), window::keepWaiting) },
+            dismissButton = { if (!req.closing) QuietButton(Strings.close_wait.localized(), window::keepWaiting) },
         )
     }
     state.recovery?.let { rec ->
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(tr("Rinomina interrotta", "Interrupted rename")) },
+            title = { Text(Strings.recovery_title.localized()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        tr(
-                            "Ripristino incompleto. Alcuni file hanno ancora nomi temporanei. Prima di altre modifiche puoi riportarli ai nomi di partenza.",
-                            "Recovery incomplete. Some files still have temporary names. Before making other changes you can restore their starting names.",
-                        ),
+                        Strings.recovery_text.localized(),
                     )
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                         rec.lines.forEach { Text(it, style = LieveTextStyles.mono) }
@@ -349,9 +326,9 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
                 }
             },
             confirmButton = {
-                PrimaryButton(tr("Ripristina nomi originali", "Restore original names"), window::recoverAll, enabled = !rec.running)
+                PrimaryButton(Strings.recovery_confirm.localized(), window::recoverAll, enabled = !rec.running)
             },
-            dismissButton = { QuietButton(tr("Più tardi", "Later"), window::postponeRecovery, enabled = !rec.running) },
+            dismissButton = { QuietButton(Strings.recovery_later.localized(), window::postponeRecovery, enabled = !rec.running) },
         )
     }
     if (state.missingTools.isNotEmpty()) {
@@ -359,18 +336,19 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
         if (shown) {
             AlertDialog(
                 onDismissRequest = { shown = false },
-                title = { Text(tr("Strumenti non disponibili", "Tools not available")) },
+                title = { Text(Strings.tools_missing_title.localized()) },
                 text = {
                     Text(
-                        state.missingTools.joinToString(", ") +
-                            (if (state.missingTools.size == 1) tr(" non è disponibile", " is not available") else tr(" non sono disponibili", " are not available")) +
-                            tr(
-                                " in questa installazione. Le funzioni che li usano sono disattivate; le altre restano utilizzabili.",
-                                " in this installation. Features that use them are turned off; the others still work.",
-                            ),
+                        state.missingTools.joinToString(", ").let { names ->
+                            if (state.missingTools.size == 1) {
+                                Strings.tools_missing_text_one(names).localized()
+                            } else {
+                                Strings.tools_missing_text_other(names).localized()
+                            }
+                        },
                     )
                 },
-                confirmButton = { PrimaryButton(tr("Ho capito", "Got it"), { shown = false }) },
+                confirmButton = { PrimaryButton(Strings.tools_missing_ok.localized(), { shown = false }) },
             )
         }
     }

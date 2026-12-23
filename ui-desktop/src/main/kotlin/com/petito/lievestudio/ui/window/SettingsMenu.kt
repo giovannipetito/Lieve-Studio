@@ -32,12 +32,13 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.petito.lievestudio.application.port.ThemePreference
 import com.petito.lievestudio.domain.text.Language
+import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MenuItem
 import com.petito.lievestudio.ui.components.Segment
 import com.petito.lievestudio.ui.components.SegmentedControl
 import com.petito.lievestudio.ui.components.SelectField
-import com.petito.lievestudio.ui.components.tr
+import com.petito.lievestudio.ui.components.localized
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LieveShapes
 
@@ -53,7 +54,7 @@ internal fun SettingsMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val title = tr("Impostazioni", "Settings")
+    val title = Strings.settings_title.localized()
     Box {
         Surface(
             onClick = { open = true },
@@ -77,9 +78,9 @@ internal fun SettingsMenu(
             Column(Modifier.width(LieveDimens.settingsMenuWidth).padding(horizontal = LieveDimens.m, vertical = LieveDimens.xs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(LieveDimens.s))
-                SettingRow(tr("Tema", "Theme")) { ThemeSwitch(theme, onTheme) }
+                SettingRow(Strings.settings_theme.localized()) { ThemeSwitch(theme, onTheme) }
                 HorizontalDivider(Modifier.padding(vertical = 10.dp), color = colors.outlineVariant)
-                SettingRow(tr("Lingua", "Language")) { LanguageSelect(language, onLanguage) }
+                SettingRow(Strings.settings_language.localized()) { LanguageSelect(language, onLanguage) }
             }
         }
     }
@@ -102,8 +103,8 @@ private fun ThemeSwitch(theme: ThemePreference?, onTheme: (ThemePreference) -> U
     val dark = theme == ThemePreference.DARK || (theme == null && isSystemInDarkTheme())
     SegmentedControl(
         segments = listOf(
-            Segment(ThemePreference.LIGHT, null, LieveIcons.Sun, tr("Tema chiaro", "Light theme")),
-            Segment(ThemePreference.DARK, null, LieveIcons.Moon, tr("Tema scuro", "Dark theme")),
+            Segment(ThemePreference.LIGHT, null, LieveIcons.Sun, Strings.settings_theme_light.localized()),
+            Segment(ThemePreference.DARK, null, LieveIcons.Moon, Strings.settings_theme_dark.localized()),
         ),
         selected = if (dark) ThemePreference.DARK else ThemePreference.LIGHT,
         onSelect = onTheme,
@@ -118,7 +119,7 @@ private fun LanguageSelect(language: Language, onLanguage: (Language) -> Unit) {
         SelectField(
             text = language.nativeName,
             onClick = { expanded = true },
-            accessibleLabel = tr("Lingua", "Language") + ": ${language.nativeName}",
+            accessibleLabel = Strings.settings_language.localized() + ": ${language.nativeName}",
             modifier = Modifier.width(LanguageFieldWidth),
         )
         DropdownMenu(
@@ -133,7 +134,7 @@ private fun LanguageSelect(language: Language, onLanguage: (Language) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(option.nativeName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         if (option == language) {
-                            Icon(LieveIcons.Check, contentDescription = tr("Selezionata", "Selected"), modifier = Modifier.size(14.dp))
+                            Icon(LieveIcons.Check, contentDescription = Strings.selected.localized(), modifier = Modifier.size(14.dp))
                         }
                     }
                 }

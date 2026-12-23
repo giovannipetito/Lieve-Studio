@@ -1,6 +1,5 @@
 package com.petito.lievestudio.platform
 
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.port.ClipboardPort
@@ -8,6 +7,7 @@ import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.FolderPicker
 import com.petito.lievestudio.application.port.HostPlatform
 import com.petito.lievestudio.application.port.OsFamily
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
@@ -42,7 +42,7 @@ class AwtFolderPicker(
     private val parent: () -> Frame?,
 ) : FolderPicker {
     override suspend fun pickFolder(initial: Path?): Path? = withContext(Dispatchers.Swing) {
-        val title = loc("Scegli una cartella", "Choose a folder")[language()]
+        val title = Strings.choose_folder[language()]
         if (host.os == OsFamily.MAC) {
             val previous = System.getProperty("apple.awt.fileDialogForDirectories")
             System.setProperty("apple.awt.fileDialogForDirectories", "true")
@@ -73,9 +73,9 @@ class AwtFolderPicker(
 class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
     override val revealLabel: Localized
         get() = when (host.os) {
-            OsFamily.MAC -> loc("Mostra nel Finder", "Show in Finder")
-            OsFamily.WINDOWS -> loc("Mostra in Esplora file", "Show in File Explorer")
-            OsFamily.OTHER -> loc("Mostra nella cartella", "Show in folder")
+            OsFamily.MAC -> Strings.show_in_finder
+            OsFamily.WINDOWS -> Strings.show_in_explorer
+            OsFamily.OTHER -> Strings.show_in_folder
         }
 
     override fun reveal(file: Path): Boolean {

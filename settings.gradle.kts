@@ -33,6 +33,7 @@ plugins {
 
 // Clean Architecture (§7.1): le dipendenze puntano verso l'interno.
 include(":domain")
+include(":strings")
 include(":application")
 include(":infrastructure")
 include(":platform-desktop")

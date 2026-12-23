@@ -2,7 +2,6 @@ package com.petito.lievestudio.infrastructure.video
 
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.localizedText
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.application.port.EncodeEvent
 import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.EncodeRequest
@@ -17,6 +16,7 @@ import com.petito.lievestudio.domain.compression.CompressionProfile
 import com.petito.lievestudio.infrastructure.process.ProcessEvent
 import com.petito.lievestudio.infrastructure.process.ProcessRunner
 import com.petito.lievestudio.infrastructure.tools.ToolLocator
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -111,7 +111,7 @@ class FfmpegVideoEncoder(
     override fun encode(request: EncodeRequest): Flow<EncodeEvent> = flow {
         val ffmpeg = locator.command(ExternalTool.FFMPEG)
         if (ffmpeg == null) {
-            emit(EncodeEvent.Finished(-1, EncodeFailure.TOOL_MISSING, loc("ffmpeg non trovato per ${locator.searchRoots()}", "ffmpeg not found in ${locator.searchRoots()}")))
+            emit(EncodeEvent.Finished(-1, EncodeFailure.TOOL_MISSING, Strings.tool_ffmpeg_not_found(locator.searchRoots())))
             return@flow
         }
         val args = FfmpegArguments.compress(ffmpeg, request.input, request.temporaryOutput, request.presetValue)
@@ -149,18 +149,18 @@ class FfprobeVideoProbe(
 
     override suspend fun probe(file: Path): VideoProbeResult {
         val ffprobe = locator.command(ExternalTool.FFPROBE)
-            ?: return VideoProbeResult.Failed(loc("FFprobe non è disponibile in questa installazione.", "FFprobe is not available in this installation."), "")
+            ?: return VideoProbeResult.Failed(Strings.tool_ffprobe_missing, "")
         val result = try {
             runner.run(FfmpegArguments.probe(ffprobe, file), timeoutMillis = 60_000)
         } catch (e: TimeoutCancellationException) {
-            return VideoProbeResult.Failed(loc("L'analisi del video non ha risposto in tempo.", "The video analysis timed out."), "")
+            return VideoProbeResult.Failed(Strings.tool_ffprobe_timeout, "")
         } catch (e: Exception) {
-            return VideoProbeResult.Failed(e.localizedText() ?: loc("Impossibile avviare FFprobe.", "Cannot start FFprobe."), "")
+            return VideoProbeResult.Failed(e.localizedText() ?: Strings.tool_ffprobe_start_failed, "")
         }
         val raw = result.stdoutText
         if (result.exitCode != 0) {
             return VideoProbeResult.Failed(
-                loc("Il file è incompleto o il formato non è riconosciuto.", "The file is incomplete or its format is not recognized."),
+                Strings.compress_error_unreadable_format,
                 result.stderr.trim().ifEmpty { raw },
             )
         }
@@ -169,7 +169,7 @@ class FfprobeVideoProbe(
 
     internal fun parse(raw: String): VideoProbeResult {
         val root = runCatching { json.parseToJsonElement(raw) as JsonObject }.getOrNull()
-            ?: return VideoProbeResult.Failed(loc("Risposta di FFprobe non leggibile.", "The FFprobe response could not be read."), raw)
+            ?: return VideoProbeResult.Failed(Strings.tool_ffprobe_unreadable, raw)
         var video = 0
         var audio = 0
         var other = 0

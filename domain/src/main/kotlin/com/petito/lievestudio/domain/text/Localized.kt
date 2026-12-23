@@ -35,8 +35,6 @@ data class Localized(val it: String, val en: String) {
     }
 }
 
-fun loc(it: String, en: String) = Localized(it, en)
-
 /** Testo uguale in ogni lingua: nomi di file, percorsi, messaggi degli strumenti esterni. */
 fun raw(text: String) = Localized(text, text)
 

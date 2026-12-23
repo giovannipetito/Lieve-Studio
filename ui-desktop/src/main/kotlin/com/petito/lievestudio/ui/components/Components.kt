@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.petito.lievestudio.domain.model.MediaKind
 import com.petito.lievestudio.presentation.common.MessageKind
+import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LieveShapes
 import com.petito.lievestudio.ui.theme.LocalLieveColors
@@ -263,7 +264,7 @@ fun MediaThumbnail(
             is ThumbState.Ready -> Image(s.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             ThumbState.Loading -> Unit
             ThumbState.Missing -> Icon(
-                LieveIcons.Image, contentDescription = tr("Anteprima non disponibile", "Preview not available"),
+                LieveIcons.Image, contentDescription = Strings.thumbnail_unavailable.localized(),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(LieveDimens.iconSmall),
             )
         }
@@ -275,7 +276,7 @@ fun MediaThumbnail(
                     .border(1.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(LieveIcons.Play, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(playSize * 0.62f))
+                Icon(LieveIcons.Play, contentDescription = Strings.video.localized(), tint = Color.White, modifier = Modifier.size(playSize * 0.62f))
             }
         }
     }
@@ -354,12 +355,12 @@ fun StepperField(
         }
         Column(Modifier.width(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                LieveIcons.ChevronUp, contentDescription = tr("Aumenta", "Increase") + " $accessibleLabel",
+                LieveIcons.ChevronUp, contentDescription = Strings.increase.localized() + " $accessibleLabel",
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(12.dp).clickable(enabled = enabled) { onStep(1) },
             )
             Icon(
-                LieveIcons.ChevronDown, contentDescription = tr("Diminuisci", "Decrease") + " $accessibleLabel",
+                LieveIcons.ChevronDown, contentDescription = Strings.decrease.localized() + " $accessibleLabel",
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(12.dp).clickable(enabled = enabled) { onStep(-1) },
             )

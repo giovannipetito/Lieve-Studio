@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LieveShapes
 import com.petito.lievestudio.ui.theme.LocalLieveColors
@@ -221,7 +222,7 @@ fun EmptyHint(text: String) {
 
 /** Invito iniziale senza cartella: al centro dell'area del tab, quindi nello stesso punto in ogni tab che lo mostra. */
 @Composable
-fun NoFolderHint() = EmptyHint(tr("Trascina una cartella sulla testata o usa Sfoglia… per iniziare.", "Drop a folder on the header or use Browse… to start."))
+fun NoFolderHint() = EmptyHint(Strings.folder_start_hint.localized())
 
 /** Etichetta di campo o di gruppo (es. "Data", "Ordine di partenza"). */
 @Composable

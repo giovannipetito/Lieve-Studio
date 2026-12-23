@@ -1,7 +1,6 @@
 package com.petito.lievestudio.presentation.window
 
 import com.petito.lievestudio.domain.text.raw
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.folder.ClassifyFolderDrop
@@ -21,13 +20,13 @@ import com.petito.lievestudio.application.port.ToolInventory
 import com.petito.lievestudio.application.preferences.LanguageSettings
 import com.petito.lievestudio.application.preferences.ThemeSettings
 import com.petito.lievestudio.presentation.common.Format
-import com.petito.lievestudio.presentation.common.FolderChangeGuard
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.Navigation
 import com.petito.lievestudio.presentation.common.SafeCanceller
 import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.common.UiMessage
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -55,14 +54,14 @@ data class FolderUi(
 ) {
     val summary: Localized
         get() = when (status) {
-            FolderStatus.NONE -> loc("Nessuna cartella selezionata", "No folder selected")
-            FolderStatus.SCANNING -> loc("Analisi della cartella…", "Scanning folder…")
-            FolderStatus.EMPTY -> loc("La cartella è vuota", "The folder is empty")
-            FolderStatus.NO_MEDIA -> loc("Nessun formato riconosciuto", "No recognized format") +
-                if (excluded > 0) raw(" · ") + Format.files(excluded) + loc(" esclusi", " excluded") else Localized.EMPTY
-            FolderStatus.FAILED -> problem ?: loc("Cartella non disponibile", "Folder not available")
+            FolderStatus.NONE -> Strings.folder_none_selected
+            FolderStatus.SCANNING -> Strings.folder_scanning
+            FolderStatus.EMPTY -> Strings.folder_empty
+            FolderStatus.NO_MEDIA -> Strings.folder_no_media +
+                if (excluded > 0) raw(" · ") + Strings.folder_excluded(Format.files(excluded)) else Localized.EMPTY
+            FolderStatus.FAILED -> problem ?: Strings.folder_unavailable
             FolderStatus.READY -> Format.files(totalFiles) + "  •  " + Format.mediaSummary(photos, videos) +
-                if (readOnly) loc("  •  sola lettura", "  •  read-only") else Localized.EMPTY
+                if (readOnly) raw("  •  ") + Strings.folder_read_only else Localized.EMPTY
         }
 }
 
@@ -72,8 +71,6 @@ data class RecoveryUi(val records: List<JournalState>, val running: Boolean = fa
             s.record.entries.map { e -> "${s.record.folder}: ${e.tempName} / ${e.targetName} → ${e.originalName}" }
         }
 }
-
-data class PendingFolderChange(val path: Path, val warnings: List<Localized>)
 
 data class CloseRequest(val operationLabel: Localized, val cancellable: Boolean, val closing: Boolean = false)
 
@@ -85,7 +82,6 @@ data class WindowUiState(
     val folder: FolderUi = FolderUi(),
     val activeOperation: Localized? = null,
     val message: UiMessage? = null,
-    val pendingFolderChange: PendingFolderChange? = null,
     val closeRequest: CloseRequest? = null,
     val exitNow: Boolean = false,
     val recovery: RecoveryUi? = null,
@@ -108,7 +104,6 @@ class WindowController(
     private val tools: ToolInventory,
     private val navigation: Navigation,
     private val messages: MessageCenter,
-    private val guards: List<FolderChangeGuard>,
     private val cancellers: List<SafeCanceller>,
     dispatchers: AppDispatchers,
 ) {
@@ -144,17 +139,14 @@ class WindowController(
 
     fun setTheme(theme: ThemePreference) {
         themeSettings.set(theme).onFailure {
-            messages.show(loc("Non è stato possibile salvare il tema. La scelta vale per questa sessione.", "The theme could not be saved. Your choice applies to this session only."), MessageKind.WARNING)
+            messages.show(Strings.settings_theme_not_saved, MessageKind.WARNING)
         }
     }
 
     fun setLanguage(language: Language) {
         languageSettings.set(language).onFailure {
             messages.show(
-                loc(
-                    "Non è stato possibile salvare la lingua. La scelta vale per questa sessione.",
-                    "The language could not be saved. Your choice applies to this session only.",
-                ),
+                Strings.settings_language_not_saved,
                 MessageKind.WARNING,
             )
         }
@@ -167,44 +159,26 @@ class WindowController(
         scope.launch {
             val current = session.currentSnapshot?.folder
             val picked = pickFolder(current) ?: return@launch // annullare lascia la cartella precedente
-            requestFolder(picked)
+            open(picked)
         }
     }
 
     /** Rilascio sulla testata: una sola cartella cambia contesto. */
     fun dropOnHeader(paths: List<Path>) {
         when (val r = classifyDrop(paths)) {
-            is FolderDropResult.Folder -> if (canChangeFolder()) requestFolder(r.path)
-            FolderDropResult.NotAFolder -> messages.show(loc("Trascina una cartella, non un singolo file.", "Drop a folder, not a single file."), MessageKind.WARNING)
-            FolderDropResult.Ambiguous -> messages.show(loc("Rilascia una sola cartella alla volta.", "Drop one folder at a time."), MessageKind.WARNING)
+            is FolderDropResult.Folder -> if (canChangeFolder()) open(r.path)
+            FolderDropResult.NotAFolder -> messages.show(Strings.folder_drop_not_a_folder, MessageKind.WARNING)
+            FolderDropResult.Ambiguous -> messages.show(Strings.folder_drop_one_at_a_time, MessageKind.WARNING)
         }
     }
 
     private fun canChangeFolder(): Boolean {
         if (coordinator.isBusy) {
-            messages.show(loc("Attendi la fine dell'operazione in corso prima di cambiare cartella.", "Wait for the current operation to finish before changing folder."), MessageKind.WARNING)
+            messages.show(Strings.folder_change_wait, MessageKind.WARNING)
             return false
         }
         return true
     }
-
-    private fun requestFolder(path: Path) {
-        val same = session.currentSnapshot?.folder == path
-        val warnings = if (same) emptyList() else guards.mapNotNull { it.folderChangeWarning() }
-        if (warnings.isNotEmpty()) {
-            _state.update { it.copy(pendingFolderChange = PendingFolderChange(path, warnings)) }
-        } else {
-            open(path)
-        }
-    }
-
-    fun confirmFolderChange() {
-        val pending = _state.value.pendingFolderChange ?: return
-        _state.update { it.copy(pendingFolderChange = null) }
-        open(pending.path)
-    }
-
-    fun cancelFolderChange() = _state.update { it.copy(pendingFolderChange = null) }
 
     private fun open(path: Path) {
         scope.launch {
@@ -257,11 +231,11 @@ class WindowController(
             val residual = rec.records.flatMap { recovery.recover(it).residual }
             _state.update { it.copy(recovery = null) }
             if (residual.isEmpty()) {
-                messages.show(loc("Nomi originali ripristinati.", "Original names restored."), MessageKind.SUCCESS)
+                messages.show(Strings.recovery_done, MessageKind.SUCCESS)
             } else {
+                val files = residual.joinToString { "${it.currentName} → ${it.originalName}" }
                 messages.show(
-                    loc("Ripristino incompleto. Alcuni file hanno ancora nomi temporanei: ", "Recovery incomplete. Some files still have temporary names: ") +
-                        residual.joinToString { "${it.currentName} → ${it.originalName}" },
+                    Strings.recovery_incomplete_files(files),
                     MessageKind.ERROR,
                 )
             }
@@ -286,11 +260,11 @@ class WindowController(
             name = state.folder.fileName?.toString(),
             path = state.folder.toString(),
             problem = when (state.problem) {
-                FolderProblem.PERMISSION_DENIED -> loc("Permesso negato: non posso leggere questa cartella.", "Permission denied: cannot read this folder.")
-                FolderProblem.DISCONNECTED -> loc("Unità disconnessa o cartella non raggiungibile.", "Drive disconnected or folder unreachable.")
-                FolderProblem.NOT_FOUND -> loc("La cartella non esiste più.", "The folder no longer exists.")
-                FolderProblem.NOT_A_DIRECTORY -> loc("Il percorso non è una cartella.", "The path is not a folder.")
-                FolderProblem.UNKNOWN -> loc("Cartella non leggibile", "Cannot read the folder") + (state.detail?.let { ": $it" } ?: ".")
+                FolderProblem.PERMISSION_DENIED -> Strings.folder_error_permission
+                FolderProblem.DISCONNECTED -> Strings.folder_error_unreachable
+                FolderProblem.NOT_FOUND -> Strings.folder_error_missing
+                FolderProblem.NOT_A_DIRECTORY -> Strings.folder_error_not_a_folder
+                FolderProblem.UNKNOWN -> Strings.folder_error_unreadable + (state.detail?.let { ": $it" } ?: ".")
             },
         )
         is FolderState.Ready -> snapshotUi(state.ready)

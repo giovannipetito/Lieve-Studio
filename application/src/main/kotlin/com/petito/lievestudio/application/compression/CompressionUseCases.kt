@@ -1,6 +1,5 @@
 package com.petito.lievestudio.application.compression
 
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.numbering.sameFile
@@ -22,6 +21,7 @@ import com.petito.lievestudio.domain.compression.ProcessedTimeTracker
 import com.petito.lievestudio.domain.compression.ProgressMath
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.model.MediaItem
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -34,7 +34,7 @@ import java.nio.file.Path
 class ProbeVideo(private val probe: VideoProbePort) {
     suspend operator fun invoke(file: Path): VideoProbeResult = when (val r = probe.probe(file)) {
         is VideoProbeResult.Ok ->
-            if (r.probe.videoTracks == 0) VideoProbeResult.Failed(loc("Il file non contiene una traccia video reale.", "The file has no real video track."), r.probe.raw) else r
+            if (r.probe.videoTracks == 0) VideoProbeResult.Failed(Strings.compress_error_no_video_track, r.probe.raw) else r
         is VideoProbeResult.Failed -> r
     }
 }
@@ -102,12 +102,12 @@ class CompressVideo(
         val source = folder.resolve(item.fileName)
 
         val current = files.fingerprint(source)
-            ?: return CompressionOutcome.Stale(loc("Il video non è più presente. Scegline un altro.", "The video no longer exists. Choose another one."))
+            ?: return CompressionOutcome.Stale(Strings.compress_error_video_missing)
         if (!sameFile(current, item.fingerprint)) {
-            return CompressionOutcome.Stale(loc("Il video è stato modificato o sostituito. Selezionalo di nuovo.", "The video was modified or replaced. Select it again."))
+            return CompressionOutcome.Stale(Strings.compress_error_video_changed)
         }
         if (!files.isWritableDirectory(folder)) {
-            return CompressionOutcome.Failed(loc("Non posso scrivere in questa cartella.", "Cannot write to this folder."), null, null)
+            return CompressionOutcome.Failed(Strings.error_folder_not_writable, null, null)
         }
 
         val tempDir = try {
@@ -197,10 +197,7 @@ class CompressVideo(
                 }
                 // Il file completo è recuperabile: si preserva e se ne indica il percorso.
                 return CompressionOutcome.Failed(
-                    loc(
-                        "La copia compressa è completa ma non è stato possibile spostarla. È conservata qui: $tempOut",
-                        "The compressed copy is complete but could not be moved. It is kept here: $tempOut",
-                    ),
+                    Strings.compress_error_move_failed(tempOut),
                     e.text, tempOut,
                 )
             }
@@ -208,26 +205,20 @@ class CompressVideo(
     }
 
     private fun messageFor(e: FileOperationException): Localized = when (e.kind) {
-        FileOperationException.Kind.ACCESS_DENIED -> loc("Non posso scrivere in questa cartella.", "Cannot write to this folder.")
-        FileOperationException.Kind.NO_SPACE -> loc("Spazio esaurito. L'originale è stato conservato.", "Not enough disk space. The original was kept.")
-        else -> loc("Operazione sul disco non riuscita.", "Disk operation failed.")
+        FileOperationException.Kind.ACCESS_DENIED -> Strings.error_folder_not_writable
+        FileOperationException.Kind.NO_SPACE -> Strings.compress_error_disk_full
+        else -> Strings.compress_error_disk
     }
 
     private fun messageFor(failure: EncodeFailure?, exitCode: Int?): Localized = when (failure) {
-        EncodeFailure.NO_SPACE -> loc("Spazio esaurito. L'originale è stato conservato.", "Not enough disk space. The original was kept.")
-        EncodeFailure.CORRUPT_INPUT -> loc("Il file è incompleto o il formato non è riconosciuto.", "The file is incomplete or its format is not recognized.")
-        EncodeFailure.INCOMPATIBLE_TRACK -> loc("Il contenitore non accetta una delle tracce.", "The container does not accept one of the tracks.")
-        EncodeFailure.ODD_DIMENSIONS -> loc(
-            "Il codificatore non accetta le dimensioni del video (lato dispari). L'algoritmo non è stato modificato.",
-            "The encoder does not accept the video dimensions (odd side). The algorithm was not changed.",
-        )
-        EncodeFailure.ACCESS_DENIED -> loc("Non posso scrivere in questa cartella.", "Cannot write to this folder.")
-        EncodeFailure.TOOL_MISSING -> loc("FFmpeg non è disponibile in questa installazione.", "FFmpeg is not available in this installation.")
+        EncodeFailure.NO_SPACE -> Strings.compress_error_disk_full
+        EncodeFailure.CORRUPT_INPUT -> Strings.compress_error_unreadable_format
+        EncodeFailure.INCOMPATIBLE_TRACK -> Strings.compress_error_unsupported_track
+        EncodeFailure.ODD_DIMENSIONS -> Strings.compress_error_odd_dimensions
+        EncodeFailure.ACCESS_DENIED -> Strings.error_folder_not_writable
+        EncodeFailure.TOOL_MISSING -> Strings.tool_ffmpeg_missing
         EncodeFailure.UNKNOWN, null ->
-            if (exitCode == 0) loc("FFmpeg ha terminato senza produrre un file valido.", "FFmpeg finished without producing a valid file.")
-            else loc(
-                "La compressione non è riuscita (codice di uscita ${exitCode ?: "sconosciuto"}).",
-                "Compression failed (exit code ${exitCode ?: "unknown"}).",
-            )
+            if (exitCode == 0) Strings.compress_error_no_valid_output
+            else Strings.compress_failed_exit_code(exitCode ?: Strings.unknown)
     }
 }

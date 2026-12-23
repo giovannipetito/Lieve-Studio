@@ -206,6 +206,41 @@ class AppGraphTest {
         }
     }
 
+    /** La nuova cartella si apre subito, senza conferme, e riparte da ordine, intervalli e annullamento puliti. */
+    @Test
+    fun folderChangesWithoutConfirmation() {
+        val first = java.nio.file.Files.createTempDirectory("lieve-prima")
+        val second = java.nio.file.Files.createTempDirectory("lieve-seconda")
+        for (folder in listOf(first, second)) (1..3).forEach { File(folder.toFile(), "IMG_0$it.jpg").writeText("$it") }
+        val scope = startTestKoin().createScope<MainWindowScope>("change")
+        val window = scope.get<WindowController>()
+        val numbering = scope.get<NumberingController>()
+        val dates = scope.get<DatesController>()
+        fun names() = numbering.state.value.rows.map { it.currentName }
+        try {
+            window.dropOnHeader(listOf(first))
+            waitUntil { names().size == 3 }
+            numbering.requestRename(); numbering.confirmRename()
+            waitUntil { names() == listOf("1.jpg", "2.jpg", "3.jpg") && numbering.state.value.canUndo }
+            numbering.move(numbering.state.value.rows[0].id, 2)
+            dates.setAll(true)
+
+            window.dropOnHeader(listOf(second))
+            waitUntil { names().firstOrNull() == "IMG_01.jpg" && !dates.state.value.allMode }
+            assertEquals(second.fileName.toString(), window.state.value.folder.name)
+            assertEquals(listOf("IMG_01.jpg", "IMG_02.jpg", "IMG_03.jpg"), names())
+            assertEquals(false, numbering.state.value.manualEdits)
+            assertEquals(false, dates.state.value.allMode)
+            numbering.requestUndo()
+            assertEquals(null, numbering.state.value.undoConfirm, "nessuna rinomina da annullare nella nuova cartella")
+            assertTrue(File(first.toFile(), "1.jpg").exists())
+        } finally {
+            numbering.close(); dates.close(); window.close()
+            scope.close()
+            first.toFile().deleteRecursively(); second.toFile().deleteRecursively()
+        }
+    }
+
     /** L'icona dell'orologio apre il popup dell'ora: OK scrive l'ora scelta nel campo, Annulla non cambia nulla. */
     @Test
     fun clockIconOpensTimePicker() {

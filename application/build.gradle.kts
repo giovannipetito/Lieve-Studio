@@ -1,10 +1,10 @@
-// Casi d'uso e porte verso gli adattatori. Dipende solo dal dominio e dalle Coroutines.
+// Casi d'uso e porte verso gli adattatori. Dipende solo dal dominio, dai testi e dalle Coroutines.
 plugins {
     alias(libs.plugins.kotlinJvm)
 }
 
 dependencies {
-    api(project(":domain"))
+    api(project(":strings"))
     api(libs.kotlinx.coroutines.core)
 
     testImplementation(project(":test-support"))

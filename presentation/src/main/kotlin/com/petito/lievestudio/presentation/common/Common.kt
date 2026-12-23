@@ -1,11 +1,11 @@
 package com.petito.lievestudio.presentation.common
 
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.dates.ReadMediaDetails
 import com.petito.lievestudio.application.port.MetadataSnapshot
 import com.petito.lievestudio.domain.model.FolderSnapshot
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,9 +23,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** I tre tab fissi, da sinistra (P03). */
 enum class Tab(val label: Localized) {
-    NUMBERING(loc("Rinomina", "Rename")),
-    DATES(loc("Date e orari", "Dates and times")),
-    COMPRESS(loc("Comprimi", "Compress")),
+    NUMBERING(Strings.tab_rename),
+    DATES(Strings.tab_dates),
+    COMPRESS(Strings.tab_compress),
 }
 
 enum class MessageKind { INFO, SUCCESS, WARNING, ERROR }
@@ -52,11 +52,6 @@ class Navigation {
     private val _tab = MutableStateFlow(Tab.NUMBERING)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
     fun select(tab: Tab) { _tab.value = tab }
-}
-
-/** Un tab può segnalare che cambiare cartella scarterebbe una bozza o l'annullamento. */
-fun interface FolderChangeGuard {
-    fun folderChangeWarning(): Localized?
 }
 
 /** Un tab con un lavoro annullabile in sicurezza alla chiusura della finestra. */
@@ -153,12 +148,13 @@ object Format {
 
     fun percent(value: Double): String = String.format(it, "%.0f%%", value)
 
-    fun files(n: Int): Localized = loc("$n file", if (n == 1) "1 file" else "$n files")
+    fun files(n: Int): Localized = if (n == 1) Strings.files_one else Strings.files_other(n)
 
-    fun mediaSummary(photos: Int, videos: Int): Localized = loc(
-        "$photos foto e $videos video",
-        (if (photos == 1) "1 photo" else "$photos photos") + " and " + (if (videos == 1) "1 video" else "$videos videos"),
-    )
+    fun mediaSummary(photos: Int, videos: Int): Localized {
+        val photoCount = if (photos == 1) Strings.photos_one else Strings.photos_other(photos)
+        val videoCount = if (videos == 1) Strings.videos_one else Strings.videos_other(videos)
+        return Strings.joined_with_and(photoCount, videoCount)
+    }
 }
 
 sealed interface ParseResult<out T> {

@@ -1,12 +1,12 @@
 package com.petito.lievestudio.application.preferences
 
 import com.petito.lievestudio.domain.text.raw
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.PreferencesStore
 import com.petito.lievestudio.application.port.ThemePreference
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,7 +71,7 @@ class DiagnosticBuffer(private val headLines: Int = 12, private val tailBytes: I
     fun text(): Localized = Localized.of { l ->
         buildString {
             head.forEach { appendLine(it[l]) }
-            if (dropped > 0) appendLine(loc("… $dropped righe omesse …", "… $dropped lines omitted …")[l])
+            if (dropped > 0) appendLine(Strings.log_lines_omitted(dropped)[l])
             tail.forEach { appendLine(it[l]) }
         }
     }

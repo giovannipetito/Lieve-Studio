@@ -183,7 +183,6 @@ val presentationModule = module {
                 tools = get(),
                 navigation = get(),
                 messages = get(),
-                guards = listOf(get<NumberingController>(), get<DatesController>()),
                 cancellers = listOf(get<CompressController>(), get<DatesController>()),
                 dispatchers = get(),
             )

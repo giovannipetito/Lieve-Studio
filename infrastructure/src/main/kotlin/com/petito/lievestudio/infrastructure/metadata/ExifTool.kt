@@ -2,7 +2,6 @@ package com.petito.lievestudio.infrastructure.metadata
 
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.localizedText
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.application.port.ExternalTool
 import com.petito.lievestudio.application.port.MetadataReader
 import com.petito.lievestudio.application.port.MetadataSnapshot
@@ -12,6 +11,7 @@ import com.petito.lievestudio.application.port.MetadataWriter
 import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.infrastructure.process.ProcessRunner
 import com.petito.lievestudio.infrastructure.tools.ToolLocator
+import com.petito.lievestudio.strings.Strings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -159,10 +159,10 @@ class ExifToolMetadataWriter(
         val res = try {
             runExifTool(locator, runner, ExifToolArgs.writeDates(file, exifValue), timeoutMillis = 5 * 60_000L)
         } catch (e: Exception) {
-            return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: loc("ExifTool non risponde", "ExifTool is not responding"), "")
+            return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: Strings.tool_exiftool_not_responding, "")
         } ?: return MetadataWriteResult(
             -1, emptyList(),
-            loc("ExifTool non è disponibile in questa installazione.", "ExifTool is not available in this installation."), "",
+            Strings.tool_exiftool_missing, "",
         )
         val (code, streams) = res
         val (stdout, stderr) = streams
@@ -171,7 +171,7 @@ class ExifToolMetadataWriter(
         val error = lines.firstOrNull { it.startsWith("Error") }
             ?: lines.firstOrNull { it.contains("weren't updated due to errors") }
         val message = if (code != 0 && error == null) {
-            loc("ExifTool ha restituito il codice $code", "ExifTool returned code $code")
+            Strings.tool_exiftool_exit_code(code)
         } else {
             error?.let(::raw)
         }

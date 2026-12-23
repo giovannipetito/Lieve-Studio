@@ -9,12 +9,7 @@ import com.petito.lievestudio.domain.text.Localized
 /** Lingua corrente dell'interfaccia, fornita dalla radice della finestra. */
 val LocalLanguage = staticCompositionLocalOf { Language.DEFAULT }
 
-/** Testo fisso della schermata nelle due lingue. */
-@Composable
-@ReadOnlyComposable
-fun tr(it: String, en: String): String = if (LocalLanguage.current == Language.EN) en else it
-
-/** Testo di stato o esito nella lingua corrente. */
+/** Testo di [com.petito.lievestudio.strings.Strings], di stato o di esito nella lingua corrente. */
 @Composable
 @ReadOnlyComposable
 fun Localized.localized(): String = this[LocalLanguage.current]

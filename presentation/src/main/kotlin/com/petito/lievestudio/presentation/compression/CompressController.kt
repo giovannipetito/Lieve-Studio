@@ -1,7 +1,6 @@
 package com.petito.lievestudio.presentation.compression
 
 import com.petito.lievestudio.domain.text.raw
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.compression.CompressVideo
@@ -32,6 +31,7 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.SafeCanceller
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -89,7 +89,7 @@ data class CompressUiState(
 
     companion object {
         fun emptyStats() = CompressStatsUi(
-            0f, loc("0%  ·  100% rimanente", "0%  ·  100% remaining"), "00:00:00", raw("—"), raw("—"), raw("0 B"),
+            0f, Strings.compress_progress_start, "00:00:00", raw("—"), raw("—"), raw("0 B"),
         )
     }
 }
@@ -125,14 +125,14 @@ class CompressController(
     init {
         val missing = listOf(ExternalTool.FFMPEG, ExternalTool.FFPROBE).filter { !tools.status(it).available }
         if (missing.isNotEmpty()) {
+            val names = missing.map { raw(it.displayName) }.reduce { a, b -> Strings.joined_with_and(a, b) }
             _state.update {
                 it.copy(
-                    toolProblem = loc(
-                        "${missing.joinToString(" e ") { t -> t.displayName }} non " +
-                            (if (missing.size == 1) "è disponibile" else "sono disponibili") + " in questa installazione.",
-                        "${missing.joinToString(" and ") { t -> t.displayName }} " +
-                            (if (missing.size == 1) "is" else "are") + " not available in this installation.",
-                    ),
+                    toolProblem = if (missing.size == 1) {
+                        Strings.compress_tools_missing_one(names)
+                    } else {
+                        Strings.compress_tools_missing_other(names)
+                    },
                 )
             }
         }
@@ -165,11 +165,11 @@ class CompressController(
                 folderName = snap.folderName,
                 videos = options,
                 availableText = when (videos.size) {
-                    0 -> loc("Nessun video", "No videos")
-                    1 -> loc("1 video disponibile", "1 video available")
-                    else -> loc("${videos.size} video disponibili", "${videos.size} videos available")
+                    0 -> Strings.compress_no_videos
+                    1 -> Strings.compress_videos_available_one
+                    else -> Strings.compress_videos_available_other(videos.size)
                 },
-                emptyMessage = if (videos.isEmpty()) loc("La cartella contiene solo foto o file non compatibili.", "The folder only contains photos or unsupported files.") else null,
+                emptyMessage = if (videos.isEmpty()) Strings.compress_no_compatible_videos else null,
             )
         }
         if (newFolder) {
@@ -195,7 +195,7 @@ class CompressController(
             selected = null
             _state.update {
                 it.copy(selectedId = null, selectedName = null, selectedPath = null, thumbnailKey = null, phase = CompressPhase.IDLE,
-                    statusText = loc("Il video selezionato non è più presente. Scegline un altro.", "The selected video no longer exists. Choose another one."), sizeText = Localized.EMPTY, durationText = Localized.EMPTY)
+                    statusText = Strings.compress_selected_video_missing, sizeText = Localized.EMPTY, durationText = Localized.EMPTY)
             }
         } else if (same != current) {
             selected = same
@@ -227,11 +227,11 @@ class CompressController(
             it.copy(
                 selectedId = id, selectedName = item.fileName, selectedPath = snap.pathOf(item), thumbnailKey = thumbKey(snap, item),
                 sizeText = Format.bytes(item.sizeBytes), durationText = Localized.EMPTY, phase = CompressPhase.PROBING,
-                statusText = loc("Analisi del video…", "Analyzing video…"), stats = CompressUiState.emptyStats(), log = Localized.EMPTY, outputPath = null, resultText = null,
+                statusText = Strings.compress_analyzing, stats = CompressUiState.emptyStats(), log = Localized.EMPTY, outputPath = null, resultText = null,
             )
         }
         if (item.isCompressedCopy) {
-            messages.show(loc("${item.fileName} è già una copia compressa: verrà creata una nuova copia.", "${item.fileName} is already a compressed copy: a new copy will be created."), MessageKind.WARNING)
+            messages.show(Strings.compress_already_compressed(item.fileName), MessageKind.WARNING)
         }
         probeJob = scope.launch {
             val result = probeVideo(snap.pathOf(item))
@@ -242,8 +242,8 @@ class CompressController(
                     _state.update {
                         it.copy(
                             phase = CompressPhase.READY,
-                            durationText = result.probe.durationSeconds?.let { d -> raw(Format.duration(d)) } ?: loc("durata ignota", "unknown duration"),
-                            statusText = loc("Pronto", "Ready"),
+                            durationText = result.probe.durationSeconds?.let { d -> raw(Format.duration(d)) } ?: Strings.compress_unknown_duration,
+                            statusText = Strings.compress_ready,
                         )
                     }
                 }
@@ -262,13 +262,13 @@ class CompressController(
     /** Un video trascinato nel riquadro deve appartenere alla cartella attiva. */
     fun dropVideo(paths: List<Path>) {
         val snap = snapshot ?: run {
-            messages.show(loc("Scegli prima una cartella con Sfoglia… o trascinandola sulla testata.", "First choose a folder with Browse… or by dropping it on the header."), MessageKind.WARNING); return
+            messages.show(Strings.compress_drop_choose_folder_first, MessageKind.WARNING); return
         }
         when (val r = selectFolderVideo(snap, paths)) {
             is VideoDropResult.Selected -> select(r.item.id)
-            VideoDropResult.NotInFolder -> messages.show(loc("Questo video non appartiene alla cartella selezionata.", "This video is not in the selected folder."), MessageKind.WARNING)
-            VideoDropResult.NotAVideo -> messages.show(loc("Il file non è un video compatibile della cartella.", "The file is not a supported video in the folder."), MessageKind.WARNING)
-            VideoDropResult.Ambiguous -> messages.show(loc("Rilascia un solo video alla volta.", "Drop one video at a time."), MessageKind.WARNING)
+            VideoDropResult.NotInFolder -> messages.show(Strings.compress_drop_other_folder, MessageKind.WARNING)
+            VideoDropResult.NotAVideo -> messages.show(Strings.compress_drop_not_a_video, MessageKind.WARNING)
+            VideoDropResult.Ambiguous -> messages.show(Strings.compress_drop_one_at_a_time, MessageKind.WARNING)
         }
     }
 
@@ -288,16 +288,16 @@ class CompressController(
         val preset = _state.value.preset
         log.clear()
         _state.update {
-            it.copy(phase = CompressPhase.ENCODING, statusText = loc("Compressione in corso…", "Compressing…"), stats = CompressUiState.emptyStats(),
+            it.copy(phase = CompressPhase.ENCODING, statusText = Strings.compress_running, stats = CompressUiState.emptyStats(),
                 outputPath = null, resultText = null, log = Localized.EMPTY)
         }
         val listener = object : CompressionListener {
             override fun onStarted(commandLine: String, toolVersion: String?, destinationHint: String) {
-                log.append(loc("Origine        ${snap.folderName}/${item.fileName}", "Source         ${snap.folderName}/${item.fileName}"))
-                log.append(loc("Destinazione   ${snap.folderName}/$destinationHint", "Destination    ${snap.folderName}/$destinationHint"))
+                log.append(Strings.compress_log_source(snap.folderName, item.fileName))
+                log.append(Strings.compress_log_destination(snap.folderName, destinationHint))
                 log.append("${CompressionProfile.CODEC_LABEL}  ·  Preset ${preset.label}  ·  CRF ${CompressionProfile.CRF}")
-                log.append(raw("FFmpeg         ") + (toolVersion?.let(::raw) ?: loc("versione sconosciuta", "unknown version")))
-                log.append(loc("Comando        $commandLine", "Command        $commandLine"))
+                log.append(raw("FFmpeg         ") + (toolVersion?.let(::raw) ?: Strings.compress_log_unknown_version))
+                log.append(Strings.compress_log_command(commandLine))
                 log.append("")
             }
 
@@ -306,7 +306,7 @@ class CompressController(
                     it.copy(
                         stats = statsUi(stats, item.sizeBytes),
                         phase = if (stats.finalizing && it.phase == CompressPhase.ENCODING) CompressPhase.FINALIZING else it.phase,
-                        statusText = if (stats.finalizing) loc("Finalizzazione…", "Finalizing…") else it.statusText,
+                        statusText = if (stats.finalizing) Strings.compress_finalizing else it.statusText,
                         log = log.text(),
                     )
                 }
@@ -320,13 +320,13 @@ class CompressController(
                 finish(outcome, item)
             } catch (e: CancellationException) {
                 log.append("")
-                log.append(loc("Annullato dall'utente. Temporanei rimossi, nessun file finale creato.", "Cancelled by the user. Temporary files removed, no final file created."))
+                log.append(Strings.compress_log_cancelled)
                 _state.update {
-                    it.copy(phase = CompressPhase.CANCELLED, statusText = loc("Compressione annullata. L'originale è intatto.", "Compression cancelled. The original is untouched."),
+                    it.copy(phase = CompressPhase.CANCELLED, statusText = Strings.compress_cancelled,
                         log = log.text(), stats = CompressUiState.emptyStats())
                 }
             } catch (e: OperationBusyException) {
-                _state.update { it.copy(phase = CompressPhase.READY, statusText = loc("Un'altra operazione è in corso.", "Another operation is in progress.")) }
+                _state.update { it.copy(phase = CompressPhase.READY, statusText = Strings.error_operation_in_progress) }
             }
         }
     }
@@ -336,27 +336,23 @@ class CompressController(
             is CompressionOutcome.Success -> {
                 val savings = outcome.savingsPercent
                 val size = Format.bytes(outcome.outputBytes)
-                val created = loc("Copia creata: ", "Copy created: ") + "${outcome.output.fileName}"
+                val file = outcome.output.fileName
                 val result = when {
-                    savings == null -> created + " (" + size + ")."
-                    savings >= 0 -> created + " · " + size +
-                        loc(" · risparmio ${Format.percent(savings)}.", " · ${Format.percent(savings)} saved.")
-                    else -> created + " · " + size + loc(
-                        " · file più grande del ${Format.percent(-savings)}. Nessuna copia è stata eliminata.",
-                        " · file ${Format.percent(-savings)} larger. No copy was deleted.",
-                    )
+                    savings == null -> Strings.compress_done(file, size)
+                    savings >= 0 -> Strings.compress_done_saved(file, size, Format.percent(savings))
+                    else -> Strings.compress_done_larger(file, size, Format.percent(-savings))
                 }
                 log.append("")
-                log.append(loc("Codice di uscita 0 · ${outcome.output}", "Exit code 0 · ${outcome.output}"))
+                log.append(Strings.compress_log_exit_ok(outcome.output))
                 log.append(result)
                 _state.update {
                     it.copy(
                         phase = CompressPhase.COMPLETED,
-                        statusText = loc("Compressione completata", "Compression complete"),
+                        statusText = Strings.compress_completed,
                         outputPath = outcome.output,
                         resultText = result,
                         resultKind = if (savings != null && savings < 0) MessageKind.WARNING else MessageKind.SUCCESS,
-                        stats = CompressStatsUi(1f, loc("100%  ·  0% rimanente", "100%  ·  0% remaining"), Format.duration(outcome.elapsedSeconds),
+                        stats = CompressStatsUi(1f, Strings.compress_progress_end, Format.duration(outcome.elapsedSeconds),
                             raw("00:00:00"), raw("0 B"), Format.bytes(outcome.outputBytes)),
                         log = log.text(),
                     )
@@ -364,8 +360,8 @@ class CompressController(
             }
             is CompressionOutcome.Failed -> {
                 log.append("")
-                log.append(loc("Errore: ", "Error: ") + outcome.message)
-                outcome.toolLine?.let { log.append(loc("Strumento: ", "Tool: ") + it) }
+                log.append(Strings.compress_log_error(outcome.message))
+                outcome.toolLine?.let { log.append(Strings.compress_log_tool(it)) }
                 _state.update {
                     it.copy(phase = CompressPhase.FAILED, statusText = outcome.message, resultText = outcome.message,
                         resultKind = MessageKind.ERROR, outputPath = outcome.recoverableOutput, log = log.text())
@@ -382,10 +378,10 @@ class CompressController(
         val pct = s.completedPercent
         return CompressStatsUi(
             progress = s.fraction?.toFloat(),
-            percentText = if (pct == null) loc("Avanzamento non stimabile", "Progress cannot be estimated") else loc("$pct%  ·  ${s.remainingPercent}% rimanente", "$pct%  ·  ${s.remainingPercent}% remaining"),
+            percentText = if (pct == null) Strings.compress_progress_unknown else Strings.compress_progress(pct, s.remainingPercent),
             elapsed = Format.duration(s.elapsedSeconds),
             remainingTime = when {
-                s.finalizing -> loc("Finalizzazione…", "Finalizing…")
+                s.finalizing -> Strings.compress_finalizing
                 s.remainingSeconds == null -> raw("—")
                 else -> raw("≈ " + Format.duration(s.remainingSeconds!!))
             },
@@ -396,20 +392,20 @@ class CompressController(
 
     fun cancel() {
         if (_state.value.phase == CompressPhase.ENCODING || _state.value.phase == CompressPhase.FINALIZING) {
-            _state.update { it.copy(statusText = loc("Annullamento…", "Cancelling…")) }
+            _state.update { it.copy(statusText = Strings.cancelling) }
             encodeJob?.cancel()
         }
     }
 
     fun reveal() {
         val out = _state.value.outputPath ?: return
-        if (!revealOutput(out)) messages.show(loc("Impossibile mostrare il file.", "Cannot show the file."), MessageKind.WARNING)
+        if (!revealOutput(out)) messages.show(Strings.error_cannot_show_file, MessageKind.WARNING)
     }
 
     /** Copia il registro nella lingua mostrata a schermo. */
     fun copyLog(language: Language) {
         clipboard.copy(log.text()[language])
-        messages.show(loc("Registro copiato. Può contenere nomi di file e percorsi personali.", "Log copied. It may contain personal file names and paths."), MessageKind.INFO)
+        messages.show(Strings.log_copied, MessageKind.INFO)
     }
 
     /** Anteprima del nome di destinazione, calcolata dalla sola politica dei nomi. */

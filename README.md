@@ -21,7 +21,8 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 
 | Modulo | Contenuto |
 |---|---|
-| `:domain` | Testi nelle due lingue (`Localized`) e regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
+| `:domain` | Tipo dei testi bilingui (`Localized`) e regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
+| `:strings` | Tutti i testi in italiano e inglese (`strings.xml`) e l'accesso tipizzato `Strings` |
 | `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
 | `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, registro su disco, miniature, preferenze |
 | `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
@@ -72,8 +73,15 @@ Test end-to-end su una **copia** di una cartella di prova e rendering delle sche
 
 ## Testi e lingue
 
-Ogni testo per l'utente ha le due versioni affiancate: `tr("…", "…")` nelle schermate, `loc("…", "…")`
-negli altri moduli. Stati ed esiti conservano entrambe, quindi il cambio lingua è immediato.
+Tutti i testi per l'utente sono in due file, con le stesse chiavi:
+
+- `strings/src/main/res/values/strings.xml` (italiano, lingua predefinita)
+- `strings/src/main/res/values-en/strings.xml` (inglese)
+
+La compilazione ne genera l'oggetto `Strings`: `Strings.cancel`, oppure `Strings.folder_named(nome)` se il
+testo contiene `%1$s`. Nelle schermate si aggiunge `.localized()`. Una chiave mancante in una lingua o
+parametri diversi bloccano la compilazione. Ogni voce contiene entrambe le lingue (`Localized`), quindi il
+cambio lingua aggiorna subito anche stati ed esiti già a schermo.
 
 ## Pacchetti
 

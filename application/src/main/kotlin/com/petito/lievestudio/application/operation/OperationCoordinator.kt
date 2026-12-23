@@ -1,7 +1,7 @@
 package com.petito.lievestudio.application.operation
 
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,11 +9,11 @@ import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.atomic.AtomicLong
 
 enum class OperationKind(val label: Localized) {
-    RENAME(loc("Rinomina in corso", "Renaming in progress")),
-    UNDO_RENAME(loc("Annullamento rinomina in corso", "Undoing rename")),
-    RECOVERY(loc("Recupero rinomina in corso", "Recovering rename")),
-    DATES(loc("Aggiornamento date in corso", "Updating dates")),
-    COMPRESSION(loc("Compressione in corso", "Compression in progress")),
+    RENAME(Strings.operation_rename),
+    UNDO_RENAME(Strings.operation_rename_undo),
+    RECOVERY(Strings.operation_rename_recovery),
+    DATES(Strings.operation_dates),
+    COMPRESSION(Strings.operation_compress),
 }
 
 data class ActiveOperation(val id: Long, val kind: OperationKind)

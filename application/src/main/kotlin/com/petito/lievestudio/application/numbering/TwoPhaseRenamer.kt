@@ -2,13 +2,13 @@ package com.petito.lievestudio.application.numbering
 
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.localizedText
-import com.petito.lievestudio.domain.text.loc
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.port.EntryLocation
 import com.petito.lievestudio.application.port.FileOperations
 import com.petito.lievestudio.application.port.JournalEntry
 import com.petito.lievestudio.application.port.RenameJournal
 import com.petito.lievestudio.application.port.RenameJournalRecord
+import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
@@ -69,7 +69,7 @@ class TwoPhaseRenamer(
             val missing = entries.filter { !files.exists(folder.resolve(it.targetName)) }
             if (missing.isNotEmpty()) {
                 return@withContext RenameExecution.PartiallyRestored(
-                    loc("Verifica finale non superata", "Final check failed"),
+                    Strings.rename_error_final_check,
                     missing.map { ResidualFile(it.targetName, it.originalName) },
                 )
             }
