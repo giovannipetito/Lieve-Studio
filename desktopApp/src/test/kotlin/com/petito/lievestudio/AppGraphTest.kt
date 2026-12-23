@@ -19,6 +19,7 @@ import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.numbering.NumberingController
+import com.petito.lievestudio.presentation.numbering.StatusKind
 import com.petito.lievestudio.presentation.window.FolderStatus
 import com.petito.lievestudio.presentation.window.WindowController
 import com.petito.lievestudio.ui.components.LocalThumbnails
@@ -88,6 +89,152 @@ class AppGraphTest {
         assertEquals("No folder selected", window.state.value.folder.summary[window.state.value.language])
         scene.close()
         scope.close()
+    }
+
+    /** Trascinando da un punto qualsiasi della riga l'ordine cambia subito; il rilascio non lo modifica. */
+    @Test
+    fun rowsReorderWhileDragging() {
+        val folder = java.nio.file.Files.createTempDirectory("lieve-drag")
+        val names = (1..40).map { "IMG_%02d.jpg".format(it) }
+        names.forEach { java.nio.file.Files.createFile(folder.resolve(it)) }
+        val scope = startTestKoin().createScope<MainWindowScope>("drag")
+        val window = scope.get<WindowController>()
+        val numbering = scope.get<NumberingController>()
+        val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+            LieveTheme(false) {
+                MainContent(window, numbering, scope.get(), scope.get(), copyText = {}, leadingInset = 0.dp)
+            }
+        }
+        fun order() = numbering.state.value.rows.map { it.currentName }
+        fun snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
+            out.mkdirs()
+            File(out, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        fun mouse(type: PointerEventType, y: Float) =
+            scene.sendPointerEvent(type, Offset(300f, y) * 2f, button = if (type == PointerEventType.Move) null else PointerButton.Primary)
+        try {
+            window.dropOnHeader(listOf(folder))
+            waitUntil { numbering.state.value.rows.size == names.size }
+            scene.settle()
+            val first = 290f // centro della prima riga, senza avvisi sopra la tabella
+            val row = 45f
+
+            mouse(PointerEventType.Move, first)
+            scene.settle(3)
+            snap("16-riga-al-passaggio")
+
+            // Un clic senza movimento non sposta nulla.
+            mouse(PointerEventType.Press, first); mouse(PointerEventType.Release, first)
+            assertEquals(names, order())
+
+            // Verso il basso: uno scambio per ogni riga coperta, mentre il pulsante è ancora premuto.
+            mouse(PointerEventType.Press, first)
+            mouse(PointerEventType.Move, first + row * 0.4f); scene.settle(2)
+            assertEquals(names, order(), "meno di mezza riga: nessuno scambio")
+            for (step in 1..3) {
+                mouse(PointerEventType.Move, first + row * (step - 0.3f)); scene.settle(2)
+                assertEquals(step, order().indexOf(names[0]), "scambio $step durante il trascinamento")
+            }
+            snap("17-trascinamento")
+            val beforeDrop = order()
+            mouse(PointerEventType.Release, first + row * 2.7f); scene.settle(10)
+            assertEquals(beforeDrop, order(), "il rilascio non cambia l'ordine")
+            snap("18-dopo-il-rilascio")
+
+            // Verso l'alto fino alla prima posizione: la lista non deve scorrere da sola.
+            mouse(PointerEventType.Move, first + row * 3)
+            mouse(PointerEventType.Press, first + row * 3)
+            for (i in 1..12) { mouse(PointerEventType.Move, first + row * (3 - i * 0.25f)); scene.settle(1) }
+            assertEquals(names, order())
+            mouse(PointerEventType.Release, first); scene.settle(10)
+            assertEquals(names, order())
+
+            // Oltre il bordo inferiore la lista scorre e la riga arriva in fondo.
+            mouse(PointerEventType.Move, first)
+            mouse(PointerEventType.Press, first)
+            mouse(PointerEventType.Move, HEIGHT - 10f)
+            val end = System.currentTimeMillis() + 15_000
+            while (order().last() != names[0] && System.currentTimeMillis() < end) scene.settle(1)
+            snap("19-scorrimento-in-fondo")
+            assertEquals(names.drop(1) + names[0], order())
+            mouse(PointerEventType.Release, HEIGHT - 10f); scene.settle(10)
+            assertEquals(names.drop(1) + names[0], order())
+        } finally {
+            scene.close()
+            numbering.close(); window.close()
+            scope.close()
+            folder.toFile().deleteRecursively()
+        }
+    }
+
+    /** "Annulla rinomina" riporta ordine e nomi a quelli iniziali, anche dopo più rinomine e file modificati. */
+    @Test
+    fun undoRestoresOriginalNamesAndOrder() {
+        val folder = java.nio.file.Files.createTempDirectory("lieve-undo")
+        val names = (1..5).map { "IMG_0$it.jpg" }
+        names.forEach { File(folder.toFile(), it).writeText(it) }
+        val scope = startTestKoin().createScope<MainWindowScope>("undo")
+        val window = scope.get<WindowController>()
+        val numbering = scope.get<NumberingController>()
+        val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+            LieveTheme(false) {
+                MainContent(window, numbering, scope.get(), scope.get(), copyText = {}, leadingInset = 0.dp)
+            }
+        }
+        val undoButton = Offset(745f, 736f)
+        fun order() = numbering.state.value.rows.map { it.currentName }
+        fun onDisk() = folder.toFile().listFiles()!!.associate { it.name to it.readText().take(10) }
+        fun idle() { waitUntil { !numbering.state.value.running && numbering.state.value.canUndo }; Thread.sleep(1_200); scene.settle() }
+        fun rename() { numbering.requestRename(); numbering.confirmRename(); idle() }
+        try {
+            window.dropOnHeader(listOf(folder))
+            waitUntil { order() == names }
+            scene.settle()
+
+            // Solo ordine: basta il clic, nessun file toccato.
+            numbering.selectOrder(com.petito.lievestudio.domain.numbering.StartOrder.MODIFICATION_DATE)
+            numbering.invert()
+            numbering.move(numbering.state.value.rows[0].id, 3)
+            scene.settle()
+            scene.click(undoButton)
+            assertEquals(names, order())
+            assertEquals(com.petito.lievestudio.domain.numbering.StartOrder.NAME, numbering.state.value.order)
+            assertEquals("Ordine originale ripristinato.", numbering.state.value.status.it)
+            scene.click(undoButton)
+            assertEquals("Nomi e ordine sono già quelli originali.", numbering.state.value.status.it)
+
+            // Due rinomine consecutive, poi un file modificato: si torna comunque ai nomi di partenza.
+            numbering.invert(); rename()
+            assertEquals("IMG_05.jpg", onDisk()["1.jpg"])
+            numbering.move(numbering.state.value.rows[0].id, 2); rename()
+            assertEquals("IMG_05.jpg", onDisk()["3.jpg"])
+            File(folder.toFile(), "3.jpg").appendText(" modificato"); idle()
+            scene.click(undoButton)
+            assertEquals(5, numbering.state.value.undoConfirm)
+            numbering.confirmUndo(); idle()
+            assertEquals(names.associateWith { it }, onDisk())
+            assertEquals(names, order())
+
+            // Un file eliminato nel frattempo non blocca il ripristino degli altri.
+            rename()
+            File(folder.toFile(), "2.jpg").delete(); idle()
+            numbering.requestUndo(); numbering.confirmUndo(); idle()
+            assertEquals((names - "IMG_02.jpg").associateWith { it }, onDisk())
+            assertEquals(StatusKind.WARNING, numbering.state.value.statusKind)
+
+            // Un nome originale occupato da un file nuovo: ci si ferma senza toccare nulla.
+            rename()
+            File(folder.toFile(), "IMG_01.jpg").writeText("estraneo"); idle()
+            val before = onDisk()
+            numbering.requestUndo(); numbering.confirmUndo(); idle()
+            assertEquals(before, onDisk())
+            assertEquals(StatusKind.ERROR, numbering.state.value.statusKind)
+        } finally {
+            scene.close()
+            numbering.close(); window.close()
+            scope.close()
+            folder.toFile().deleteRecursively()
+        }
     }
 
     /**

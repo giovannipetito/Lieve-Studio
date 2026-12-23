@@ -56,10 +56,6 @@ object LieveIcons {
     val Add = filled("add", "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
     val Remove = filled("remove", "M19,13H5v-2h14v2z")
     val Play = filled("play", "M8,5v14l11,-7z")
-    val DragHandle = filled(
-        "drag",
-        "M11,18c0,1.1 -0.9,2 -2,2s-2,-0.9 -2,-2 0.9,-2 2,-2 2,0.9 2,2zM9,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM9,4c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM15,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM15,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM15,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z",
-    )
     val SwapVert = filled("swap", "M16,17.01V10h-2v7.01h-3L15,21l4,-3.99h-3zM9,3L5,6.99h3V14h2V6.99h3L9,3z")
     val CheckCircle = filled(
         "check",
@@ -76,8 +72,6 @@ object LieveIcons {
     )
     val ChevronUp = filled("chevron-up", "M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.58L18,14z")
     val ChevronDown = filled("chevron-down", "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z")
-    val ArrowUp = filled("arrow-up", "M4,12l1.41,1.41L11,7.83V20h2V7.83l5.58,5.59L20,12l-8,-8 -8,8z")
-    val ArrowDown = filled("arrow-down", "M20,12l-1.41,-1.41L13,16.17V4h-2v12.17l-5.58,-5.59L4,12l8,8 8,-8z")
     val Check = filled("check-mark", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Settings = filled(
         "settings",

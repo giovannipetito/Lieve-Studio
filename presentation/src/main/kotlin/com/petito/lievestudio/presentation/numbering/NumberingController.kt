@@ -7,7 +7,7 @@ import com.petito.lievestudio.application.numbering.ApplyRenamePlan
 import com.petito.lievestudio.application.numbering.BuildRenamePlan
 import com.petito.lievestudio.application.numbering.RenameHistory
 import com.petito.lievestudio.application.numbering.RenameOutcome
-import com.petito.lievestudio.application.numbering.UndoLastRename
+import com.petito.lievestudio.application.numbering.UndoRenames
 import com.petito.lievestudio.application.operation.OperationBusyException
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
@@ -81,7 +81,8 @@ data class NumberingUiState(
     val statusKind: StatusKind = StatusKind.INFO,
     val warnings: List<Localized> = emptyList(),
     val canRename: Boolean = false,
-    val canUndo: Boolean = false,
+    /** Ripristino di nomi e ordine: disponibile sempre, tranne durante un'altra operazione. */
+    val canUndo: Boolean = true,
     val running: Boolean = false,
     val confirm: RenameConfirmUi? = null,
     val undoConfirm: Int? = null,
@@ -98,7 +99,7 @@ class NumberingController(
     private val session: FolderSession,
     private val buildPlan: BuildRenamePlan,
     private val applyPlan: ApplyRenamePlan,
-    private val undoLast: UndoLastRename,
+    private val undoRenames: UndoRenames,
     private val history: RenameHistory,
     private val details: MediaDetailsCache,
     private val coordinator: OperationCoordinator,
@@ -130,7 +131,7 @@ class NumberingController(
     }
 
     override fun folderChangeWarning(): Localized? = when {
-        history.last.value != null -> loc("Cambiando cartella non potrai più annullare l'ultima rinomina.", "If you change folder you can no longer undo the last rename.")
+        history.last.value != null -> loc("Cambiando cartella non potrai più annullare la rinomina.", "If you change folder you can no longer undo the rename.")
         _state.value.manualEdits -> loc("Le correzioni manuali dell'ordine in Rinomina andranno perse.", "Your manual changes to the order in Rename will be lost.")
         else -> null
     }
@@ -205,7 +206,7 @@ class NumberingController(
                 statusKind = kind,
                 warnings = warningsFor(snap, missing.size),
                 canRename = p.canApply && snap.writable && !busy,
-                canUndo = history.last.value?.let { h -> h.folder == snap.folder && h.sessionId == snap.sessionId } == true && !busy,
+                canUndo = !busy,
                 running = busy && it.running,
             )
         }
@@ -358,9 +359,32 @@ class NumberingController(
         }
     }
 
+    /** Con file già rinominati chiede conferma; altrimenti ripristina subito l'ordine iniziale. */
     fun requestUndo() {
-        val last = history.last.value ?: return
-        _state.update { it.copy(undoConfirm = last.moves.size) }
+        val last = history.last.value
+        when {
+            snapshot == null -> messages.show(loc("Scegli prima una cartella.", "Choose a folder first."), MessageKind.INFO)
+            last != null -> _state.update { it.copy(undoConfirm = last.moves.size) }
+            else -> {
+                val before = ordered
+                val wasDefault = _state.value.order == StartOrder.NAME
+                resetOrder()
+                lastResult = if (wasDefault && before == ordered) {
+                    loc("Nomi e ordine sono già quelli originali.", "Names and order are already the original ones.") to StatusKind.INFO
+                } else {
+                    loc("Ordine originale ripristinato.", "Original order restored.") to StatusKind.OK
+                }
+                rebuild()
+            }
+        }
+    }
+
+    /** Ordine all'apertura della cartella: per nome, senza inversioni né correzioni manuali. */
+    private fun resetOrder() {
+        val snap = snapshot ?: return
+        orderJob?.cancel()
+        _state.update { it.copy(order = StartOrder.NAME, manualEdits = false, loadingOrder = false, pendingOrder = null) }
+        ordered = MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
     }
 
     fun confirmUndo() {
@@ -368,7 +392,7 @@ class NumberingController(
         scope.launch {
             val outcome = try {
                 resortAfterRename = true
-                undoLast()
+                undoRenames()
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
                 RenameOutcome.Blocked(loc("Un'altra operazione è in corso.", "Another operation is in progress."))
@@ -380,8 +404,14 @@ class NumberingController(
     private fun report(outcome: RenameOutcome, undo: Boolean) {
         lastResult = when (outcome) {
             is RenameOutcome.Success -> {
+                if (undo) resetOrder()
                 val text = if (undo) {
-                    loc("Ripristinati i nomi precedenti di ", "Previous names restored for ") + Format.files(outcome.renamedCount) + "."
+                    loc("Ripristinati ordine e nomi originali di ", "Original order and names restored for ") + Format.files(outcome.renamedCount) + "." +
+                        if (outcome.missingCount > 0) {
+                            loc(" Non più presenti: ${outcome.missingCount}.", " No longer present: ${outcome.missingCount}.")
+                        } else {
+                            Localized.EMPTY
+                        }
                 } else {
                     loc("Rinominati ", "Renamed ") + Format.files(outcome.renamedCount) + "." +
                         if (outcome.unchangedCount > 0) {
@@ -393,7 +423,7 @@ class NumberingController(
                             Localized.EMPTY
                         }
                 }
-                text to StatusKind.OK
+                text to if (outcome.missingCount > 0) StatusKind.WARNING else StatusKind.OK
             }
             is RenameOutcome.Stale -> { resortAfterRename = false; outcome.reason to StatusKind.WARNING }
             is RenameOutcome.Blocked -> { resortAfterRename = false; outcome.reason to StatusKind.ERROR }

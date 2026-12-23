@@ -6,7 +6,7 @@ App desktop per macOS (12 Monterey o successivo, Intel e Apple Silicon) e Window
 su una cartella di foto e video:
 
 - **Rinomina** i file con numeri progressivi nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
-  con riordino manuale e annullamento dell'ultima rinomina;
+  con riordino manuale e ripristino dei nomi e dell'ordine originali;
 - **imposta Date e orari** nei metadati (data + ora di base + numero del file in minuti,
   per intervalli o per tutti i file);
 - **Comprime** i video in HEVC (CRF 26, preset Medium o Slow) creando una copia, senza

@@ -16,7 +16,7 @@ import com.petito.lievestudio.application.numbering.BuildRenamePlan
 import com.petito.lievestudio.application.numbering.RecoverInterruptedRename
 import com.petito.lievestudio.application.numbering.RenameHistory
 import com.petito.lievestudio.application.numbering.TwoPhaseRenamer
-import com.petito.lievestudio.application.numbering.UndoLastRename
+import com.petito.lievestudio.application.numbering.UndoRenames
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
 import com.petito.lievestudio.application.port.ClipboardPort
@@ -163,7 +163,7 @@ val presentationModule = module {
         scoped { FolderSession(get(), get(), get(), get(), get(), get(WINDOW_SCOPE)) }
         scoped { MediaDetailsCache(get()) }
         scoped { ApplyRenamePlan(get(), get(), get(), get(), get()) }
-        scoped { UndoLastRename(get(), get(), get(), get(), get()) }
+        scoped { UndoRenames(get(), get(), get(), get(), get()) }
         scoped { RecoverInterruptedRename(get(), get(), get()) }
         scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
         scoped { CompressVideo(get(), get(), get(), get(), get()) }

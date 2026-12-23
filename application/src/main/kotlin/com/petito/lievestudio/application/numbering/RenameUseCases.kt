@@ -23,7 +23,12 @@ import java.nio.file.Path
 import java.util.UUID
 
 sealed interface RenameOutcome {
-    data class Success(val renamedCount: Int, val unchangedCount: Int) : RenameOutcome
+    data class Success(
+        val renamedCount: Int,
+        val unchangedCount: Int,
+        /** Solo per l'annullamento: file rinominati che non sono più nella cartella. */
+        val missingCount: Int = 0,
+    ) : RenameOutcome
     /** La cartella è cambiata dopo l'anteprima: nessuna mossa eseguita. */
     data class Stale(val reason: Localized) : RenameOutcome
     data class Blocked(val reason: Localized) : RenameOutcome
@@ -31,14 +36,12 @@ sealed interface RenameOutcome {
     data class PartiallyRestored(val cause: Localized, val residual: List<ResidualFile>) : RenameOutcome
 }
 
-/** Ultima rinomina completa della sessione: un solo livello di annullamento. */
+/** Tutte le rinomine fatte da quando la cartella è stata aperta, ridotte a un solo passaggio. */
 data class CompletedRename(
     val folder: Path,
     val sessionId: Long,
-    /** Coppie (nome originale, nome finale) delle sole voci spostate. */
+    /** Coppie (nome all'apertura della cartella, nome attuale) dei soli file con nome diverso. */
     val moves: List<Pair<String, String>>,
-    /** Impronte dei file dopo la rinomina, indicizzate per nome finale. */
-    val fingerprints: Map<String, FileFingerprint?>,
 )
 
 /** Storico in memoria della sessione di cartella. */
@@ -46,7 +49,23 @@ class RenameHistory {
     private val _last = MutableStateFlow<CompletedRename?>(null)
     val last: StateFlow<CompletedRename?> = _last.asStateFlow()
 
-    fun record(value: CompletedRename) { _last.value = value }
+    /**
+     * Aggiunge una rinomina conservando i nomi di partenza: a → 1 seguito da 1 → 2 diventa a → 2.
+     * [snapshot] è la cartella prima della rinomina: le voci di file spariti si scartano.
+     */
+    fun record(snapshot: FolderSnapshot, moves: List<Pair<String, String>>) {
+        val key = { name: String -> nameKey(name, snapshot.caseInsensitive) }
+        val present = snapshot.allNames.map(key).toSet()
+        val earlier = _last.value?.takeIf { it.folder == snapshot.folder && it.sessionId == snapshot.sessionId }?.moves.orEmpty()
+            .filter { key(it.second) in present }
+        val originalOf = earlier.associate { (original, current) -> key(current) to original }
+        val moved = moves.map { key(it.first) }.toSet()
+        val merged = earlier.filter { key(it.second) !in moved } +
+            moves.map { (from, to) -> (originalOf[key(from)] ?: from) to to }
+        val changed = merged.filter { it.first != it.second }
+        _last.value = if (changed.isEmpty()) null else CompletedRename(snapshot.folder, snapshot.sessionId, changed)
+    }
+
     fun clear() { _last.value = null }
 }
 
@@ -103,10 +122,7 @@ class ApplyRenamePlan(
             val journalEntries = moves.map { JournalEntry(it.originalName, it.tempName!!, it.targetName) }
             when (val result = renamer.execute(plan.folder, plan.token, journalEntries)) {
                 is RenameExecution.Completed -> {
-                    val fingerprints = moves.associate { it.targetName to files.fingerprint(plan.folder.resolve(it.targetName)) }
-                    history.record(
-                        CompletedRename(plan.folder, snapshot.sessionId, moves.map { it.originalName to it.targetName }, fingerprints),
-                    )
+                    history.record(snapshot, moves.map { it.originalName to it.targetName })
                     session.refresh(result.renamed)
                     RenameOutcome.Success(moves.size, plan.unchangedCount)
                 }
@@ -122,7 +138,8 @@ class ApplyRenamePlan(
         }
 }
 
-class UndoLastRename(
+/** Riporta i file ai nomi che avevano all'apertura della cartella, anche dopo più rinomine. */
+class UndoRenames(
     private val session: FolderSession,
     private val files: FileOperations,
     private val renamer: TwoPhaseRenamer,
@@ -136,31 +153,31 @@ class UndoLastRename(
         if (snapshot == null || snapshot.folder != last.folder || snapshot.sessionId != last.sessionId) {
             return@runExclusive RenameOutcome.Blocked(loc("L'annullamento vale solo per la cartella in cui è stata eseguita la rinomina.", "Undo only works in the folder where the rename was made."))
         }
-        // Ogni file rinominato deve essere ancora lì e invariato.
-        for ((_, target) in last.moves) {
-            val now = files.fingerprint(last.folder.resolve(target))
-            val then = last.fingerprints[target]
-            if (now == null) return@runExclusive RenameOutcome.Blocked(loc("$target non è più presente. Annullamento bloccato.", "$target no longer exists. Undo blocked."))
-            if (then != null && !sameFile(now, then)) {
-                return@runExclusive RenameOutcome.Blocked(loc("$target è stato modificato o sostituito. Annullamento bloccato.", "$target was modified or replaced. Undo blocked."))
-            }
+        // I file spariti si saltano. Quelli modificati (per esempio le date) si rinominano: il contenuto non cambia.
+        val moves = last.moves.filter { (_, target) -> files.exists(last.folder.resolve(target)) }
+        val missing = last.moves.size - moves.size
+        if (moves.isEmpty()) {
+            history.clear()
+            session.refresh()
+            return@runExclusive RenameOutcome.Success(0, 0, missing)
         }
-        // I vecchi nomi devono essere liberi, salvo che li occupi un altro file del piano.
-        val targetKeys = last.moves.map { nameKey(it.second, snapshot.caseInsensitive) }.toSet()
-        for ((original, _) in last.moves) {
-            if (nameKey(original, snapshot.caseInsensitive) !in targetKeys && files.exists(last.folder.resolve(original))) {
-                return@runExclusive RenameOutcome.Blocked(loc("Il nome $original è ora occupato. Annullamento bloccato.", "The name $original is now taken. Undo blocked."))
-            }
+        // I nomi originali devono essere liberi, salvo che li occupi un altro file del piano.
+        val key = { name: String -> nameKey(name, snapshot.caseInsensitive) }
+        val targetKeys = moves.map { key(it.second) }.toSet()
+        val originals = mutableSetOf<String>()
+        for ((original, _) in moves) {
+            val free = originals.add(key(original)) && (key(original) in targetKeys || !files.exists(last.folder.resolve(original)))
+            if (!free) return@runExclusive RenameOutcome.Blocked(loc("Il nome $original è ora occupato. Annullamento bloccato.", "The name $original is now taken. Undo blocked."))
         }
         val token = tokenFactory()
-        val entries = last.moves.mapIndexed { i, (original, target) ->
+        val entries = moves.mapIndexed { i, (original, target) ->
             JournalEntry(target, RenamePlanner.tempName(token, i + 1, target), original)
         }
         when (val result = renamer.execute(last.folder, token, entries)) {
             is RenameExecution.Completed -> {
                 history.clear()
                 session.refresh(result.renamed)
-                RenameOutcome.Success(entries.size, 0)
+                RenameOutcome.Success(entries.size, 0, missing)
             }
             is RenameExecution.RolledBack -> { session.refresh(); RenameOutcome.RolledBack(result.cause) }
             is RenameExecution.PartiallyRestored -> {
