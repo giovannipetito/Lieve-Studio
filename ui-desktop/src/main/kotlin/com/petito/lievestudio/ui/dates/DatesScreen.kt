@@ -39,7 +39,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerLayoutType
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +70,7 @@ import com.petito.lievestudio.ui.components.EmptyHint
 import com.petito.lievestudio.ui.components.FieldLabel
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
+import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.Panel
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.QuietButton
@@ -75,7 +80,6 @@ import com.petito.lievestudio.ui.components.SegmentedControl
 import com.petito.lievestudio.ui.components.SquareIconButton
 import com.petito.lievestudio.ui.components.StatusLine
 import com.petito.lievestudio.ui.components.StepperField
-import com.petito.lievestudio.ui.components.Subheader
 import com.petito.lievestudio.ui.components.TabScaffold
 import com.petito.lievestudio.ui.components.TableFrame
 import com.petito.lievestudio.ui.components.TableHeaderCell
@@ -83,6 +87,7 @@ import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LocalLieveColors
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 /** Colonne del modulo: le etichette usano gli stessi pesi dei campi, quindi restano allineate. */
@@ -97,8 +102,8 @@ private val RemoveColumn = LieveDimens.controlHeight
 fun DatesScreen(controller: DatesController) {
     val state by controller.state.collectAsState()
     var pickerFor by remember { mutableStateOf<Long?>(null) }
+    var timePickerFor by remember { mutableStateOf<Long?>(null) }
     TabScaffold(
-        title = tr("Modifica date e orari", "Edit dates and times"),
         trailing = {
             Row(
                 Modifier.clip(RoundedCornerShape(LieveDimens.radiusSmall))
@@ -108,7 +113,7 @@ fun DatesScreen(controller: DatesController) {
             ) {
                 Checkbox(checked = state.allMode, onCheckedChange = null, enabled = !state.running, modifier = Modifier.size(20.dp).scale(0.8f))
                 Spacer(Modifier.width(4.dp))
-                Text(tr("ALL · Tutti i file", "ALL · All files"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Tutti i file", "All files"), style = MaterialTheme.typography.bodyMedium)
             }
         },
         status = { DatesStatus(state) },
@@ -122,12 +127,12 @@ fun DatesScreen(controller: DatesController) {
     ) {
         // Regole, avvisi e anteprima scorrono insieme; la barra delle azioni resta fissa in basso.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val previewHeight = maxOf(maxHeight - 190.dp, 220.dp)
+            val previewHeight = maxOf(maxHeight - 130.dp, 220.dp)
             val outer = rememberScrollState()
             Column(Modifier.fillMaxSize().verticalScroll(outer).padding(end = 10.dp)) {
-                RulesForm(state, controller, onPickDate = { pickerFor = it })
+                RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
                 HorizontalDivider(Modifier.padding(vertical = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
-                Subheader(tr("Anteprima", "Preview")) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Text(
                         Format.files(state.selectedCount).localized() + if (state.selectedCount == 1) tr(" selezionato", " selected") else tr(" selezionati", " selected"),
                         style = MaterialTheme.typography.bodySmall,
@@ -135,14 +140,14 @@ fun DatesScreen(controller: DatesController) {
                     )
                 }
                 Notices(state, controller)
-                Box(Modifier.height(previewHeight).fillMaxWidth().padding(top = LieveDimens.xs)) {
-                    when {
-                        !state.hasFolder -> EmptyHint(tr("Scegli una cartella per vedere l'anteprima.", "Choose a folder to see the preview."))
-                        state.result != null -> ResultPanel(state, controller)
-                        else -> PreviewTable(state)
+                if (state.hasFolder) {
+                    Box(Modifier.height(previewHeight).fillMaxWidth().padding(top = LieveDimens.xs)) {
+                        if (state.result != null) ResultPanel(state, controller) else PreviewTable(state)
                     }
                 }
             }
+            // Fuori dalla colonna: centrato sull'intera area come in Rinomina, senza salti al cambio tab.
+            if (!state.hasFolder) NoFolderHint()
             VerticalScrollbar(rememberScrollbarAdapter(outer), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
@@ -151,6 +156,13 @@ fun DatesScreen(controller: DatesController) {
         DatePickerFor(row?.input?.dateText.orEmpty(), onDismiss = { pickerFor = null }) { picked ->
             controller.updateDate(id, picked.format(Format.DATE))
             pickerFor = null
+        }
+    }
+    timePickerFor?.let { id ->
+        val row = state.rows.firstOrNull { it.input.id == id }
+        TimePickerFor(row?.input?.timeText.orEmpty(), onDismiss = { timePickerFor = null }) { picked ->
+            controller.updateTime(id, picked.format(Format.TIME))
+            timePickerFor = null
         }
     }
     Dialogs(state, controller)
@@ -177,7 +189,7 @@ private fun DatesStatus(state: DatesUiState) {
 }
 
 @Composable
-private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit) {
+private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     Column {
         Row(Modifier.padding(bottom = LieveDimens.xs)) {
             FieldLabel(tr("Data", "Date"), Modifier.weight(W_DATE).padding(end = FieldGap))
@@ -188,23 +200,16 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
         }
         // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            state.rows.forEach { row -> RuleRow(row, state.running, controller, onPickDate) }
+            state.rows.forEach { row -> RuleRow(row, state.running, controller, onPickDate, onPickTime) }
         }
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(top = 6.dp)) {
             SquareIconButton(LieveIcons.Add, tr("Aggiungi intervallo", "Add range"), enabled = !state.allMode && !state.running && state.hasFolder, onClick = controller::addRow)
-            Spacer(Modifier.width(LieveDimens.s))
-            Text(
-                tr("Aggiungi intervallo", "Add range"), style = MaterialTheme.typography.bodyMedium,
-                color = if (!state.allMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(state.zoneLabel.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesController, onPickDate: (Long) -> Unit) {
+private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     val id = row.input.id
     val n = row.index
     Column {
@@ -212,14 +217,14 @@ private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesControlle
             StepperField(
                 value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
                 onStep = { controller.stepDate(id, it.toLong()) },
-                accessibleLabel = tr("Data, intervallo $n", "Date, range $n"), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) },
+                accessibleLabel = tr("Data, intervallo $n", "Date, range $n"), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = tr("Seleziona data", "Select date"),
                 enabled = row.dateTimeEnabled && !running, isError = row.dateError, placeholder = tr("GG/MM/AAAA", "DD/MM/YYYY"),
                 modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
             )
             StepperField(
                 value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
                 onStep = { controller.stepTime(id, it.toLong()) },
-                accessibleLabel = tr("Ora di base, intervallo $n", "Base time, range $n"), leadingIcon = LieveIcons.Clock,
+                accessibleLabel = tr("Ora di base, intervallo $n", "Base time, range $n"), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = tr("Seleziona ora", "Select time"),
                 enabled = row.dateTimeEnabled && !running, isError = row.timeError, placeholder = "HH:mm",
                 modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
             )
@@ -393,7 +398,6 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
                     Text(tr("Cartella", "Folder") + ": ${c.folderName}")
                     c.ranges.forEach { Text("• " + it.localized()) }
                     if (c.excluded > 0) Text(tr("Esclusi: ${c.excluded}", "Excluded: ${c.excluded}"))
-                    Text(c.zone.localized(), style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { PrimaryButton(tr("Aggiorna ", "Update ") + Format.files(c.count).localized(), controller::confirmApply) },
@@ -402,6 +406,7 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
     }
 }
 
+/** Popup "Seleziona data" (icona calendario): titolo e testi sono quelli del DatePicker di Material 3. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DatePickerFor(current: String, onDismiss: () -> Unit, onPicked: (LocalDate) -> Unit) {
@@ -417,5 +422,24 @@ private fun DatePickerFor(current: String, onDismiss: () -> Unit, onPicked: (Loc
         dismissButton = { QuietButton(tr("Annulla", "Cancel"), onDismiss) },
     ) {
         DatePicker(state = pickerState)
+    }
+}
+
+/** Popup "Seleziona ora" (icona orologio), sempre a 24 ore. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerFor(current: String, onDismiss: () -> Unit, onPicked: (LocalTime) -> Unit) {
+    val initial = Format.parseTime(current).valueOrNull() ?: LocalTime.NOON
+    val pickerState = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
+    TimePickerDialog(
+        onDismissRequest = onDismiss,
+        // Senza un limite il dialogo di Material occuperebbe tutta l'altezza della finestra.
+        modifier = Modifier.height(400.dp),
+        title = { Text(tr("Seleziona ora", "Select time"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = LieveDimens.l)) },
+        confirmButton = { QuietButton("OK", { onPicked(LocalTime.of(pickerState.hour, pickerState.minute)) }) },
+        dismissButton = { QuietButton(tr("Annulla", "Cancel"), onDismiss) },
+    ) {
+        // Orizzontale: entra anche nella finestra alla dimensione minima.
+        TimePicker(state = pickerState, layoutType = TimePickerLayoutType.Horizontal)
     }
 }

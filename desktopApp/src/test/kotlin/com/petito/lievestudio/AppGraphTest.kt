@@ -34,6 +34,7 @@ import java.nio.file.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Preferenze in memoria: i test non leggono né modificano quelle dell'utente. */
 private class InMemoryPreferences : PreferencesStore {
@@ -116,7 +117,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 290f // centro della prima riga, senza avvisi sopra la tabella
+            val first = 249f // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -162,6 +163,89 @@ class AppGraphTest {
         } finally {
             scene.close()
             numbering.close(); window.close()
+            scope.close()
+            folder.toFile().deleteRecursively()
+        }
+    }
+
+    /** Senza cartella "Annulla rinomina" è disattivo e muto; l'invito iniziale è nello stesso punto nei due tab. */
+    @Test
+    fun noFolderState() {
+        val scope = startTestKoin().createScope<MainWindowScope>("empty")
+        val window = scope.get<WindowController>()
+        val numbering = scope.get<NumberingController>()
+        val dates = scope.get<DatesController>()
+        try {
+            for ((width, height) in listOf(WIDTH to HEIGHT, 760 to 560)) {
+                val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+                    LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), copyText = {}, leadingInset = 0.dp) }
+                }
+                // Fascia centrale dell'area del tab, dove compare solo l'invito.
+                val middle = (196 + height - 57) / 2
+                fun hint(tab: Tab): List<Int> {
+                    window.selectTab(tab); scene.settle(12)
+                    val image = scene.render(System.nanoTime())
+                    System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
+                        out.mkdirs()
+                        File(out, "23-vuoto-$width-$tab.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                    }
+                    val bitmap = org.jetbrains.skia.Bitmap.makeFromImage(image)
+                    return (middle * 2 - 24..middle * 2 + 24).flatMap { y -> (80 until width * 2 - 80).map { x -> bitmap.getColor(x, y) } }
+                }
+                val inNumbering = hint(Tab.NUMBERING)
+                assertTrue(inNumbering.distinct().size > 1, "invito visibile")
+                assertEquals(inNumbering, hint(Tab.DATES), "stessa posizione a $width × $height")
+                scene.close()
+            }
+            assertEquals(false, numbering.state.value.canUndo)
+            numbering.requestUndo()
+            assertEquals(null, window.state.value.message)
+        } finally {
+            numbering.close(); dates.close(); window.close()
+            scope.close()
+        }
+    }
+
+    /** L'icona dell'orologio apre il popup dell'ora: OK scrive l'ora scelta nel campo, Annulla non cambia nulla. */
+    @Test
+    fun clockIconOpensTimePicker() {
+        val folder = java.nio.file.Files.createTempDirectory("lieve-time")
+        java.nio.file.Files.createFile(folder.resolve("1.jpg"))
+        val scope = startTestKoin().createScope<MainWindowScope>("time")
+        val window = scope.get<WindowController>()
+        val dates = scope.get<DatesController>()
+        fun scene(width: Int, height: Int) = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+            LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), copyText = {}, leadingInset = 0.dp) }
+        }
+        fun ImageComposeScene.snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
+            out.mkdirs()
+            File(out, "$name.png").writeBytes(render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        try {
+            window.dropOnHeader(listOf(folder))
+            waitUntil { window.state.value.folder.status == FolderStatus.READY && dates.state.value.hasFolder }
+            window.selectTab(Tab.DATES)
+            val id = dates.state.value.rows.first().input.id
+            fun time() = dates.state.value.rows.first().input.timeText
+            dates.updateTime(id, "09:15")
+            scene(WIDTH, HEIGHT).apply {
+                settle(); snap("20-date-senza-testi")
+                click(CLOCK_ICON); snap("21-seleziona-ora")
+                click(Offset(666f, 334f)) // le 14 sul quadrante
+                click(Offset(705f, 542f)) // OK
+                assertEquals("14:15", time())
+                click(CLOCK_ICON)
+                click(Offset(546f, 403f)) // le 20
+                click(Offset(632f, 542f)) // Annulla
+                assertEquals("14:15", time())
+                close()
+            }
+            scene(760, 560).apply {
+                settle(); click(Offset(262f, 230f)); snap("22-min-seleziona-ora")
+                close()
+            }
+        } finally {
+            dates.close(); window.close()
             scope.close()
             folder.toFile().deleteRecursively()
         }
@@ -412,14 +496,17 @@ class AppGraphTest {
         settle(12)
     }
 
-    private fun ImageComposeScene.openSettings() = click(Offset(WIDTH - 30f, 26f))
+    private fun ImageComposeScene.openSettings() = click(Offset(WIDTH - 30f, 16f))
 
     private companion object {
         const val WIDTH = 960
         const val HEIGHT = 760
 
         /** Centro del campo Lingua nel pannello Impostazioni, con finestra 960 × 760. */
-        val LANGUAGE_FIELD = Offset(WIDTH - 90f, 148f)
+        val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
+
+        /** Icona dell'orologio nella prima riga di Date e orari. */
+        val CLOCK_ICON = Offset(328f, 230f)
     }
 
     private fun waitUntil(timeoutMs: Long = 15_000, condition: () -> Boolean) {

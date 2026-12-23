@@ -296,6 +296,7 @@ fun StepperField(
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
     onLeadingClick: (() -> Unit)? = null,
+    leadingLabel: String? = null,
     enabled: Boolean = true,
     isError: Boolean = false,
     numeric: Boolean = false,
@@ -319,7 +320,7 @@ fun StepperField(
     ) {
         if (leadingIcon != null) {
             Icon(
-                leadingIcon, contentDescription = null,
+                leadingIcon, contentDescription = leadingLabel,
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(LieveDimens.iconSmall).then(
                     if (onLeadingClick != null && enabled) Modifier.clickable(onClick = onLeadingClick) else Modifier,
@@ -388,11 +389,6 @@ fun StatusLine(text: String, kind: MessageKind, modifier: Modifier = Modifier, m
 @Composable
 fun TableHeaderCell(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-}
-
-@Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
 }
 
 /** Piccolo pulsante quadrato con icona (＋ / −). */

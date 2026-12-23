@@ -2,8 +2,6 @@ package com.petito.lievestudio.ui.components
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -15,31 +13,9 @@ object LieveIcons {
             paths.forEach { addPath(addPathNodes(it), fill = SolidColor(Color.Black)) }
         }.build()
 
-    private fun stroked(name: String, vararg paths: String, width: Float = 2f): ImageVector =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
-            paths.forEach {
-                addPath(
-                    addPathNodes(it), stroke = SolidColor(Color.Black), strokeLineWidth = width,
-                    strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
-                )
-            }
-        }.build()
-
-    val Numbered = filled(
-        "numbered",
-        "M2,17h2v0.5H3v1h1v0.5H2v1h3v-4H2v1zM3,8h1V4H2v1h1v3zM2,11h1.8L2,13.1v0.9h3v-1H3.2L5,10.9V10H2v1zM7,5v2h14V5H7zM7,19h14v-2H7v2zM7,13h14v-2H7v2z",
-    )
     val Calendar = filled(
         "calendar",
         "M19,4h-1V2h-2v2H8V2H6v2H5C3.89,4 3.01,4.9 3.01,6L3,20c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V6C21,4.9 20.1,4 19,4zM19,20H5V10h14V20zM9,14H7v-2h2V14zM13,14h-2v-2h2V14zM17,14h-2v-2h2V14zM9,18H7v-2h2V18zM13,18h-2v-2h2V18zM17,18h-2v-2h2V18z",
-    )
-    /** Quattro frecce verso il centro: il simbolo di Comprimi. */
-    val Compress = stroked(
-        "compress",
-        "M4,4L9.5,9.5M9.5,5v4.5H5",
-        "M20,4L14.5,9.5M14.5,5v4.5H19",
-        "M4,20L9.5,14.5M5,14.5h4.5V19",
-        "M20,20L14.5,14.5M19,14.5h-4.5V19",
     )
     val Sun = filled(
         "sun",

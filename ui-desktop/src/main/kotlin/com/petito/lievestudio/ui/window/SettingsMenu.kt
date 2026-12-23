@@ -63,7 +63,7 @@ internal fun SettingsMenu(
             modifier = Modifier.size(LieveDimens.controlHeight).semantics { contentDescription = title },
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(LieveIcons.Settings, contentDescription = null, modifier = Modifier.size(LieveDimens.iconTab))
+                Icon(LieveIcons.Settings, contentDescription = null, modifier = Modifier.size(LieveDimens.iconSettings))
             }
         }
         DropdownMenu(

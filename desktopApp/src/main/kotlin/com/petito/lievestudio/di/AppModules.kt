@@ -168,7 +168,7 @@ val presentationModule = module {
         scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
         scoped { CompressVideo(get(), get(), get(), get(), get()) }
         scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-        scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { CompressController(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped {
             WindowController(

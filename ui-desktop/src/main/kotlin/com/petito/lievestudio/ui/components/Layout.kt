@@ -43,14 +43,14 @@ import com.petito.lievestudio.ui.theme.LocalLieveColors
 // ------------------------------------------------------------------ Struttura comune dei tab
 
 /**
- * Struttura unica dei tre tab: titolo di sezione sempre alla stessa altezza, controlli
- * secondari a destra sulla stessa riga, contenuto, barra delle azioni fissa in basso
+ * Struttura unica dei tre tab: riga dei controlli sempre alla stessa altezza (eventuale
+ * testo di stato a sinistra, controlli a destra), contenuto, barra delle azioni fissa in basso
  * (stato a sinistra, pulsanti a destra con il primario per ultimo).
  */
 @Composable
 fun TabScaffold(
-    title: String,
     modifier: Modifier = Modifier,
+    leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     status: @Composable RowScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -58,11 +58,11 @@ fun TabScaffold(
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = LieveDimens.screenPadding)) {
         Row(
-            Modifier.fillMaxWidth().height(LieveDimens.sectionTitleHeight),
+            Modifier.fillMaxWidth().height(LieveDimens.toolbarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionTitle(title)
-            Spacer(Modifier.weight(1f).width(LieveDimens.m))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = leading)
+            Spacer(Modifier.width(LieveDimens.m))
             Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
         }
         Column(Modifier.weight(1f).fillMaxWidth(), content = content)
@@ -218,6 +218,10 @@ fun EmptyHint(text: String) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Invito iniziale senza cartella: al centro dell'area del tab, quindi nello stesso punto in ogni tab che lo mostra. */
+@Composable
+fun NoFolderHint() = EmptyHint(tr("Trascina una cartella sulla testata o usa Sfoglia… per iniziare.", "Drop a folder on the header or use Browse… to start."))
 
 /** Etichetta di campo o di gruppo (es. "Data", "Ordine di partenza"). */
 @Composable

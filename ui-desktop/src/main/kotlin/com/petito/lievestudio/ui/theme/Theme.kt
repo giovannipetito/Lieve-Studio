@@ -135,7 +135,6 @@ private val LieveTypography = Typography().let { base ->
 
 object LieveTextStyles {
     val appTitle = TextStyle(fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
-    val slogan = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
     val mono = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp)
     val stat = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
 }
@@ -153,20 +152,20 @@ object LieveDimens {
     val screenPadding = 16.dp
 
     // Struttura finestra
-    val headerHeight = 52.dp
+    val headerHeight = 32.dp
     val tabBarHeight = 36.dp
     val settingsMenuWidth = 264.dp
     val folderBarMinHeight = 52.dp
     /** Distanza tra la zona di rilascio e il contenuto del tab. */
     val folderBarGap = 20.dp
-    val sectionTitleHeight = 40.dp
+    val toolbarHeight = 40.dp
     val actionBarHeight = 48.dp
 
     // Controlli
     val controlHeight = 28.dp
     val buttonPaddingH = 12.dp
     val iconSmall = 16.dp
-    val iconTab = 18.dp
+    val iconSettings = 18.dp
     val iconStatus = 16.dp
 
     // Tabelle

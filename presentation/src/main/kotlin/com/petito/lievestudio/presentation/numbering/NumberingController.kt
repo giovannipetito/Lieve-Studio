@@ -81,8 +81,8 @@ data class NumberingUiState(
     val statusKind: StatusKind = StatusKind.INFO,
     val warnings: List<Localized> = emptyList(),
     val canRename: Boolean = false,
-    /** Ripristino di nomi e ordine: disponibile sempre, tranne durante un'altra operazione. */
-    val canUndo: Boolean = true,
+    /** Ripristino di nomi e ordine: disponibile con una cartella caricata, tranne durante un'altra operazione. */
+    val canUndo: Boolean = false,
     val running: Boolean = false,
     val confirm: RenameConfirmUi? = null,
     val undoConfirm: Int? = null,
@@ -253,7 +253,7 @@ class NumberingController(
             "La sequenza include ${if (compressed == 1) "1 copia compressa" else "$compressed copie compresse"}.",
             "The sequence includes ${if (compressed == 1) "1 compressed copy" else "$compressed compressed copies"}.",
         )
-        if (missingKeys > 0) out += Format.files(missingKeys) + loc(" senza data: in coda, evidenziati.", " without a date: placed last and highlighted.")
+        if (missingKeys > 0) out += Format.files(missingKeys) + loc(" senza data: in coda.", " without a date.")
         return out
     }
 
@@ -361,9 +361,9 @@ class NumberingController(
 
     /** Con file già rinominati chiede conferma; altrimenti ripristina subito l'ordine iniziale. */
     fun requestUndo() {
+        if (snapshot == null) return
         val last = history.last.value
         when {
-            snapshot == null -> messages.show(loc("Scegli prima una cartella.", "Choose a folder first."), MessageKind.INFO)
             last != null -> _state.update { it.copy(undoConfirm = last.moves.size) }
             else -> {
                 val before = ordered

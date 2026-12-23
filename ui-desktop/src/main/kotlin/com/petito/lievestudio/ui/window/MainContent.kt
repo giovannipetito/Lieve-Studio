@@ -148,13 +148,10 @@ private fun Header(
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .then(if (onDoubleClick != null) Modifier.onEmptyAreaDoubleClick(onDoubleClick) else Modifier),
     ) {
-        Column(Modifier.align(Alignment.Center).padding(start = leadingInset), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Lieve Studio", style = LieveTextStyles.appTitle, modifier = Modifier.semantics { heading() })
-            Text(
-                tr("Organizza. Ricorda. Riduci.", "Organize. Remember. Reduce."),
-                style = LieveTextStyles.slogan, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            "Lieve Studio", style = LieveTextStyles.appTitle,
+            modifier = Modifier.align(Alignment.Center).padding(start = leadingInset).semantics { heading() },
+        )
         Box(Modifier.align(Alignment.CenterEnd).padding(end = LieveDimens.screenPadding)) {
             SettingsMenu(state.theme, onTheme, state.language, onLanguage)
         }
@@ -181,27 +178,23 @@ private fun Modifier.onEmptyAreaDoubleClick(onDoubleClick: () -> Unit): Modifier
 @Composable
 private fun TabBar(tab: Tab, onSelect: (Tab) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val tabs = listOf(Tab.NUMBERING to LieveIcons.Numbered, Tab.DATES to LieveIcons.Calendar, Tab.COMPRESS to LieveIcons.Compress)
+    val tabs = Tab.entries
     Row(Modifier.fillMaxWidth().height(LieveDimens.tabBarHeight).background(colors.outlineVariant).selectableGroup()) {
-        tabs.forEachIndexed { index, (value, icon) ->
+        tabs.forEachIndexed { index, value ->
             val selected = value == tab
             val label = value.label.localized()
             val description = label + tr(", scorciatoia ", ", shortcut ") + (index + 1)
             // Lo sfondo della barra affiora come linea sopra, sotto e tra due tab non attivi.
-            if (index > 0 && !selected && tabs[index - 1].first != tab) Spacer(Modifier.width(1.dp))
-            Row(
+            if (index > 0 && !selected && tabs[index - 1] != tab) Spacer(Modifier.width(1.dp))
+            Box(
                 Modifier.weight(1f).fillMaxHeight()
                     .padding(vertical = if (selected) 0.dp else 1.dp)
                     .background(if (selected) colors.primary else colors.surfaceContainer)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(value) })
                     .semantics { contentDescription = description },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                val content = if (selected) colors.onPrimary else colors.onSurface
-                Icon(icon, null, tint = content, modifier = Modifier.size(LieveDimens.iconTab))
-                Spacer(Modifier.width(LieveDimens.s))
-                Text(label, color = content, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(label, color = if (selected) colors.onPrimary else colors.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }
     }

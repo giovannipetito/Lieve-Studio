@@ -69,7 +69,6 @@ private val VideoThumbHeight = 72.dp
 fun CompressScreen(controller: CompressController) {
     val state by controller.state.collectAsState()
     TabScaffold(
-        title = tr("Comprimi video", "Compress video"),
         trailing = {
             Text(state.profileLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(LieveDimens.s))

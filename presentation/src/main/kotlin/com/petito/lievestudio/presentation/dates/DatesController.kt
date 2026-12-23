@@ -15,7 +15,6 @@ import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
 import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.MetadataSnapshot
-import com.petito.lievestudio.application.port.ZoneProvider
 import com.petito.lievestudio.domain.dates.DateExclusionReason
 import com.petito.lievestudio.domain.dates.DatePlan
 import com.petito.lievestudio.domain.dates.DateRuleInput
@@ -47,7 +46,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.nio.file.Path
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Testo digitato di una riga: conservato anche quando non è valido. */
@@ -94,7 +92,6 @@ data class DatesConfirmUi(
     val count: Int,
     val ranges: List<Localized>,
     val excluded: Int,
-    val zone: Localized,
     val revision: Long,
 )
 
@@ -117,7 +114,6 @@ data class DatesUiState(
     val allIncomplete: Boolean = false,
     val notices: List<Localized> = emptyList(),
     val blockingText: Localized? = null,
-    val zoneLabel: Localized = Localized.EMPTY,
     val needsOverlapChoice: Boolean = false,
     val overlapChoice: OverlapChoice? = null,
     val canApply: Boolean = false,
@@ -140,7 +136,6 @@ class DatesController(
     private val preview: PreviewDates,
     private val applyDates: ApplyDates,
     private val details: MediaDetailsCache,
-    private val zoneProvider: ZoneProvider,
     private val coordinator: OperationCoordinator,
     private val clipboard: ClipboardPort,
     private val navigation: Navigation,
@@ -299,14 +294,13 @@ class DatesController(
 
     private fun recompute() {
         val snap = snapshot
-        val zone: ZoneId = zoneProvider.zone()
         val rules = parsedRules()
         val busy = coordinator.isBusy
         if (snap == null) {
             plan = null
             _state.update {
                 it.copy(hasFolder = false, rows = rowUi(rules, emptyList(), emptyMap()), allMode = allMode, preview = emptyList(),
-                    selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null, zoneLabel = zoneLabel(zone))
+                    selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null)
             }
             return
         }
@@ -316,8 +310,8 @@ class DatesController(
         val previewRows = buildPreview(snap, p)
         val notices = mutableListOf<Localized>()
         if (p.nonNumericCount > 0) {
-            notices += if (p.nonNumericCount == 1) loc("1 file non ha un nome numerico. Controlla l'elenco.", "1 file does not have a numeric name. Check the list.")
-            else loc("${p.nonNumericCount} file non hanno un nome numerico. Controlla l'elenco.", "${p.nonNumericCount} files do not have a numeric name. Check the list.")
+            notices += if (p.nonNumericCount == 1) loc("1 file non ha un nome numerico.", "1 file does not have a numeric name.")
+            else loc("${p.nonNumericCount} file non hanno un nome numerico.", "${p.nonNumericCount} files do not have a numeric name.")
         }
         if (p.assignments.any { DateWarning.DUPLICATE_NUMBER in it.warnings }) {
             notices += loc(
@@ -330,9 +324,9 @@ class DatesController(
         }
         val blocking = when {
             p.allModeIncomplete -> loc(
-                "ALL non può coprire tutti i file compatibili: ${p.nonNumericCount} senza nome numerico. " +
+                "«Tutti i file» non può coprire tutti i file compatibili: ${p.nonNumericCount} senza nome numerico. " +
                     "Vai a Rinomina per numerarli oppure usa gli intervalli.",
-                "ALL cannot cover every compatible file: ${p.nonNumericCount} without a numeric name. " +
+                "“All files” cannot cover every compatible file: ${p.nonNumericCount} without a numeric name. " +
                     "Go to Rename to number them, or use ranges.",
             )
             p.hasGap -> loc(
@@ -356,17 +350,11 @@ class DatesController(
                 allIncomplete = p.allModeIncomplete,
                 notices = notices,
                 blockingText = blocking,
-                zoneLabel = zoneLabel(zone),
                 needsOverlapChoice = p.assignments.any { a -> DateWarning.DST_OVERLAP in a.warnings },
                 overlapChoice = overlapChoice,
                 canApply = p.canApply && snap.writable && !busy,
             )
         }
-    }
-
-    private fun zoneLabel(zone: ZoneId): Localized {
-        val offset = zone.rules.getOffset(java.time.Instant.now())
-        return loc("Fuso orario: ", "Time zone: ") + "${zone.id} (UTC${offset.id.replace("Z", "+00:00")})"
     }
 
     private fun rowUi(rules: List<DateRuleInput>, issues: List<RuleIssue>, matches: Map<RuleId, Int>): List<DateRowUi> {
@@ -466,14 +454,13 @@ class DatesController(
         if (!p.canApply) return
         val ranges = if (allMode) {
             val r = rows.first()
-            listOf(raw("ALL · ${r.dateText} ${r.timeText}"))
+            listOf(loc("Tutti i file · ${r.dateText} ${r.timeText}", "All files · ${r.dateText} ${r.timeText}"))
         } else {
             rows.mapIndexed { i, r -> loc("Intervallo", "Range") + " ${i + 1}: ${r.fromText}–${r.toText} · ${r.dateText} ${r.timeText}" }
         }
         _state.update {
             it.copy(
-                confirm = DatesConfirmUi(snap.folderName, p.assignments.size, ranges, p.exclusions.size,
-                    zoneLabel(p.zone), snap.revision),
+                confirm = DatesConfirmUi(snap.folderName, p.assignments.size, ranges, p.exclusions.size, snap.revision),
             )
         }
     }

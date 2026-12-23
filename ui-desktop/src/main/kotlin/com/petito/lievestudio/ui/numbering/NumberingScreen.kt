@@ -68,7 +68,7 @@ import com.petito.lievestudio.presentation.numbering.NumberingUiState
 import com.petito.lievestudio.presentation.numbering.StatusKind
 import com.petito.lievestudio.presentation.numbering.label
 import com.petito.lievestudio.ui.components.ButtonGap
-import com.petito.lievestudio.ui.components.EmptyHint
+import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.FieldLabel
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
@@ -95,7 +95,16 @@ private const val ROW_SHIFT_MS = 160
 fun NumberingScreen(controller: NumberingController) {
     val state by controller.state.collectAsState()
     TabScaffold(
-        title = tr("Rinomina i file", "Rename files"),
+        leading = {
+            if (state.loadingOrder) {
+                Text(
+                    tr("Lettura delle date di acquisizione…", "Reading capture dates…"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
         trailing = { OrderControls(state, controller) },
         status = {
             if (state.hasFolder) {
@@ -114,16 +123,10 @@ fun NumberingScreen(controller: NumberingController) {
             PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
         },
     ) {
-        Text(
-            if (state.loadingOrder) tr("Lettura delle date di acquisizione…", "Reading capture dates…") else tr("Trascina le righe per correggere l'ordine prima di rinominare.", "Drag the rows to adjust the order before renaming."),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = LieveDimens.s),
-        )
         state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING, Modifier.padding(bottom = LieveDimens.xs)) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!state.hasFolder) {
-                EmptyHint(tr("Trascina una cartella sulla testata o usa Sfoglia… per iniziare.", "Drop a folder on the header or use Browse… to start."))
+                NoFolderHint()
             } else {
                 NumberingTable(state, controller)
             }
