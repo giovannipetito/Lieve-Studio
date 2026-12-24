@@ -98,12 +98,9 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 
 /** Colonne del modulo: le etichette usano gli stessi pesi dei campi, quindi restano allineate. */
-private const val W_DATE = 1.25f
-private const val W_TIME = 1f
-private const val W_FROM = 0.75f
-private const val W_TO = 0.75f
 private val FieldGap = 8.dp
-private val RemoveColumn = LieveDimens.controlHeight
+/** Dopo "A": "Tutti i file" nella prima riga, "−" nelle altre. */
+private val EndColumn = 104.dp
 private val CheckColumn = 40.dp
 
 @Composable
@@ -112,18 +109,7 @@ fun DatesScreen(controller: DatesController) {
     var pickerFor by remember { mutableStateOf<Long?>(null) }
     var timePickerFor by remember { mutableStateOf<Long?>(null) }
     TabScaffold(
-        trailing = {
-            Row(
-                Modifier.clip(RoundedCornerShape(LieveDimens.radiusSmall))
-                    .toggleable(value = state.allMode, enabled = state.editable, role = Role.Checkbox, onValueChange = controller::setAll)
-                    .padding(end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = state.allMode, onCheckedChange = null, enabled = state.editable, modifier = Modifier.size(20.dp).scale(0.8f))
-                Spacer(Modifier.width(4.dp))
-                Text(Res.string.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium)
-            }
-        },
+        toolbar = false,
         status = { DatesStatus(state) },
         actions = {
             if (state.running && state.progress != null) {
@@ -137,7 +123,7 @@ fun DatesScreen(controller: DatesController) {
     ) {
         // Regole, avvisi e anteprima scorrono insieme; la barra delle azioni resta fissa in basso.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val previewHeight = maxOf(maxHeight - 114.dp, 220.dp)
+            val previewHeight = maxOf(maxHeight - LieveDimens.folderBarGap - 100.dp, 220.dp)
             val outer = rememberScrollState()
             Column(Modifier.fillMaxSize().verticalScroll(outer).padding(end = 10.dp)) {
                 RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
@@ -150,7 +136,7 @@ fun DatesScreen(controller: DatesController) {
                 }
             }
             // Fuori dalla colonna: centrato sull'intera area come in Rinomina, senza salti al cambio tab.
-            if (!state.hasFolder) NoFolderHint()
+            if (!state.hasFolder) Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.toolbarHeight)) { NoFolderHint() }
             VerticalScrollbar(rememberScrollbarAdapter(outer), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
@@ -194,17 +180,18 @@ private fun DatesStatus(state: DatesUiState) {
 
 @Composable
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
-    Column {
+    // Etichette nello spazio sotto la zona di rilascio: i campi sono alla stessa altezza dei controlli di Rinomina.
+    Column(Modifier.padding(top = LieveDimens.folderBarGap - 14.dp)) {
         Row(Modifier.padding(bottom = 1.dp)) {
-            FieldLabel(Res.string.dates_field_date.localized(), Modifier.weight(W_DATE).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_base_time.localized(), Modifier.weight(W_TIME).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_from.localized(), Modifier.weight(W_FROM).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_to.localized(), Modifier.weight(W_TO).padding(end = FieldGap))
-            Spacer(Modifier.width(RemoveColumn))
+            FieldLabel(Res.string.dates_field_date.localized(), Modifier.weight(1f).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_base_time.localized(), Modifier.weight(1f).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_from.localized(), Modifier.weight(1f).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_to.localized(), Modifier.weight(1f).padding(end = FieldGap))
+            Spacer(Modifier.width(EndColumn))
         }
         // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.rows.forEach { row -> RuleRow(row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
+            state.rows.forEach { row -> RuleRow(state, row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
         Box(Modifier.padding(top = 3.dp)) {
             SquareIconButton(LieveIcons.Add, Res.string.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
@@ -213,48 +200,47 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
 }
 
 @Composable
-private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
+private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     val id = row.input.id
     val n = row.index
     Column {
         val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-        Row(
-            Modifier.drawBehind {
-                if (!highlighted) return@drawBehind
-                val out = 3.dp.toPx()
-                drawRoundRect(highlight, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), CornerRadius(LieveDimens.radius.toPx()))
-            },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(W_DATE + W_TIME + W_FROM + W_TO)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.weight(1f).drawBehind {
+                    if (!highlighted) return@drawBehind
+                    val out = 3.dp.toPx()
+                    drawRoundRect(highlight, Offset(-out, -out), Size(size.width - FieldGap.toPx() + 2 * out, size.height + 2 * out), CornerRadius(LieveDimens.radius.toPx()))
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StepperField(
                         value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
                         onStep = { controller.stepDate(id, it.toLong()) },
                         accessibleLabel = Res.string.dates_field_date_range.localized(n), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Res.string.dates_pick_date.localized(),
                         enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Res.string.dates_date_placeholder.localized(),
-                        modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
+                        modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
                         onStep = { controller.stepTime(id, it.toLong()) },
                         accessibleLabel = Res.string.dates_field_base_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
                         enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
-                        modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
+                        modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
                         onStep = { controller.stepFrom(id, it.toLong()) },
                         accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true,
                         enabled = row.boundsEnabled, isError = row.fromError,
-                        modifier = Modifier.weight(W_FROM).padding(end = FieldGap),
+                        modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
                         onStep = { controller.stepTo(id, it.toLong()) },
                         accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true,
                         enabled = row.boundsEnabled, isError = row.toError,
-                        modifier = Modifier.weight(W_TO).padding(end = FieldGap),
+                        modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                 }
                 // I campi di un intervallo non attivo sono bloccati: un clic in qualsiasi punto lo rende attivo.
@@ -265,8 +251,10 @@ private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesContr
                     )
                 }
             }
-            Box(Modifier.width(RemoveColumn)) {
-                if (row.index > 1) {
+            Box(Modifier.width(EndColumn)) {
+                if (row.index == 1) {
+                    AllFilesCheckbox(state, controller)
+                } else {
                     SquareIconButton(LieveIcons.Remove, Res.string.dates_range_remove.localized(n), enabled = row.removable) { controller.removeRow(id) }
                 }
             }
@@ -279,6 +267,20 @@ private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesContr
                 modifier = Modifier.padding(top = 2.dp, start = 2.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun AllFilesCheckbox(state: DatesUiState, controller: DatesController) {
+    Row(
+        Modifier.height(LieveDimens.controlHeight).clip(RoundedCornerShape(LieveDimens.radiusSmall))
+            .toggleable(value = state.allMode, enabled = state.editable, role = Role.Checkbox, onValueChange = controller::setAll)
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = state.allMode, onCheckedChange = null, enabled = state.editable, modifier = Modifier.size(20.dp).scale(0.8f))
+        Spacer(Modifier.width(4.dp))
+        Text(Res.string.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
     }
 }
 

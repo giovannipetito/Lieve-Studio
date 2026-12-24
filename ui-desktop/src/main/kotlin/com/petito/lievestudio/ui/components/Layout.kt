@@ -51,6 +51,8 @@ import com.petito.lievestudio.ui.theme.LocalLieveColors
 @Composable
 fun TabScaffold(
     modifier: Modifier = Modifier,
+    /** false: il contenuto parte subito sotto la zona di rilascio e dispone da sé la prima riga di controlli. */
+    toolbar: Boolean = true,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
     status: @Composable RowScope.() -> Unit = {},
@@ -58,13 +60,15 @@ fun TabScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = LieveDimens.screenPadding)) {
-        Row(
-            Modifier.fillMaxWidth().height(LieveDimens.toolbarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = leading)
-            Spacer(Modifier.width(LieveDimens.m))
-            Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+        if (toolbar) {
+            Row(
+                Modifier.padding(top = LieveDimens.folderBarGap).fillMaxWidth().height(LieveDimens.toolbarHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = leading)
+                Spacer(Modifier.width(LieveDimens.m))
+                Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+            }
         }
         Column(Modifier.weight(1f).fillMaxWidth(), content = content)
         HorizontalDivider(Modifier.padding(top = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)

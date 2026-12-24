@@ -137,7 +137,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 249f // centro della prima riga, senza avvisi sopra la tabella
+            val first = 273f // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -331,7 +331,7 @@ class AppGraphTest {
                 close()
             }
             scene(760, 560).apply {
-                settle(); click(Offset(262f, 230f)); snap("22-min-seleziona-ora")
+                settle(); click(Offset(185f, 200f)); snap("22-min-seleziona-ora")
                 close()
             }
         } finally {
@@ -610,7 +610,7 @@ class AppGraphTest {
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
         /** Icona dell'orologio nella prima riga di Date e orari. */
-        val CLOCK_ICON = Offset(328f, 230f)
+        val CLOCK_ICON = Offset(235f, 200f)
     }
 }
 

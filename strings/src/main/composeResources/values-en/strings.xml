@@ -87,7 +87,6 @@
     <string name="order_modification_date">Modification date</string>
     <string name="order_capture_date">Capture date</string>
     <string name="order_manual">Manual</string>
-    <string name="order_label">Starting order</string>
     <string name="order_reverse">Reverse order</string>
 
     <!-- Rinomina -->

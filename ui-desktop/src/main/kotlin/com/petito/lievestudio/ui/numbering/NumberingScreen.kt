@@ -69,7 +69,6 @@ import com.petito.lievestudio.presentation.numbering.StatusKind
 import com.petito.lievestudio.presentation.numbering.label
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.NoFolderHint
-import com.petito.lievestudio.ui.components.FieldLabel
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
 import com.petito.lievestudio.ui.components.MenuItem
@@ -138,13 +137,11 @@ fun NumberingScreen(controller: NumberingController) {
 @Composable
 private fun OrderControls(state: NumberingUiState, controller: NumberingController) {
     var expanded by remember { mutableStateOf(false) }
-    FieldLabel(Res.string.order_label.localized())
-    Spacer(Modifier.width(LieveDimens.s))
     Box {
         SelectField(
             text = state.order.label.localized(),
             onClick = { expanded = true },
-            accessibleLabel = Res.string.order_label.localized() + ": " + state.order.label.localized(),
+            accessibleLabel = state.order.label.localized(),
             enabled = state.hasFolder && !state.running,
             modifier = Modifier.width(200.dp),
         )

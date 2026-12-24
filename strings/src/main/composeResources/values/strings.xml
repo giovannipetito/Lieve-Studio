@@ -87,7 +87,6 @@
     <string name="order_modification_date">Data di modifica</string>
     <string name="order_capture_date">Data di acquisizione</string>
     <string name="order_manual">Manuale</string>
-    <string name="order_label">Ordine di partenza</string>
     <string name="order_reverse">Inverti ordine</string>
 
     <!-- Rinomina -->

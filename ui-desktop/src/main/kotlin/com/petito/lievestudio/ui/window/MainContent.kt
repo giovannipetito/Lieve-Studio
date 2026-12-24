@@ -110,17 +110,15 @@ fun MainContent(
                         TabBar(state, window::selectTab)
                         FolderBar(state.folder, hovering, onBrowse = window::browse, onOpen = window::openInFileManager)
                     }
-                    // Distanza dalla zona di rilascio; ospita l'avanzamento senza spostare il contenuto.
-                    Box(Modifier.fillMaxWidth().height(LieveDimens.folderBarGap), contentAlignment = Alignment.Center) {
-                        state.activeOperation?.localized()?.let { operation ->
-                            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = operation })
-                        }
-                    }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (state.tab) {
                             Tab.NUMBERING -> NumberingScreen(numbering)
                             Tab.DATES -> DatesScreen(dates)
                             Tab.COMPRESS -> CompressScreen(compress)
+                        }
+                        // Avanzamento nello spazio sotto la zona di rilascio, senza spostare il contenuto.
+                        state.activeOperation?.localized()?.let { operation ->
+                            LinearProgressIndicator(Modifier.padding(top = 2.dp).fillMaxWidth().height(2.dp).semantics { contentDescription = operation })
                         }
                     }
                 }

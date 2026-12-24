@@ -311,7 +311,7 @@ class PendingChangesTest {
             assertEquals("2" to "3", bounds.single())
             dates.addRow(); scene.settle()
             assertTrue(state.rows[1].active)
-            scene.click(Offset(620f, 230f)) // campo "Da" del primo intervallo, bloccato
+            scene.click(Offset(480f, 200f)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
             scene.click(Offset(800f, 48f)) // tab Comprimi
@@ -345,7 +345,7 @@ class PendingChangesTest {
     }
 
     private companion object {
-        val CHECK_FIRST = Offset(894f, 352f)
+        val CHECK_FIRST = Offset(894f, 322f)
         val DISCARD = Offset(752f, 736f)
         val OPEN_FOLDER get() = Offset(350f, 102f)
         const val ROW = 45f
