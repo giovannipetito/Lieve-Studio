@@ -31,6 +31,8 @@
     <string name="none">none</string>
     <string name="compressed_copy">Compressed copy</string>
     <string name="cancel">Cancel</string>
+    <string name="discard_changes">Discard changes</string>
+    <string name="update_files">Update %1$s</string>
     <string name="file">File</string>
     <string name="ok">OK</string>
     <string name="message_close">Close message</string>
@@ -50,7 +52,6 @@
     <string name="settings_theme_light">Light theme</string>
     <string name="settings_theme_dark">Dark theme</string>
     <string name="menu_open_folder">Open folder…</string>
-    <string name="menu_restore_folder">Restore folder</string>
     <string name="menu_view">View</string>
 
     <!-- Cartella -->
@@ -98,13 +99,11 @@
     <string name="rename_undo_other_folder">Undo only works in the folder where the rename was made.</string>
     <string name="rename_undo_name_taken">The name %1$s is now taken. Undo blocked.</string>
     <string name="rename_error_final_check">Final check failed</string>
-    <string name="rename_apply">Rename %1$s</string>
     <string name="rename_no_files">No files to number.</string>
     <string name="rename_names_taken_one">1 name is already taken. Check the highlighted rows.</string>
     <string name="rename_names_taken_other">%1$s names are already taken. Check the highlighted rows.</string>
     <string name="rename_conflicts">Name conflicts: %1$s</string>
     <string name="rename_all_correct">All names are already correct.</string>
-    <string name="rename_no_conflicts">No name conflicts</string>
     <string name="rename_live_photos_one">1 possible Live Photo (photo and video with the same name): renaming may break the match by name.</string>
     <string name="rename_live_photos_other">%1$s possible Live Photos (photo and video with the same name): renaming may break the match by name.</string>
     <string name="rename_sidecars_one">1 sidecar file (XMP/AAE) will not be renamed or modified.</string>
@@ -122,7 +121,6 @@
     <string name="rename_failed_restored">Rename failed (%1$s). All starting names were restored.</string>
     <string name="rename_reading_capture_dates">Reading capture dates…</string>
     <string name="rename_running">Renaming…</string>
-    <string name="rename_undo">Undo rename</string>
     <string name="rename_column_number">No.</string>
     <string name="rename_column_current">Current name</string>
     <string name="rename_column_new">New name</string>
@@ -138,7 +136,7 @@
     <string name="rename_undo_confirm_title">Undo the rename?</string>
     <string name="rename_undo_confirm_text">The original names of %1$s will be restored, along with the initial order. Dates and compressions are not undone.</string>
     <string name="rename_undo_confirm_button">Restore names</string>
-    <string name="rename_order_confirm_title">Apply the order \"%1$s\"?</string>
+    <string name="rename_order_confirm_title">Apply the order "%1$s"?</string>
     <string name="rename_order_confirm_text">Your manual changes to the order will be lost.</string>
     <string name="rename_order_confirm_apply">Apply order</string>
     <string name="rename_order_confirm_keep">Keep my changes</string>
@@ -151,15 +149,13 @@
     <string name="dates_log_already_correct">%1$s: already correct (%2$s)</string>
     <string name="dates_error_exiftool">ExifTool returned an error.</string>
     <string name="dates_file_not_verified">Written, but no field could be verified when read back.</string>
-    <string name="dates_log_filesystem">"    file system attributes: %1$s"</string>
+    <string name="dates_log_filesystem">    file system attributes: %1$s</string>
     <string name="dates_filesystem_not_set">Metadata updated, file system dates not set: %1$s</string>
     <string name="dates_file_fields_not_updated">Fields not updated: %1$s</string>
     <string name="dates_file_fields_missing">Not present in the container: %1$s</string>
     <string name="dates_filesystem_reduced_precision">The volume stores the modification date with reduced precision.</string>
     <string name="dates_filesystem_mismatch">The modification date read back does not match (%1$s).</string>
     <string name="dates_filesystem_error">Cannot set the file dates.</string>
-    <string name="dates_apply">Update %1$s</string>
-    <string name="dates_discard_changes">Discard changes</string>
     <string name="dates_non_numeric_one">1 file does not have a numeric name. Fix the name in Rename to edit dates and times.</string>
     <string name="dates_non_numeric_other">%1$s files do not have a numeric name. Fix the names in Rename to edit dates and times.</string>
     <string name="dates_duplicate_numbers">Some numbers are duplicated (e.g. 3.JPG and 3.MOV, or 3 and 003): they will get the same date and time.</string>
@@ -245,7 +241,7 @@
     <string name="compress_error_odd_dimensions">The encoder does not accept the video dimensions (odd side). The algorithm was not changed.</string>
     <string name="compress_error_no_valid_output">FFmpeg finished without producing a valid file.</string>
     <string name="compress_failed_exit_code">Compression failed (exit code %1$s).</string>
-    <string name="compress_progress_start">"0%  ·  100% remaining"</string>
+    <string name="compress_progress_start">0%  ·  100% remaining</string>
     <string name="compress_tools_missing_one">%1$s is not available in this installation.</string>
     <string name="compress_tools_missing_other">%1$s are not available in this installation.</string>
     <string name="compress_no_videos">No videos</string>
@@ -262,10 +258,10 @@
     <string name="compress_drop_not_a_video">The file is not a supported video in the folder.</string>
     <string name="compress_drop_one_at_a_time">Drop one video at a time.</string>
     <string name="compress_running">Compressing…</string>
-    <string name="compress_log_source">"Source         %1$s/%2$s"</string>
-    <string name="compress_log_destination">"Destination    %1$s/%2$s"</string>
+    <string name="compress_log_source">Source         %1$s/%2$s</string>
+    <string name="compress_log_destination">Destination    %1$s/%2$s</string>
     <string name="compress_log_unknown_version">unknown version</string>
-    <string name="compress_log_command">"Command        %1$s"</string>
+    <string name="compress_log_command">Command        %1$s</string>
     <string name="compress_finalizing">Finalizing…</string>
     <string name="compress_log_cancelled">Cancelled by the user. Temporary files removed, no final file created.</string>
     <string name="compress_cancelled">Compression cancelled. The original is untouched.</string>
@@ -274,11 +270,11 @@
     <string name="compress_done_larger">Copy created: %1$s · %2$s · file %3$s larger. No copy was deleted.</string>
     <string name="compress_log_exit_ok">Exit code 0 · %1$s</string>
     <string name="compress_completed">Compression complete</string>
-    <string name="compress_progress_end">"100%  ·  0% remaining"</string>
+    <string name="compress_progress_end">100%  ·  0% remaining</string>
     <string name="compress_log_error">Error: %1$s</string>
     <string name="compress_log_tool">Tool: %1$s</string>
     <string name="compress_progress_unknown">Progress cannot be estimated</string>
-    <string name="compress_progress">"%1$s%%  ·  %2$s%% remaining"</string>
+    <string name="compress_progress">%1$s%  ·  %2$s% remaining</string>
     <string name="compress_drop_video_here">Drop a video from\nthe folder here</string>
     <string name="compress_videos_in_folder">Videos in %1$s</string>
     <string name="compress_choose_video">Choose a video</string>

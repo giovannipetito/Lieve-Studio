@@ -9,7 +9,7 @@ import com.petito.lievestudio.application.port.FolderWatcher
 import com.petito.lievestudio.application.port.MonotonicClock
 import com.petito.lievestudio.application.port.ZoneProvider
 import com.petito.lievestudio.domain.model.FileFingerprint
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
@@ -50,7 +50,7 @@ class NioFileOperations(private val io: CoroutineDispatcher) : FileOperations {
      */
     override suspend fun moveNoReplace(from: Path, to: Path) = withContext(io) {
         if (Files.exists(to, LinkOption.NOFOLLOW_LINKS)) {
-            throw FileOperationException(Strings.error_file_exists(to.fileName), FileOperationException.Kind.ALREADY_EXISTS)
+            throw FileOperationException(Res.string.error_file_exists.text(to.fileName), FileOperationException.Kind.ALREADY_EXISTS)
         }
         try {
             Files.move(from, to)
@@ -124,11 +124,11 @@ class NioFileTimeWriter(private val io: CoroutineDispatcher) : FileTimeWriter {
             val delta = kotlin.math.abs(readBack.toEpochMilli() - instant.toEpochMilli())
             when {
                 delta == 0L -> FileTimeResult(true, null, null)
-                delta <= 2000L -> FileTimeResult(true, null, Strings.dates_filesystem_reduced_precision)
-                else -> FileTimeResult(false, Strings.dates_filesystem_mismatch(readBack), null)
+                delta <= 2000L -> FileTimeResult(true, null, Res.string.dates_filesystem_reduced_precision.text())
+                else -> FileTimeResult(false, Res.string.dates_filesystem_mismatch.text(readBack), null)
             }
         } catch (e: IOException) {
-            FileTimeResult(false, e.localizedText() ?: Strings.dates_filesystem_error, null)
+            FileTimeResult(false, e.localizedText() ?: Res.string.dates_filesystem_error.text(), null)
         }
     }
 }

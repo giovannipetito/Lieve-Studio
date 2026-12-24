@@ -24,11 +24,10 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.Navigation
-import com.petito.lievestudio.presentation.common.PendingChanges
 import com.petito.lievestudio.presentation.common.SafeCanceller
 import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.common.UiMessage
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -58,14 +57,14 @@ data class FolderUi(
 ) {
     val summary: Localized
         get() = when (status) {
-            FolderStatus.NONE -> Strings.folder_none_selected
-            FolderStatus.SCANNING -> Strings.folder_scanning
-            FolderStatus.EMPTY -> Strings.folder_empty
-            FolderStatus.NO_MEDIA -> Strings.folder_no_media +
-                if (excluded > 0) raw(" · ") + Strings.folder_excluded(Format.files(excluded)) else Localized.EMPTY
-            FolderStatus.FAILED -> problem ?: Strings.folder_unavailable
+            FolderStatus.NONE -> Res.string.folder_none_selected.text()
+            FolderStatus.SCANNING -> Res.string.folder_scanning.text()
+            FolderStatus.EMPTY -> Res.string.folder_empty.text()
+            FolderStatus.NO_MEDIA -> Res.string.folder_no_media.text() +
+                if (excluded > 0) raw(" · ") + Res.string.folder_excluded.text(Format.files(excluded)) else Localized.EMPTY
+            FolderStatus.FAILED -> problem ?: Res.string.folder_unavailable.text()
             FolderStatus.READY -> Format.files(totalFiles) + "  •  " + Format.mediaSummary(photos, videos) +
-                if (readOnly) raw("  •  ") + Strings.folder_read_only else Localized.EMPTY
+                if (readOnly) raw("  •  ") + Res.string.folder_read_only.text() else Localized.EMPTY
         }
 }
 
@@ -93,9 +92,6 @@ data class WindowUiState(
     val recovery: RecoveryUi? = null,
     val missingTools: List<String> = emptyList(),
 ) {
-    val canRefresh: Boolean
-        get() = folder.status != FolderStatus.NONE && folder.status != FolderStatus.SCANNING && activeOperation == null
-
     fun tabEnabled(value: Tab): Boolean = value == tab || !tabsLocked
 }
 
@@ -117,7 +113,7 @@ class WindowController(
     private val navigation: Navigation,
     private val messages: MessageCenter,
     private val cancellers: List<SafeCanceller>,
-    private val pendingChanges: Map<Tab, PendingChanges>,
+    private val pendingChanges: Map<Tab, StateFlow<Boolean>>,
     private val dispatchers: AppDispatchers,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
@@ -136,7 +132,7 @@ class WindowController(
             }
         }
         scope.launch {
-            val pendingTabs = combine(pendingChanges.map { (tab, changes) -> changes.pending.map { tab to it } }) { it.toMap() }
+            val pendingTabs = combine(pendingChanges.map { (tab, pending) -> pending.map { tab to it } }) { it.toMap() }
             combine(navigation.tab, pendingTabs) { tab, pending -> pending[tab] == true }
                 .collect { locked -> _state.update { it.copy(tabsLocked = locked) } }
         }
@@ -154,20 +150,20 @@ class WindowController(
     }
 
     fun selectTab(tab: Tab) {
-        if (pendingChanges[navigation.tab.value]?.pending?.value == true) return
+        if (pendingChanges[navigation.tab.value]?.value == true) return
         navigation.select(tab)
     }
 
     fun setTheme(theme: ThemePreference) {
         themeSettings.set(theme).onFailure {
-            messages.show(Strings.settings_theme_not_saved, MessageKind.WARNING)
+            messages.show(Res.string.settings_theme_not_saved.text(), MessageKind.WARNING)
         }
     }
 
     fun setLanguage(language: Language) {
         languageSettings.set(language).onFailure {
             messages.show(
-                Strings.settings_language_not_saved,
+                Res.string.settings_language_not_saved.text(),
                 MessageKind.WARNING,
             )
         }
@@ -188,14 +184,14 @@ class WindowController(
     fun dropOnHeader(paths: List<Path>) {
         when (val r = classifyDrop(paths)) {
             is FolderDropResult.Folder -> if (canChangeFolder()) open(r.path)
-            FolderDropResult.NotAFolder -> messages.show(Strings.folder_drop_not_a_folder, MessageKind.WARNING)
-            FolderDropResult.Ambiguous -> messages.show(Strings.folder_drop_one_at_a_time, MessageKind.WARNING)
+            FolderDropResult.NotAFolder -> messages.show(Res.string.folder_drop_not_a_folder.text(), MessageKind.WARNING)
+            FolderDropResult.Ambiguous -> messages.show(Res.string.folder_drop_one_at_a_time.text(), MessageKind.WARNING)
         }
     }
 
     private fun canChangeFolder(): Boolean {
         if (coordinator.isBusy) {
-            messages.show(Strings.folder_change_wait, MessageKind.WARNING)
+            messages.show(Res.string.folder_change_wait.text(), MessageKind.WARNING)
             return false
         }
         return true
@@ -213,15 +209,8 @@ class WindowController(
         val folder = session.currentSnapshot?.folder ?: return
         scope.launch {
             val opened = withContext(dispatchers.io) { shell.openFolder(folder) }
-            if (!opened) messages.show(Strings.folder_open_error, MessageKind.WARNING)
+            if (!opened) messages.show(Res.string.folder_open_error.text(), MessageKind.WARNING)
         }
-    }
-
-    /** Rilegge la cartella e scarta senza avviso le modifiche non salvate di ogni tab. */
-    fun refresh() {
-        if (coordinator.isBusy) return
-        pendingChanges.values.forEach { it.discardChanges() }
-        scope.launch { session.refresh() }
     }
 
     // ------------------------------------------------------------ Chiusura
@@ -264,11 +253,11 @@ class WindowController(
             val residual = rec.records.flatMap { recovery.recover(it).residual }
             _state.update { it.copy(recovery = null) }
             if (residual.isEmpty()) {
-                messages.show(Strings.recovery_done, MessageKind.SUCCESS)
+                messages.show(Res.string.recovery_done.text(), MessageKind.SUCCESS)
             } else {
                 val files = residual.joinToString { "${it.currentName} → ${it.originalName}" }
                 messages.show(
-                    Strings.recovery_incomplete_files(files),
+                    Res.string.recovery_incomplete_files.text(files),
                     MessageKind.ERROR,
                 )
             }
@@ -293,11 +282,11 @@ class WindowController(
             name = state.folder.fileName?.toString(),
             path = state.folder.toString(),
             problem = when (state.problem) {
-                FolderProblem.PERMISSION_DENIED -> Strings.folder_error_permission
-                FolderProblem.DISCONNECTED -> Strings.folder_error_unreachable
-                FolderProblem.NOT_FOUND -> Strings.folder_error_missing
-                FolderProblem.NOT_A_DIRECTORY -> Strings.folder_error_not_a_folder
-                FolderProblem.UNKNOWN -> Strings.folder_error_unreadable + (state.detail?.let { ": $it" } ?: ".")
+                FolderProblem.PERMISSION_DENIED -> Res.string.folder_error_permission.text()
+                FolderProblem.DISCONNECTED -> Res.string.folder_error_unreachable.text()
+                FolderProblem.NOT_FOUND -> Res.string.folder_error_missing.text()
+                FolderProblem.NOT_A_DIRECTORY -> Res.string.folder_error_not_a_folder.text()
+                FolderProblem.UNKNOWN -> Res.string.folder_error_unreadable.text() + (state.detail?.let { ": $it" } ?: ".")
             },
         )
         is FolderState.Ready -> snapshotUi(state.ready)

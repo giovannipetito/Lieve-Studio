@@ -22,7 +22,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 | Modulo | Contenuto |
 |---|---|
 | `:domain` | Tipo dei testi bilingui (`Localized`) e regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
-| `:strings` | Tutti i testi in italiano e inglese (`strings.xml`) e l'accesso tipizzato `Strings` |
+| `:strings` | Tutti i testi in italiano e inglese (`strings.xml`) come risorse Compose |
 | `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
 | `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, registro su disco, miniature, preferenze |
 | `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
@@ -75,13 +75,14 @@ Test end-to-end su una **copia** di una cartella di prova e rendering delle sche
 
 Tutti i testi per l'utente sono in due file, con le stesse chiavi:
 
-- `strings/src/main/res/values/strings.xml` (italiano, lingua predefinita)
-- `strings/src/main/res/values-en/strings.xml` (inglese)
+- `strings/src/main/composeResources/values/strings.xml` (italiano, lingua predefinita)
+- `strings/src/main/composeResources/values-en/strings.xml` (inglese)
 
-La compilazione ne genera l'oggetto `Strings`: `Strings.cancel`, oppure `Strings.folder_named(nome)` se il
-testo contiene `%1$s`. Nelle schermate si aggiunge `.localized()`. Una chiave mancante in una lingua o
-parametri diversi bloccano la compilazione. Ogni voce contiene entrambe le lingue (`Localized`), quindi il
-cambio lingua aggiorna subito anche stati ed esiti già a schermo.
+Sono le risorse ufficiali di Compose Multiplatform: l'app legge i testi da questi file e il codice contiene solo
+i riferimenti alle chiavi, quindi in Android Studio funzionano "Find Usages" e "Rename". Nelle schermate si scrive
+`Res.string.cancel.localized()`; altrove `Res.string.folder_named.text(nome)`, che resta un riferimento e si
+traduce solo quando viene mostrato. Un valore per `%1$s` si passa come argomento. I test verificano che le due
+lingue abbiano le stesse chiavi e gli stessi parametri.
 
 ## Pacchetti
 

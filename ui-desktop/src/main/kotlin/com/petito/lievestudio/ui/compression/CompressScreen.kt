@@ -1,6 +1,6 @@
 package com.petito.lievestudio.ui.compression
 
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.foundation.VerticalScrollbar
@@ -121,18 +121,18 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
                 Modifier.size(VideoThumbWidth, VideoThumbHeight).clip(LieveShapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(Strings.compress_drop_video_here.localized(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(Res.string.compress_drop_video_here.localized(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         Spacer(Modifier.width(LieveDimens.l))
         Column(Modifier.weight(1.2f)) {
-            FieldLabel(if (state.hasFolder) Strings.compress_videos_in_folder(state.folderName).localized() else Strings.folder_none.localized())
+            FieldLabel(if (state.hasFolder) Res.string.compress_videos_in_folder.localized(state.folderName) else Res.string.folder_none.localized())
             Spacer(Modifier.height(LieveDimens.xs))
             Box {
                 SelectField(
-                    text = state.selectedName ?: state.emptyMessage?.localized() ?: Strings.compress_choose_video.localized(),
+                    text = state.selectedName ?: state.emptyMessage?.localized() ?: Res.string.compress_choose_video.localized(),
                     onClick = { expanded = true },
-                    accessibleLabel = Strings.compress_selected_video(state.selectedName ?: Strings.none).localized(),
+                    accessibleLabel = Res.string.compress_selected_video.localized(state.selectedName ?: Res.string.none.text()),
                     enabled = state.videos.isNotEmpty() && !state.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -147,7 +147,7 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
                                 )
                                 Spacer(Modifier.width(LieveDimens.m))
                                 Text(
-                                    v.detail.localized() + if (v.compressedCopy) " · " + Strings.compressed_copy.localized() else "",
+                                    v.detail.localized() + if (v.compressedCopy) " · " + Res.string.compressed_copy.localized() else "",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -170,7 +170,7 @@ private fun VideoCard(state: CompressUiState, controller: CompressController) {
 @Composable
 private fun Progress(state: CompressUiState) {
     val stats = state.stats
-    Subheader(Strings.compress_progress_title.localized()) {
+    Subheader(Res.string.compress_progress_title.localized()) {
         Text(stats.percentText.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(LieveDimens.xs))
@@ -183,13 +183,13 @@ private fun Progress(state: CompressUiState) {
     }
     Spacer(Modifier.height(LieveDimens.m))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Stat(Strings.compress_time_elapsed.localized(), stats.elapsed, Modifier.weight(1f))
+        Stat(Res.string.compress_time_elapsed.localized(), stats.elapsed, Modifier.weight(1f))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Strings.compress_time_left.localized(), stats.remainingTime.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(Res.string.compress_time_left.localized(), stats.remainingTime.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Strings.compress_input_left.localized(), stats.remainingInput.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(Res.string.compress_input_left.localized(), stats.remainingInput.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Strings.compress_output_written.localized(), stats.outputWritten.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
+        Stat(Res.string.compress_output_written.localized(), stats.outputWritten.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
     }
 }
 
@@ -204,7 +204,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun CompressStatus(state: CompressUiState) {
     val status = state.statusText.localized().ifBlank {
-        if (!state.hasFolder) Strings.compress_hint_choose_folder.localized() else if (state.selectedId == null) Strings.compress_hint_choose_video.localized() else ""
+        if (!state.hasFolder) Res.string.compress_hint_choose_folder.localized() else if (state.selectedId == null) Res.string.compress_hint_choose_video.localized() else ""
     }
     Text(status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
@@ -213,12 +213,12 @@ private fun CompressStatus(state: CompressUiState) {
 private fun CompressActions(state: CompressUiState, controller: CompressController) {
     when {
         state.canCancel || state.phase == CompressPhase.FINALIZING ->
-            SecondaryButton(Strings.cancel.localized(), controller::cancel, enabled = state.canCancel)
+            SecondaryButton(Res.string.cancel.localized(), controller::cancel, enabled = state.canCancel)
         state.canReveal ->
             PrimaryButton(state.revealLabel.localized(), controller::reveal)
         else ->
             PrimaryButton(
-                Strings.tab_compress.localized(), controller::start,
+                Res.string.tab_compress.localized(), controller::start,
                 enabled = state.canStart || (state.phase == CompressPhase.CANCELLED && state.selectedId != null),
             )
     }
@@ -234,7 +234,7 @@ private fun ResultAndLog(state: CompressUiState, controller: CompressController)
         }
         Spacer(Modifier.width(LieveDimens.m))
         SecondaryButton(
-            Strings.compress_copy_log.localized(),
+            Res.string.compress_copy_log.localized(),
             { controller.copyLog(language) },
             enabled = state.log.isNotBlank(),
         )

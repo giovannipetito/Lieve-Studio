@@ -5,11 +5,18 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.strings.text
+import org.jetbrains.compose.resources.StringResource
 
 /** Lingua corrente dell'interfaccia, fornita dalla radice della finestra. */
 val LocalLanguage = staticCompositionLocalOf { Language.DEFAULT }
 
-/** Testo di [com.petito.lievestudio.strings.Strings], di stato o di esito nella lingua corrente. */
+/** Voce di strings.xml nella lingua corrente. */
+@Composable
+@ReadOnlyComposable
+fun StringResource.localized(vararg args: Any?): String = text(*args)[LocalLanguage.current]
+
+/** Testo di stato o di esito nella lingua corrente. */
 @Composable
 @ReadOnlyComposable
 fun Localized.localized(): String = this[LocalLanguage.current]

@@ -15,7 +15,7 @@ import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.naming.nameKey
 import com.petito.lievestudio.domain.numbering.RenamePlan
 import com.petito.lievestudio.domain.numbering.RenamePlanner
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,31 +91,31 @@ class ApplyRenamePlan(
     suspend operator fun invoke(plan: RenamePlan): RenameOutcome =
         coordinator.runExclusive(OperationKind.RENAME) {
             val snapshot = session.currentSnapshot
-                ?: return@runExclusive RenameOutcome.Stale(Strings.error_no_active_folder)
+                ?: return@runExclusive RenameOutcome.Stale(Res.string.error_no_active_folder.text())
             if (snapshot.folder != plan.folder || snapshot.revision != plan.revision) {
-                return@runExclusive RenameOutcome.Stale(Strings.folder_changed_check_preview)
+                return@runExclusive RenameOutcome.Stale(Res.string.folder_changed_check_preview.text())
             }
-            if (!plan.canApply) return@runExclusive RenameOutcome.Blocked(Strings.rename_error_plan_conflicts)
-            if (!snapshot.writable) return@runExclusive RenameOutcome.Blocked(Strings.error_folder_not_writable)
+            if (!plan.canApply) return@runExclusive RenameOutcome.Blocked(Res.string.rename_error_plan_conflicts.text())
+            if (!snapshot.writable) return@runExclusive RenameOutcome.Blocked(Res.string.error_folder_not_writable.text())
 
             // Se cambia la revisione reale (file toccati dopo la conferma) si interrompe prima della prima mossa.
             val moves = plan.moves
             for (entry in moves) {
                 val item = snapshot.byId(entry.id)
-                    ?: return@runExclusive RenameOutcome.Stale(Strings.folder_changed_check_preview)
+                    ?: return@runExclusive RenameOutcome.Stale(Res.string.folder_changed_check_preview.text())
                 val current = files.fingerprint(snapshot.pathOf(item))
                 if (current == null || !sameFile(current, item.fingerprint)) {
-                    return@runExclusive RenameOutcome.Stale(Strings.rename_error_file_changed(item.fileName))
+                    return@runExclusive RenameOutcome.Stale(Res.string.rename_error_file_changed.text(item.fileName))
                 }
                 if (files.exists(plan.folder.resolve(entry.tempName!!))) {
-                    return@runExclusive RenameOutcome.Blocked(Strings.rename_error_temp_name_exists(entry.tempName))
+                    return@runExclusive RenameOutcome.Blocked(Res.string.rename_error_temp_name_exists.text(entry.tempName))
                 }
             }
             val movingKeys = moves.map { nameKey(it.originalName, snapshot.caseInsensitive) }.toSet()
             for (entry in moves) {
                 val targetKey = nameKey(entry.targetName, snapshot.caseInsensitive)
                 if (targetKey !in movingKeys && files.exists(plan.folder.resolve(entry.targetName))) {
-                    return@runExclusive RenameOutcome.Blocked(Strings.rename_error_target_taken(entry.targetName))
+                    return@runExclusive RenameOutcome.Blocked(Res.string.rename_error_target_taken.text(entry.targetName))
                 }
             }
 
@@ -148,10 +148,10 @@ class UndoRenames(
     private val tokenFactory: () -> String = { UUID.randomUUID().toString().take(8) },
 ) {
     suspend operator fun invoke(): RenameOutcome = coordinator.runExclusive(OperationKind.UNDO_RENAME) {
-        val last = history.last.value ?: return@runExclusive RenameOutcome.Blocked(Strings.rename_undo_nothing)
+        val last = history.last.value ?: return@runExclusive RenameOutcome.Blocked(Res.string.rename_undo_nothing.text())
         val snapshot = session.currentSnapshot
         if (snapshot == null || snapshot.folder != last.folder || snapshot.sessionId != last.sessionId) {
-            return@runExclusive RenameOutcome.Blocked(Strings.rename_undo_other_folder)
+            return@runExclusive RenameOutcome.Blocked(Res.string.rename_undo_other_folder.text())
         }
         // I file spariti si saltano. Quelli modificati (per esempio le date) si rinominano: il contenuto non cambia.
         val moves = last.moves.filter { (_, target) -> files.exists(last.folder.resolve(target)) }
@@ -167,7 +167,7 @@ class UndoRenames(
         val originals = mutableSetOf<String>()
         for ((original, _) in moves) {
             val free = originals.add(key(original)) && (key(original) in targetKeys || !files.exists(last.folder.resolve(original)))
-            if (!free) return@runExclusive RenameOutcome.Blocked(Strings.rename_undo_name_taken(original))
+            if (!free) return@runExclusive RenameOutcome.Blocked(Res.string.rename_undo_name_taken.text(original))
         }
         val token = tokenFactory()
         val entries = moves.mapIndexed { i, (original, target) ->

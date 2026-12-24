@@ -11,7 +11,7 @@ import com.petito.lievestudio.application.port.MetadataWriter
 import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.infrastructure.process.ProcessRunner
 import com.petito.lievestudio.infrastructure.tools.ToolLocator
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -159,10 +159,10 @@ class ExifToolMetadataWriter(
         val res = try {
             runExifTool(locator, runner, ExifToolArgs.writeDates(file, exifValue), timeoutMillis = 5 * 60_000L)
         } catch (e: Exception) {
-            return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: Strings.tool_exiftool_not_responding, "")
+            return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: Res.string.tool_exiftool_not_responding.text(), "")
         } ?: return MetadataWriteResult(
             -1, emptyList(),
-            Strings.tool_exiftool_missing, "",
+            Res.string.tool_exiftool_missing.text(), "",
         )
         val (code, streams) = res
         val (stdout, stderr) = streams
@@ -171,7 +171,7 @@ class ExifToolMetadataWriter(
         val error = lines.firstOrNull { it.startsWith("Error") }
             ?: lines.firstOrNull { it.contains("weren't updated due to errors") }
         val message = if (code != 0 && error == null) {
-            Strings.tool_exiftool_exit_code(code)
+            Res.string.tool_exiftool_exit_code.text(code)
         } else {
             error?.let(::raw)
         }

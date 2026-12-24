@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Selezione dei file in Date e orari, blocco per nomi non numerici, blocco dei tab e refresh. */
+/** Selezione dei file in Date e orari, blocco per nomi non numerici, blocco dei tab e annullamento. */
 class PendingChangesTest {
     private class App(val folder: File) {
         private val scope = startKoin {
@@ -243,33 +243,27 @@ class PendingChangesTest {
     }
 
     @Test
-    fun refreshDiscardsButAutomaticUpdateKeeps() = app(*numbers(1..3)) {
+    fun automaticUpdateKeepsPendingChanges() = app(*numbers(1..3)) {
         numbering.invert(); range(0, "1", "2")
         File(folder, "4.jpg").writeText("x")
         waitUntil { state.preview.size == 4 && order.size == 4 }
         assertEquals(listOf("3.jpg", "2.jpg", "1.jpg", "4.jpg"), order)
         assertEquals("1" to "2", bounds.single())
-        waitUntil { window.state.value.canRefresh }
-        window.refresh()
-        waitUntil { order.first() == "1.jpg" }
-        assertEquals(numbers(1..4).toList(), order)
-        assertEquals("" to "", bounds.single())
-        locked(false)
+    }
 
-        // La rinomina già salvata resta annullabile dopo il refresh.
-        // Se la rilettura della cartella finisce dopo la richiesta, la conferma decade: si ripete.
-        numbering.invert()
-        fun renamed() = numbering.state.value.status.it.startsWith("Rinominati")
-        waitUntil {
-            if (!renamed() && !numbering.state.value.running) { numbering.requestRename(); numbering.confirmRename() }
-            renamed()
-        }
-        waitUntil { !numbering.state.value.running && window.state.value.canRefresh }
-        window.refresh()
-        waitUntil { window.state.value.canRefresh && numbering.state.value.canUndo }
-        assertEquals("1.jpg", File(folder, "4.jpg").readText())
-        numbering.requestUndo()
-        assertEquals(4, numbering.state.value.undoConfirm)
+    /** "Annulla modifiche" in Rinomina azzera tutto: ordine non salvato e nomi già cambiati. */
+    @Test
+    fun discardRestoresNamesAndOrderTogether() = app("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg") {
+        assertEquals("", numbering.state.value.status.it)
+        assertEquals("Aggiorna 3 file", numbering.state.value.renameLabel.it)
+        numbering.invert(); numbering.requestRename(); numbering.confirmRename()
+        waitUntil { numbering.state.value.status.it.startsWith("Rinominati") && !numbering.state.value.running }
+        numbering.invert(); locked(true)
+        numbering.requestUndo(); numbering.confirmUndo()
+        waitUntil { order.first() == "IMG_1.jpg" && !numbering.state.value.running }
+        assertEquals(listOf("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg"), order)
+        assertEquals("IMG_1.jpg", File(folder, "IMG_1.jpg").readText())
+        locked(false)
     }
 
     @Test
@@ -299,7 +293,7 @@ class PendingChangesTest {
         assertEquals("2" to "2", bounds.single())
     }
 
-    /** Clic reali: casella, riga bloccata, tab disattivato con suggerimento, refresh. */
+    /** Clic reali: casella, riga bloccata, tab disattivato con suggerimento, "Annulla modifiche". */
     @Test
     fun realClicks() = app(*numbers(1..6)) {
         window.selectTab(Tab.DATES)
@@ -332,7 +326,7 @@ class PendingChangesTest {
             repeat(30) { scene.settle(1) }
             snap("28-tab-bloccato")
             assertTrue(before != below(), "suggerimento visibile")
-            scene.click(REFRESH)
+            scene.click(DISCARD)
             waitUntil { !state.pending }
             assertEquals(listOf("" to ""), bounds)
             locked(false)
@@ -352,8 +346,8 @@ class PendingChangesTest {
 
     private companion object {
         val CHECK_FIRST = Offset(894f, 352f)
+        val DISCARD = Offset(752f, 736f)
         val OPEN_FOLDER get() = Offset(350f, 102f)
-        val REFRESH = Offset(918f, 110f)
         const val ROW = 45f
     }
 }

@@ -12,10 +12,6 @@ class OpenFolder(private val session: FolderSession) {
     suspend operator fun invoke(folder: Path): Boolean = session.open(folder)
 }
 
-class RefreshFolder(private val session: FolderSession) {
-    suspend operator fun invoke() = session.refresh()
-}
-
 class PickFolder(private val picker: FolderPicker) {
     suspend operator fun invoke(initial: Path?): Path? = picker.pickFolder(initial)
 }

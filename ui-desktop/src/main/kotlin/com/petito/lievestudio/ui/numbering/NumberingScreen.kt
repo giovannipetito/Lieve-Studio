@@ -1,7 +1,7 @@
 package com.petito.lievestudio.ui.numbering
 
 import com.petito.lievestudio.presentation.common.Format
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.items
@@ -98,7 +98,7 @@ fun NumberingScreen(controller: NumberingController) {
         leading = {
             if (state.loadingOrder) {
                 Text(
-                    Strings.rename_reading_capture_dates.localized(),
+                    Res.string.rename_reading_capture_dates.localized(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -107,18 +107,18 @@ fun NumberingScreen(controller: NumberingController) {
         },
         trailing = { OrderControls(state, controller) },
         status = {
-            if (state.hasFolder) {
+            if (state.hasFolder && (state.running || state.status.isNotBlank())) {
                 val kind = when (state.statusKind) {
                     StatusKind.OK -> MessageKind.SUCCESS
                     StatusKind.WARNING -> MessageKind.WARNING
                     StatusKind.ERROR -> MessageKind.ERROR
                     StatusKind.INFO -> MessageKind.INFO
                 }
-                StatusLine(if (state.running) Strings.rename_running.localized() else state.status.localized(), kind)
+                StatusLine(if (state.running) Res.string.rename_running.localized() else state.status.localized(), kind)
             }
         },
         actions = {
-            SecondaryButton(Strings.rename_undo.localized(), controller::requestUndo, enabled = state.canUndo && !state.running)
+            SecondaryButton(Res.string.discard_changes.localized(), controller::requestUndo, enabled = state.canUndo && !state.running)
             ButtonGap()
             PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
         },
@@ -138,13 +138,13 @@ fun NumberingScreen(controller: NumberingController) {
 @Composable
 private fun OrderControls(state: NumberingUiState, controller: NumberingController) {
     var expanded by remember { mutableStateOf(false) }
-    FieldLabel(Strings.order_label.localized())
+    FieldLabel(Res.string.order_label.localized())
     Spacer(Modifier.width(LieveDimens.s))
     Box {
         SelectField(
             text = state.order.label.localized(),
             onClick = { expanded = true },
-            accessibleLabel = Strings.order_label.localized() + ": " + state.order.label.localized(),
+            accessibleLabel = Res.string.order_label.localized() + ": " + state.order.label.localized(),
             enabled = state.hasFolder && !state.running,
             modifier = Modifier.width(200.dp),
         )
@@ -156,7 +156,7 @@ private fun OrderControls(state: NumberingUiState, controller: NumberingControll
     }
     ButtonGap()
     SecondaryButton(
-        Strings.order_reverse.localized(), controller::invert,
+        Res.string.order_reverse.localized(), controller::invert,
         enabled = state.hasFolder && state.rows.size > 1 && !state.running,
         icon = LieveIcons.SwapVert,
     )
@@ -180,9 +180,9 @@ private fun NumberingTable(state: NumberingUiState, controller: NumberingControl
     TableFrame(
         modifier = Modifier.fillMaxSize(),
         header = {
-            TableHeaderCell(Strings.rename_column_number.localized(), Modifier.width(NumberWidth))
-            TableHeaderCell(Strings.rename_column_current.localized(), Modifier.weight(1.3f))
-            TableHeaderCell(Strings.rename_column_new.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.rename_column_number.localized(), Modifier.width(NumberWidth))
+            TableHeaderCell(Res.string.rename_column_current.localized(), Modifier.weight(1.3f))
+            TableHeaderCell(Res.string.rename_column_new.localized(), Modifier.weight(1f))
             Spacer(Modifier.width(ScrollbarSpace))
         },
     ) {
@@ -238,9 +238,9 @@ private fun NumberingRow(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
-    val moveUpLabel = Strings.rename_move_up.localized()
-    val moveDownLabel = Strings.rename_move_down.localized()
-    val moveDescription = Strings.rename_row_description(row.currentName).localized()
+    val moveUpLabel = Res.string.rename_move_up.localized()
+    val moveDownLabel = Res.string.rename_move_down.localized()
+    val moveDescription = Res.string.rename_row_description.localized(row.currentName)
     Column(modifier) {
         ContextMenuArea(items = {
             if (enabled) listOf(ContextMenuItem(moveUpLabel, onMoveUp), ContextMenuItem(moveDownLabel, onMoveDown)) else emptyList()
@@ -286,8 +286,8 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(row.currentName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val tags = buildList {
-                    if (row.compressedCopy) add(Strings.compressed_copy.localized())
-                    if (row.missingSortKey) add(Strings.rename_missing_date.localized())
+                    if (row.compressedCopy) add(Res.string.compressed_copy.localized())
+                    if (row.missingSortKey) add(Res.string.rename_missing_date.localized())
                 }
                 if (tags.isNotEmpty()) {
                     Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.warning)
@@ -306,7 +306,7 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (row.conflict) Icon(LieveIcons.Error, Strings.rename_name_conflict.localized(), tint = c.danger, modifier = Modifier.size(LieveDimens.iconSmall))
+            if (row.conflict) Icon(LieveIcons.Error, Res.string.rename_name_conflict.localized(), tint = c.danger, modifier = Modifier.size(LieveDimens.iconSmall))
         }
     }
 }
@@ -316,40 +316,40 @@ private fun Dialogs(state: NumberingUiState, controller: NumberingController) {
     state.confirm?.let { c ->
         AlertDialog(
             onDismissRequest = controller::cancelDialogs,
-            title = { Text(Strings.rename_confirm_title(Format.files(c.changed)).localized()) },
+            title = { Text(Res.string.rename_confirm_title.localized(Format.files(c.changed))) },
             text = {
                 Column {
-                    Text(Strings.folder_named(c.folderName).localized())
-                    Text(Strings.rename_confirm_order(c.orderLabel).localized())
-                    Text(Strings.rename_confirm_counts(c.changed, c.unchanged).localized())
+                    Text(Res.string.folder_named.localized(c.folderName))
+                    Text(Res.string.rename_confirm_order.localized(c.orderLabel))
+                    Text(Res.string.rename_confirm_counts.localized(c.changed, c.unchanged))
                     Spacer(Modifier.height(LieveDimens.s))
                     Text(
-                        Strings.rename_confirm_text.localized(),
+                        Res.string.rename_confirm_text.localized(),
                     )
                 }
             },
-            confirmButton = { PrimaryButton(Strings.rename_apply(Format.files(c.changed)).localized(), controller::confirmRename) },
-            dismissButton = { QuietButton(Strings.cancel.localized(), controller::cancelDialogs) },
+            confirmButton = { PrimaryButton(Res.string.update_files.localized(Format.files(c.changed)), controller::confirmRename) },
+            dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialogs) },
         )
     }
     state.undoConfirm?.let { n ->
         AlertDialog(
             onDismissRequest = controller::cancelDialogs,
-            title = { Text(Strings.rename_undo_confirm_title.localized()) },
+            title = { Text(Res.string.rename_undo_confirm_title.localized()) },
             text = { Text(
-                    Strings.rename_undo_confirm_text(Format.files(n)).localized(),
+                    Res.string.rename_undo_confirm_text.localized(Format.files(n)),
                 ) },
-            confirmButton = { PrimaryButton(Strings.rename_undo_confirm_button.localized(), controller::confirmUndo) },
-            dismissButton = { QuietButton(Strings.cancel.localized(), controller::cancelDialogs) },
+            confirmButton = { PrimaryButton(Res.string.rename_undo_confirm_button.localized(), controller::confirmUndo) },
+            dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialogs) },
         )
     }
     state.pendingOrder?.let { order ->
         AlertDialog(
             onDismissRequest = controller::cancelOrderChange,
-            title = { Text(Strings.rename_order_confirm_title(order.label).localized()) },
-            text = { Text(Strings.rename_order_confirm_text.localized()) },
-            confirmButton = { PrimaryButton(Strings.rename_order_confirm_apply.localized(), controller::confirmOrderChange) },
-            dismissButton = { QuietButton(Strings.rename_order_confirm_keep.localized(), controller::cancelOrderChange) },
+            title = { Text(Res.string.rename_order_confirm_title.localized(order.label)) },
+            text = { Text(Res.string.rename_order_confirm_text.localized()) },
+            confirmButton = { PrimaryButton(Res.string.rename_order_confirm_apply.localized(), controller::confirmOrderChange) },
+            dismissButton = { QuietButton(Res.string.rename_order_confirm_keep.localized(), controller::cancelOrderChange) },
         )
     }
 }

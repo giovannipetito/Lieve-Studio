@@ -5,7 +5,7 @@ import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.dates.ReadMediaDetails
 import com.petito.lievestudio.application.port.MetadataSnapshot
 import com.petito.lievestudio.domain.model.FolderSnapshot
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,9 +23,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** I tre tab fissi, da sinistra (P03). */
 enum class Tab(val label: Localized) {
-    NUMBERING(Strings.tab_rename),
-    DATES(Strings.tab_dates),
-    COMPRESS(Strings.tab_compress),
+    NUMBERING(Res.string.tab_rename.text()),
+    DATES(Res.string.tab_dates.text()),
+    COMPRESS(Res.string.tab_compress.text()),
 }
 
 enum class MessageKind { INFO, SUCCESS, WARNING, ERROR }
@@ -52,14 +52,6 @@ class Navigation {
     private val _tab = MutableStateFlow(Tab.NUMBERING)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
     fun select(tab: Tab) { _tab.value = tab }
-}
-
-/** Un tab con modifiche non ancora salvate: finché esistono non si passa agli altri tab. */
-interface PendingChanges {
-    val pending: StateFlow<Boolean>
-
-    /** Torna ai valori iniziali senza chiedere conferma; ciò che è già salvato nei file non cambia. */
-    fun discardChanges()
 }
 
 /** Un tab con un lavoro annullabile in sicurezza alla chiusura della finestra. */
@@ -156,12 +148,12 @@ object Format {
 
     fun percent(value: Double): String = String.format(it, "%.0f%%", value)
 
-    fun files(n: Int): Localized = if (n == 1) Strings.files_one else Strings.files_other(n)
+    fun files(n: Int): Localized = if (n == 1) Res.string.files_one.text() else Res.string.files_other.text(n)
 
     fun mediaSummary(photos: Int, videos: Int): Localized {
-        val photoCount = if (photos == 1) Strings.photos_one else Strings.photos_other(photos)
-        val videoCount = if (videos == 1) Strings.videos_one else Strings.videos_other(videos)
-        return Strings.joined_with_and(photoCount, videoCount)
+        val photoCount = if (photos == 1) Res.string.photos_one.text() else Res.string.photos_other.text(photos)
+        val videoCount = if (videos == 1) Res.string.videos_one.text() else Res.string.videos_other.text(videos)
+        return Res.string.joined_with_and.text(photoCount, videoCount)
     }
 }
 

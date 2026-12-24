@@ -31,6 +31,8 @@
     <string name="none">nessuno</string>
     <string name="compressed_copy">Copia compressa</string>
     <string name="cancel">Annulla</string>
+    <string name="discard_changes">Annulla modifiche</string>
+    <string name="update_files">Aggiorna %1$s</string>
     <string name="file">File</string>
     <string name="ok">OK</string>
     <string name="message_close">Chiudi messaggio</string>
@@ -50,7 +52,6 @@
     <string name="settings_theme_light">Tema chiaro</string>
     <string name="settings_theme_dark">Tema scuro</string>
     <string name="menu_open_folder">Apri cartella…</string>
-    <string name="menu_restore_folder">Ripristina cartella</string>
     <string name="menu_view">Vista</string>
 
     <!-- Cartella -->
@@ -98,13 +99,11 @@
     <string name="rename_undo_other_folder">L'annullamento vale solo per la cartella in cui è stata eseguita la rinomina.</string>
     <string name="rename_undo_name_taken">Il nome %1$s è ora occupato. Annullamento bloccato.</string>
     <string name="rename_error_final_check">Verifica finale non superata</string>
-    <string name="rename_apply">Rinomina %1$s</string>
     <string name="rename_no_files">Nessun file da numerare.</string>
     <string name="rename_names_taken_one">1 nome è già occupato. Controlla le righe evidenziate.</string>
     <string name="rename_names_taken_other">%1$s nomi sono già occupati. Controlla le righe evidenziate.</string>
     <string name="rename_conflicts">Conflitti di nome: %1$s</string>
     <string name="rename_all_correct">Tutti i nomi sono già corretti.</string>
-    <string name="rename_no_conflicts">Nessun conflitto di nome</string>
     <string name="rename_live_photos_one">1 possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare.</string>
     <string name="rename_live_photos_other">%1$s possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare.</string>
     <string name="rename_sidecars_one">1 file ausiliario (XMP/AAE) non verrà rinominato né modificato.</string>
@@ -122,7 +121,6 @@
     <string name="rename_failed_restored">Rinomina non riuscita (%1$s). Tutti i nomi di partenza sono stati ripristinati.</string>
     <string name="rename_reading_capture_dates">Lettura delle date di acquisizione…</string>
     <string name="rename_running">Rinomina in corso…</string>
-    <string name="rename_undo">Annulla rinomina</string>
     <string name="rename_column_number">N.</string>
     <string name="rename_column_current">Nome attuale</string>
     <string name="rename_column_new">Nuovo nome</string>
@@ -138,7 +136,7 @@
     <string name="rename_undo_confirm_title">Annullare la rinomina?</string>
     <string name="rename_undo_confirm_text">I nomi originali di %1$s verranno ripristinati, insieme all'ordine iniziale. Date e compressioni non vengono annullate.</string>
     <string name="rename_undo_confirm_button">Ripristina nomi</string>
-    <string name="rename_order_confirm_title">Applicare l'ordine \"%1$s\"?</string>
+    <string name="rename_order_confirm_title">Applicare l'ordine "%1$s"?</string>
     <string name="rename_order_confirm_text">Le correzioni manuali dell'ordine andranno perse.</string>
     <string name="rename_order_confirm_apply">Applica ordine</string>
     <string name="rename_order_confirm_keep">Mantieni correzioni</string>
@@ -151,15 +149,13 @@
     <string name="dates_log_already_correct">%1$s: già corretto (%2$s)</string>
     <string name="dates_error_exiftool">ExifTool ha restituito un errore.</string>
     <string name="dates_file_not_verified">Scrittura eseguita ma nessun campo verificato alla rilettura.</string>
-    <string name="dates_log_filesystem">"    attributi filesystem: %1$s"</string>
+    <string name="dates_log_filesystem">    attributi filesystem: %1$s</string>
     <string name="dates_filesystem_not_set">Metadati aggiornati, date del filesystem non impostate: %1$s</string>
     <string name="dates_file_fields_not_updated">Campi non aggiornati: %1$s</string>
     <string name="dates_file_fields_missing">Non presenti nel contenitore: %1$s</string>
     <string name="dates_filesystem_reduced_precision">Il volume registra la data di modifica con precisione ridotta.</string>
     <string name="dates_filesystem_mismatch">La data di modifica letta non coincide (%1$s).</string>
     <string name="dates_filesystem_error">Impossibile impostare le date del file.</string>
-    <string name="dates_apply">Aggiorna %1$s</string>
-    <string name="dates_discard_changes">Annulla modifiche</string>
     <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinomina per modificare date e orari.</string>
     <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico. Correggi i nomi in Rinomina per modificare date e orari.</string>
     <string name="dates_duplicate_numbers">Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante.</string>
@@ -245,7 +241,7 @@
     <string name="compress_error_odd_dimensions">Il codificatore non accetta le dimensioni del video (lato dispari). L'algoritmo non è stato modificato.</string>
     <string name="compress_error_no_valid_output">FFmpeg ha terminato senza produrre un file valido.</string>
     <string name="compress_failed_exit_code">La compressione non è riuscita (codice di uscita %1$s).</string>
-    <string name="compress_progress_start">"0%  ·  100% rimanente"</string>
+    <string name="compress_progress_start">0%  ·  100% rimanente</string>
     <string name="compress_tools_missing_one">%1$s non è disponibile in questa installazione.</string>
     <string name="compress_tools_missing_other">%1$s non sono disponibili in questa installazione.</string>
     <string name="compress_no_videos">Nessun video</string>
@@ -262,10 +258,10 @@
     <string name="compress_drop_not_a_video">Il file non è un video compatibile della cartella.</string>
     <string name="compress_drop_one_at_a_time">Rilascia un solo video alla volta.</string>
     <string name="compress_running">Compressione in corso…</string>
-    <string name="compress_log_source">"Origine        %1$s/%2$s"</string>
-    <string name="compress_log_destination">"Destinazione   %1$s/%2$s"</string>
+    <string name="compress_log_source">Origine        %1$s/%2$s</string>
+    <string name="compress_log_destination">Destinazione   %1$s/%2$s</string>
     <string name="compress_log_unknown_version">versione sconosciuta</string>
-    <string name="compress_log_command">"Comando        %1$s"</string>
+    <string name="compress_log_command">Comando        %1$s</string>
     <string name="compress_finalizing">Finalizzazione…</string>
     <string name="compress_log_cancelled">Annullato dall'utente. Temporanei rimossi, nessun file finale creato.</string>
     <string name="compress_cancelled">Compressione annullata. L'originale è intatto.</string>
@@ -274,11 +270,11 @@
     <string name="compress_done_larger">Copia creata: %1$s · %2$s · file più grande del %3$s. Nessuna copia è stata eliminata.</string>
     <string name="compress_log_exit_ok">Codice di uscita 0 · %1$s</string>
     <string name="compress_completed">Compressione completata</string>
-    <string name="compress_progress_end">"100%  ·  0% rimanente"</string>
+    <string name="compress_progress_end">100%  ·  0% rimanente</string>
     <string name="compress_log_error">Errore: %1$s</string>
     <string name="compress_log_tool">Strumento: %1$s</string>
     <string name="compress_progress_unknown">Avanzamento non stimabile</string>
-    <string name="compress_progress">"%1$s%%  ·  %2$s%% rimanente"</string>
+    <string name="compress_progress">%1$s%  ·  %2$s% rimanente</string>
     <string name="compress_drop_video_here">Trascina qui un video\ndella cartella</string>
     <string name="compress_videos_in_folder">Video in %1$s</string>
     <string name="compress_choose_video">Scegli un video</string>

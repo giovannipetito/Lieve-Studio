@@ -1,5 +1,6 @@
 package com.petito.lievestudio
 
+import com.petito.lievestudio.strings.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -53,7 +54,7 @@ internal class InMemoryPreferences : PreferencesStore {
 /** Registra le cartelle aperte senza mostrare finestre del Finder durante i test. */
 internal object RecordingShell : DesktopShell {
     val opened = java.util.concurrent.CopyOnWriteArrayList<Path>()
-    override val revealLabel = com.petito.lievestudio.strings.Strings.show_in_finder
+    override val revealLabel = Res.string.show_in_finder.text()
     override fun reveal(file: Path) = true
     override fun openFolder(folder: Path) = java.nio.file.Files.isDirectory(folder).also { if (it) opened.add(folder) }
 }
@@ -187,7 +188,7 @@ class AppGraphTest {
         }
     }
 
-    /** Senza cartella "Annulla rinomina" è disattivo e muto; l'invito iniziale è nello stesso punto nei due tab. */
+    /** Senza cartella "Annulla modifiche" è disattivo e muto; l'invito iniziale è nello stesso punto nei due tab. */
     @Test
     fun noFolderState() {
         val scope = startTestKoin().createScope<MainWindowScope>("empty")
@@ -285,7 +286,7 @@ class AppGraphTest {
             scene.close()
 
             window.dropOnHeader(listOf(photos))
-            waitUntil { !dates.state.value.noMedia }
+            waitUntil { dates.state.value.hasFolder && !dates.state.value.noMedia }
             assertEquals(true, dates.state.value.hasFolder)
             assertEquals(false, dates.state.value.noMedia)
         } finally {
@@ -340,7 +341,7 @@ class AppGraphTest {
         }
     }
 
-    /** "Annulla rinomina" riporta ordine e nomi a quelli iniziali, anche dopo più rinomine e file modificati. */
+    /** "Annulla modifiche" riporta ordine e nomi a quelli iniziali, anche dopo più rinomine e file modificati. */
     @Test
     fun undoRestoresOriginalNamesAndOrder() {
         val folder = java.nio.file.Files.createTempDirectory("lieve-undo")

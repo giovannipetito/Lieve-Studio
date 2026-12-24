@@ -186,7 +186,7 @@ val presentationModule = module {
                 navigation = get(),
                 messages = get(),
                 cancellers = listOf(get<CompressController>(), get<DatesController>()),
-                pendingChanges = mapOf(Tab.NUMBERING to get<NumberingController>(), Tab.DATES to get<DatesController>()),
+                pendingChanges = mapOf(Tab.NUMBERING to get<NumberingController>().pending, Tab.DATES to get<DatesController>().pending),
                 dispatchers = get(),
             )
         }

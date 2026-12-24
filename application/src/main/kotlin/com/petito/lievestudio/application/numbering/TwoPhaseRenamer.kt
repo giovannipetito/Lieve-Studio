@@ -8,7 +8,7 @@ import com.petito.lievestudio.application.port.FileOperations
 import com.petito.lievestudio.application.port.JournalEntry
 import com.petito.lievestudio.application.port.RenameJournal
 import com.petito.lievestudio.application.port.RenameJournalRecord
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
@@ -69,7 +69,7 @@ class TwoPhaseRenamer(
             val missing = entries.filter { !files.exists(folder.resolve(it.targetName)) }
             if (missing.isNotEmpty()) {
                 return@withContext RenameExecution.PartiallyRestored(
-                    Strings.rename_error_final_check,
+                    Res.string.rename_error_final_check.text(),
                     missing.map { ResidualFile(it.targetName, it.originalName) },
                 )
             }

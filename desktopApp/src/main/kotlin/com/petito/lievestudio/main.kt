@@ -39,7 +39,7 @@ import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.numbering.NumberingController
 import com.petito.lievestudio.presentation.window.WindowController
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.LocalThumbnails
 import com.petito.lievestudio.ui.components.ThumbnailCache
@@ -111,16 +111,15 @@ fun main(args: Array<String>) {
             val primary = host.os == OsFamily.MAC
             MenuBar {
                 Menu("File", mnemonic = 'F') {
-                    Item(Strings.menu_open_folder[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
-                    Item(Strings.menu_restore_folder[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), enabled = ui.canRefresh, onClick = controller::refresh)
+                    Item(Res.string.menu_open_folder.text()[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
                 }
-                Menu(Strings.menu_view[lang], mnemonic = 'V') {
+                Menu(Res.string.menu_view.text()[lang], mnemonic = 'V') {
                     Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.NUMBERING)) { controller.selectTab(Tab.NUMBERING) }
                     Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.DATES)) { controller.selectTab(Tab.DATES) }
                     Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.COMPRESS)) { controller.selectTab(Tab.COMPRESS) }
                     Separator()
-                    Item(Strings.settings_theme_light[lang]) { controller.setTheme(ThemePreference.LIGHT) }
-                    Item(Strings.settings_theme_dark[lang]) { controller.setTheme(ThemePreference.DARK) }
+                    Item(Res.string.settings_theme_light.text()[lang]) { controller.setTheme(ThemePreference.LIGHT) }
+                    Item(Res.string.settings_theme_dark.text()[lang]) { controller.setTheme(ThemePreference.DARK) }
                 }
             }
 

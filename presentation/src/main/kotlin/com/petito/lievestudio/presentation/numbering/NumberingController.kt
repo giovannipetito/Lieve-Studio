@@ -23,8 +23,7 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
-import com.petito.lievestudio.presentation.common.PendingChanges
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -40,10 +39,10 @@ import java.time.LocalDateTime
 
 val StartOrder.label: Localized
     get() = when (this) {
-        StartOrder.NAME -> Strings.order_name
-        StartOrder.CREATION_DATE -> Strings.order_creation_date
-        StartOrder.MODIFICATION_DATE -> Strings.order_modification_date
-        StartOrder.CAPTURE_DATE -> Strings.order_capture_date
+        StartOrder.NAME -> Res.string.order_name.text()
+        StartOrder.CREATION_DATE -> Res.string.order_creation_date.text()
+        StartOrder.MODIFICATION_DATE -> Res.string.order_modification_date.text()
+        StartOrder.CAPTURE_DATE -> Res.string.order_capture_date.text()
     }
 
 data class NumberingRowUi(
@@ -89,7 +88,7 @@ data class NumberingUiState(
     val undoConfirm: Int? = null,
     val pendingOrder: StartOrder? = null,
 ) {
-    val renameLabel: Localized get() = Strings.rename_apply(Format.files(changedCount))
+    val renameLabel: Localized get() = Res.string.update_files.text(Format.files(changedCount))
 }
 
 /**
@@ -106,12 +105,12 @@ class NumberingController(
     private val coordinator: OperationCoordinator,
     private val messages: MessageCenter,
     dispatchers: AppDispatchers,
-) : PendingChanges {
+) {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
     private val _state = MutableStateFlow(NumberingUiState())
     val state: StateFlow<NumberingUiState> = _state.asStateFlow()
     private val _pending = MutableStateFlow(false)
-    override val pending: StateFlow<Boolean> = _pending.asStateFlow()
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
     private var snapshot: FolderSnapshot? = null
     private var ordered: List<MediaId> = emptyList()
@@ -164,7 +163,7 @@ class NumberingController(
         val confirm = _state.value.confirm
         if (confirm != null && confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show(Strings.folder_changed_check_preview, MessageKind.WARNING)
+            messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
         }
         rebuild()
     }
@@ -173,13 +172,6 @@ class NumberingController(
     private fun updatePending(snap: FolderSnapshot) {
         _pending.value = _state.value.order != StartOrder.NAME ||
             ordered != MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
-    }
-
-    override fun discardChanges() {
-        lastResult = null
-        resetOrder()
-        _state.update { it.copy(confirm = null, undoConfirm = null, pendingOrder = null) }
-        rebuild()
     }
 
     private fun rebuild() {
@@ -226,21 +218,21 @@ class NumberingController(
 
     private fun statusFor(p: RenamePlan, snap: FolderSnapshot): Pair<Localized, StatusKind> {
         return when {
-            snap.items.isEmpty() -> Strings.rename_no_files to StatusKind.INFO
-            !snap.writable -> Strings.error_folder_not_writable to StatusKind.ERROR
+            snap.items.isEmpty() -> Res.string.rename_no_files.text() to StatusKind.INFO
+            !snap.writable -> Res.string.error_folder_not_writable.text() to StatusKind.ERROR
             p.conflicts.isNotEmpty() -> {
                 val n = p.conflicts.size
                 val text = if (p.conflicts.all { it is RenameConflict.OccupiedByForeign }) {
-                    if (n == 1) Strings.rename_names_taken_one
-                    else Strings.rename_names_taken_other(n)
+                    if (n == 1) Res.string.rename_names_taken_one.text()
+                    else Res.string.rename_names_taken_other.text(n)
                 } else {
-                    p.conflicts.joinToString { it.targetName }.let { names -> Strings.rename_conflicts(names) }
+                    p.conflicts.joinToString { it.targetName }.let { names -> Res.string.rename_conflicts.text(names) }
                 }
                 text to StatusKind.ERROR
             }
             lastResult != null -> lastResult!!
-            p.changedCount == 0 -> Strings.rename_all_correct to StatusKind.OK
-            else -> Strings.rename_no_conflicts to StatusKind.OK
+            p.changedCount == 0 -> Res.string.rename_all_correct.text() to StatusKind.OK
+            else -> Localized.EMPTY to StatusKind.OK
         }
     }
 
@@ -250,26 +242,26 @@ class NumberingController(
         val livePairs = byBase.values.count { g -> g.any { it.kind == MediaKind.PHOTO } && g.any { it.kind == MediaKind.VIDEO } }
         if (livePairs > 0) {
             out += if (livePairs == 1) {
-                Strings.rename_live_photos_one
+                Res.string.rename_live_photos_one.text()
             } else {
-                Strings.rename_live_photos_other(livePairs)
+                Res.string.rename_live_photos_other.text(livePairs)
             }
         }
         val sidecars = snap.excluded.count { it.reason == ExclusionReason.SIDECAR }
         if (sidecars > 0) out += if (sidecars == 1) {
-            Strings.rename_sidecars_one
+            Res.string.rename_sidecars_one.text()
         } else {
-            Strings.rename_sidecars_other(sidecars)
+            Res.string.rename_sidecars_other.text(sidecars)
         }
         val compressed = snap.items.count { it.isCompressedCopy }
         if (compressed > 0) {
             out += if (compressed == 1) {
-                Strings.rename_compressed_copies_one
+                Res.string.rename_compressed_copies_one.text()
             } else {
-                Strings.rename_compressed_copies_other(compressed)
+                Res.string.rename_compressed_copies_other.text(compressed)
             }
         }
-        if (missingKeys > 0) out += Strings.rename_missing_dates(Format.files(missingKeys))
+        if (missingKeys > 0) out += Res.string.rename_missing_dates.text(Format.files(missingKeys))
         return out
     }
 
@@ -354,7 +346,7 @@ class NumberingController(
         val snap = snapshot ?: return
         if (!p.canApply) return
         _state.update {
-            it.copy(confirm = RenameConfirmUi(snap.folderName, if (it.manualEdits) Strings.order_manual else it.order.label, p.changedCount, p.unchangedCount, snap.revision))
+            it.copy(confirm = RenameConfirmUi(snap.folderName, if (it.manualEdits) Res.string.order_manual.text() else it.order.label, p.changedCount, p.unchangedCount, snap.revision))
         }
     }
 
@@ -365,7 +357,7 @@ class NumberingController(
         val confirm = _state.value.confirm ?: return
         if (confirm.revision != p.revision) {
             _state.update { it.copy(confirm = null) }
-            messages.show(Strings.folder_changed_check_preview, MessageKind.WARNING)
+            messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
             return
         }
         _state.update { it.copy(confirm = null, running = true, canRename = false, canUndo = false) }
@@ -375,7 +367,7 @@ class NumberingController(
                 applyPlan(p)
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
-                RenameOutcome.Blocked(Strings.error_operation_in_progress)
+                RenameOutcome.Blocked(Res.string.error_operation_in_progress.text())
             }
             report(outcome, undo = false)
         }
@@ -392,9 +384,9 @@ class NumberingController(
                 val wasDefault = _state.value.order == StartOrder.NAME
                 resetOrder()
                 lastResult = if (wasDefault && before == ordered) {
-                    Strings.rename_reset_nothing to StatusKind.INFO
+                    Res.string.rename_reset_nothing.text() to StatusKind.INFO
                 } else {
-                    Strings.rename_reset_done to StatusKind.OK
+                    Res.string.rename_reset_done.text() to StatusKind.OK
                 }
                 rebuild()
             }
@@ -417,7 +409,7 @@ class NumberingController(
                 undoRenames()
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
-                RenameOutcome.Blocked(Strings.error_operation_in_progress)
+                RenameOutcome.Blocked(Res.string.error_operation_in_progress.text())
             }
             report(outcome, undo = true)
         }
@@ -429,19 +421,19 @@ class NumberingController(
                 // Dopo la rinomina i nomi 1..N seguono già la sequenza salvata: l'ordine per nome è lo stesso.
                 resetOrder()
                 val text = if (undo) {
-                    Strings.rename_undo_done(Format.files(outcome.renamedCount)) +
+                    Res.string.rename_undo_done.text(Format.files(outcome.renamedCount)) +
                         if (outcome.missingCount > 0) {
-                            raw(" ") + Strings.rename_undo_missing(outcome.missingCount)
+                            raw(" ") + Res.string.rename_undo_missing.text(outcome.missingCount)
                         } else {
                             Localized.EMPTY
                         }
                 } else {
-                    Strings.rename_done(Format.files(outcome.renamedCount)) +
+                    Res.string.rename_done.text(Format.files(outcome.renamedCount)) +
                         if (outcome.unchangedCount > 0) {
                             raw(" ") + if (outcome.unchangedCount == 1) {
-                                Strings.rename_done_unchanged_one
+                                Res.string.rename_done_unchanged_one.text()
                             } else {
-                                Strings.rename_done_unchanged_other(outcome.unchangedCount)
+                                Res.string.rename_done_unchanged_other.text(outcome.unchangedCount)
                             }
                         } else {
                             Localized.EMPTY
@@ -452,10 +444,10 @@ class NumberingController(
             is RenameOutcome.Stale -> { resortAfterRename = false; outcome.reason to StatusKind.WARNING }
             is RenameOutcome.Blocked -> { resortAfterRename = false; outcome.reason to StatusKind.ERROR }
             is RenameOutcome.RolledBack ->
-                Strings.rename_failed_restored(outcome.cause) to StatusKind.ERROR
+                Res.string.rename_failed_restored.text(outcome.cause) to StatusKind.ERROR
             is RenameOutcome.PartiallyRestored ->
                 outcome.residual.joinToString { "${it.currentName} → ${it.originalName}" }.let { files ->
-                    Strings.recovery_incomplete_files(files)
+                    Res.string.recovery_incomplete_files.text(files)
                 } to StatusKind.ERROR
         }
         _state.update { it.copy(running = false) }

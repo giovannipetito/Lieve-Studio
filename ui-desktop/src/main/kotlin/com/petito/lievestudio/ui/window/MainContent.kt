@@ -6,7 +6,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.petito.lievestudio.domain.text.Language
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.foundation.background
@@ -60,7 +60,6 @@ import com.petito.lievestudio.presentation.window.WindowUiState
 import com.petito.lievestudio.ui.compression.CompressScreen
 import com.petito.lievestudio.ui.components.FolderGlyph
 import com.petito.lievestudio.ui.components.HintArea
-import com.petito.lievestudio.ui.components.SquareIconButton
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.StatusLine
 import com.petito.lievestudio.ui.components.dashedBorder
@@ -109,7 +108,7 @@ fun MainContent(
                     ) {
                         headerContainer { Header(state, window::setTheme, window::setLanguage, leadingInset, onHeaderDoubleClick) }
                         TabBar(state, window::selectTab)
-                        FolderBar(state.folder, hovering, state.canRefresh, onBrowse = window::browse, onRefresh = window::refresh, onOpen = window::openInFileManager)
+                        FolderBar(state.folder, hovering, onBrowse = window::browse, onOpen = window::openInFileManager)
                     }
                     // Distanza dalla zona di rilascio; ospita l'avanzamento senza spostare il contenuto.
                     Box(Modifier.fillMaxWidth().height(LieveDimens.folderBarGap), contentAlignment = Alignment.Center) {
@@ -181,7 +180,7 @@ private fun TabBar(state: WindowUiState, onSelect: (Tab) -> Unit) {
         tabs.forEachIndexed { index, value ->
             val selected = value == tab
             val label = value.label.localized()
-            val description = Strings.tab_description(label, index + 1).localized()
+            val description = Res.string.tab_description.localized(label, index + 1)
             // Lo sfondo della barra affiora come linea sopra, sotto e tra due tab non attivi.
             if (index > 0 && !selected && tabs[index - 1] != tab) Spacer(Modifier.width(1.dp))
             val enabled = state.tabEnabled(value)
@@ -199,13 +198,13 @@ private fun TabBar(state: WindowUiState, onSelect: (Tab) -> Unit) {
                 }
             }
             val cell = Modifier.weight(1f).fillMaxHeight()
-            if (enabled) Box(cell) { content() } else HintArea(Strings.tab_locked_hint.localized(), cell, content)
+            if (enabled) Box(cell) { content() } else HintArea(Res.string.tab_locked_hint.localized(), cell, content)
         }
     }
 }
 
 @Composable
-private fun FolderBar(folder: FolderUi, hovering: Boolean, canRefresh: Boolean, onBrowse: () -> Unit, onRefresh: () -> Unit, onOpen: () -> Unit) {
+private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit, onOpen: () -> Unit) {
     val c = LocalLieveColors.current
     val borderColor = if (hovering) MaterialTheme.colorScheme.primary else c.dropZoneBorder
     Row(
@@ -224,8 +223,8 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, canRefresh: Boolean, 
         Column(Modifier.weight(1f)) {
             val folderName = folder.name
             if (folderName != null) {
-                val folderDescription = Strings.folder_description(folderName, folder.path).localized()
-                val open = Strings.folder_open.localized()
+                val folderDescription = Res.string.folder_description.localized(folderName, folder.path)
+                val open = Res.string.folder_open.localized()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HintArea(folder.path.orEmpty(), Modifier.weight(1f, fill = false)) {
                         Text(
@@ -241,23 +240,20 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, canRefresh: Boolean, 
                     }
                 }
             } else {
-                Text(Strings.folder_none.localized(), style = MaterialTheme.typography.titleLarge)
+                Text(Res.string.folder_none.localized(), style = MaterialTheme.typography.titleLarge)
             }
             val summaryColor = if (folder.status == FolderStatus.FAILED) c.danger else MaterialTheme.colorScheme.onSurfaceVariant
             Text(folder.summary.localized(), style = MaterialTheme.typography.bodySmall, color = summaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(LieveDimens.m))
         Text(
-            Strings.folder_drop_here.localized(),
+            Res.string.folder_drop_here.localized(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.width(LieveDimens.m))
-        SecondaryButton(Strings.folder_browse.localized(), onBrowse)
-        Spacer(Modifier.width(LieveDimens.s))
-        val refresh = Strings.menu_restore_folder.localized()
-        HintArea(refresh) { SquareIconButton(LieveIcons.Refresh, refresh, enabled = canRefresh, onClick = onRefresh) }
+        SecondaryButton(Res.string.folder_browse.localized(), onBrowse)
     }
 }
 
@@ -281,7 +277,7 @@ private fun MessageBar(state: WindowUiState, onDismiss: (Long) -> Unit, modifier
             StatusLine(message.text.localized(), message.kind, Modifier.weight(1f, fill = false), maxLines = 4)
             Spacer(Modifier.width(LieveDimens.s))
             IconButton(onClick = { onDismiss(message.id) }, modifier = Modifier.size(24.dp)) {
-                Icon(LieveIcons.Close, contentDescription = Strings.message_close.localized(), modifier = Modifier.size(14.dp))
+                Icon(LieveIcons.Close, contentDescription = Res.string.message_close.localized(), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -292,36 +288,36 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
     state.closeRequest?.let { req ->
         AlertDialog(
             onDismissRequest = { if (!req.closing) window.keepWaiting() },
-            title = { Text(Strings.close_title.localized()) },
+            title = { Text(Res.string.close_title.localized()) },
             text = {
                 val operation = req.operationLabel.localized()
                 Text(
                     when {
-                        req.closing -> Strings.close_waiting(operation.lowercase()).localized()
-                        req.cancellable -> "$operation. " + Strings.close_text_cancellable.localized()
-                        else -> "$operation. " + Strings.close_text_wait.localized()
+                        req.closing -> Res.string.close_waiting.localized(operation.lowercase())
+                        req.cancellable -> "$operation. " + Res.string.close_text_cancellable.localized()
+                        else -> "$operation. " + Res.string.close_text_wait.localized()
                     },
                 )
             },
             confirmButton = {
                 if (!req.closing) {
                     PrimaryButton(
-                        if (req.cancellable) Strings.close_cancel_and_close.localized() else Strings.close_when_done.localized(),
+                        if (req.cancellable) Res.string.close_cancel_and_close.localized() else Res.string.close_when_done.localized(),
                         { if (req.cancellable) window.cancelAndClose() else window.closeWhenDone() },
                     )
                 }
             },
-            dismissButton = { if (!req.closing) QuietButton(Strings.close_wait.localized(), window::keepWaiting) },
+            dismissButton = { if (!req.closing) QuietButton(Res.string.close_wait.localized(), window::keepWaiting) },
         )
     }
     state.recovery?.let { rec ->
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(Strings.recovery_title.localized()) },
+            title = { Text(Res.string.recovery_title.localized()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        Strings.recovery_text.localized(),
+                        Res.string.recovery_text.localized(),
                     )
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                         rec.lines.forEach { Text(it, style = LieveTextStyles.mono) }
@@ -329,9 +325,9 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
                 }
             },
             confirmButton = {
-                PrimaryButton(Strings.recovery_confirm.localized(), window::recoverAll, enabled = !rec.running)
+                PrimaryButton(Res.string.recovery_confirm.localized(), window::recoverAll, enabled = !rec.running)
             },
-            dismissButton = { QuietButton(Strings.recovery_later.localized(), window::postponeRecovery, enabled = !rec.running) },
+            dismissButton = { QuietButton(Res.string.recovery_later.localized(), window::postponeRecovery, enabled = !rec.running) },
         )
     }
     if (state.missingTools.isNotEmpty()) {
@@ -339,19 +335,19 @@ private fun WindowDialogs(state: WindowUiState, window: WindowController) {
         if (shown) {
             AlertDialog(
                 onDismissRequest = { shown = false },
-                title = { Text(Strings.tools_missing_title.localized()) },
+                title = { Text(Res.string.tools_missing_title.localized()) },
                 text = {
                     Text(
                         state.missingTools.joinToString(", ").let { names ->
                             if (state.missingTools.size == 1) {
-                                Strings.tools_missing_text_one(names).localized()
+                                Res.string.tools_missing_text_one.localized(names)
                             } else {
-                                Strings.tools_missing_text_other(names).localized()
+                                Res.string.tools_missing_text_other.localized(names)
                             }
                         },
                     )
                 },
-                confirmButton = { PrimaryButton(Strings.tools_missing_ok.localized(), { shown = false }) },
+                confirmButton = { PrimaryButton(Res.string.tools_missing_ok.localized(), { shown = false }) },
             )
         }
     }

@@ -2,7 +2,7 @@ package com.petito.lievestudio.infrastructure.process
 
 import com.petito.lievestudio.domain.text.LocalizedError
 import com.petito.lievestudio.domain.text.Localized
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -48,7 +48,7 @@ class ProcessRunner(
             .redirectInput(ProcessBuilder.Redirect.from(nullDevice()))
             .start()
     } catch (e: Exception) {
-        throw ProcessStartException(Strings.tool_start_failed(command.firstOrNull(), e.message), e)
+        throw ProcessStartException(Res.string.tool_start_failed.text(command.firstOrNull(), e.message), e)
     }
 
     /** Esegue e raccoglie l'output (limitato). Timeout solo per le sonde, mai per le codifiche. */

@@ -1,6 +1,6 @@
 package com.petito.lievestudio.ui.dates
 
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -121,15 +121,15 @@ fun DatesScreen(controller: DatesController) {
             ) {
                 Checkbox(checked = state.allMode, onCheckedChange = null, enabled = state.editable, modifier = Modifier.size(20.dp).scale(0.8f))
                 Spacer(Modifier.width(4.dp))
-                Text(Strings.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium)
+                Text(Res.string.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium)
             }
         },
         status = { DatesStatus(state) },
         actions = {
             if (state.running && state.progress != null) {
-                SecondaryButton(Strings.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
+                SecondaryButton(Res.string.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
             } else {
-                SecondaryButton(Strings.dates_discard_changes.localized(), controller::discardChanges, enabled = state.pending)
+                SecondaryButton(Res.string.discard_changes.localized(), controller::discardChanges, enabled = state.pending)
                 ButtonGap()
                 PrimaryButton(state.applyLabel.localized(), controller::requestApply, enabled = state.canApply)
             }
@@ -178,9 +178,9 @@ private fun DatesStatus(state: DatesUiState) {
         Column(Modifier.fillMaxWidth()) {
             Text(
                 (if (state.cancelling) {
-                    Strings.dates_stopping(progress.done, progress.total).localized()
+                    Res.string.dates_stopping.localized(progress.done, progress.total)
                 } else {
-                    Strings.dates_updating(progress.done, progress.total).localized()
+                    Res.string.dates_updating.localized(progress.done, progress.total)
                 }) + (progress.current?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -196,10 +196,10 @@ private fun DatesStatus(state: DatesUiState) {
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     Column {
         Row(Modifier.padding(bottom = 1.dp)) {
-            FieldLabel(Strings.dates_field_date.localized(), Modifier.weight(W_DATE).padding(end = FieldGap))
-            FieldLabel(Strings.dates_field_base_time.localized(), Modifier.weight(W_TIME).padding(end = FieldGap))
-            FieldLabel(Strings.dates_field_from.localized(), Modifier.weight(W_FROM).padding(end = FieldGap))
-            FieldLabel(Strings.dates_field_to.localized(), Modifier.weight(W_TO).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_date.localized(), Modifier.weight(W_DATE).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_base_time.localized(), Modifier.weight(W_TIME).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_from.localized(), Modifier.weight(W_FROM).padding(end = FieldGap))
+            FieldLabel(Res.string.dates_field_to.localized(), Modifier.weight(W_TO).padding(end = FieldGap))
             Spacer(Modifier.width(RemoveColumn))
         }
         // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
@@ -207,7 +207,7 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
             state.rows.forEach { row -> RuleRow(row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
         Box(Modifier.padding(top = 3.dp)) {
-            SquareIconButton(LieveIcons.Add, Strings.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
+            SquareIconButton(LieveIcons.Add, Res.string.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
         }
     }
 }
@@ -231,28 +231,28 @@ private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesContr
                     StepperField(
                         value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
                         onStep = { controller.stepDate(id, it.toLong()) },
-                        accessibleLabel = Strings.dates_field_date_range(n).localized(), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Strings.dates_pick_date.localized(),
-                        enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Strings.dates_date_placeholder.localized(),
+                        accessibleLabel = Res.string.dates_field_date_range.localized(n), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Res.string.dates_pick_date.localized(),
+                        enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Res.string.dates_date_placeholder.localized(),
                         modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
                         onStep = { controller.stepTime(id, it.toLong()) },
-                        accessibleLabel = Strings.dates_field_base_time_range(n).localized(), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Strings.dates_pick_time.localized(),
+                        accessibleLabel = Res.string.dates_field_base_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
                         enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
                         modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
                         onStep = { controller.stepFrom(id, it.toLong()) },
-                        accessibleLabel = Strings.dates_field_from_range(n).localized(), numeric = true,
+                        accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true,
                         enabled = row.boundsEnabled, isError = row.fromError,
                         modifier = Modifier.weight(W_FROM).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
                         onStep = { controller.stepTo(id, it.toLong()) },
-                        accessibleLabel = Strings.dates_field_to_range(n).localized(), numeric = true,
+                        accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true,
                         enabled = row.boundsEnabled, isError = row.toError,
                         modifier = Modifier.weight(W_TO).padding(end = FieldGap),
                     )
@@ -261,13 +261,13 @@ private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesContr
                 if (row.activatable) {
                     Box(
                         Modifier.matchParentSize().padding(end = FieldGap).clip(RoundedCornerShape(LieveDimens.radiusSmall))
-                            .clickable(onClickLabel = Strings.dates_range_activate(n).localized(), role = Role.Button) { controller.activateRow(id) },
+                            .clickable(onClickLabel = Res.string.dates_range_activate.localized(n), role = Role.Button) { controller.activateRow(id) },
                     )
                 }
             }
             Box(Modifier.width(RemoveColumn)) {
                 if (row.index > 1) {
-                    SquareIconButton(LieveIcons.Remove, Strings.dates_range_remove(n).localized(), enabled = row.removable) { controller.removeRow(id) }
+                    SquareIconButton(LieveIcons.Remove, Res.string.dates_range_remove.localized(n), enabled = row.removable) { controller.removeRow(id) }
                 }
             }
         }
@@ -289,18 +289,18 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
             StatusLine(text, MessageKind.ERROR, Modifier.weight(1f), maxLines = 3)
             if (state.blocked) {
                 Spacer(Modifier.width(LieveDimens.m))
-                SecondaryButton(Strings.dates_go_to_rename.localized(), controller::goToNumbering)
+                SecondaryButton(Res.string.dates_go_to_rename.localized(), controller::goToNumbering)
             }
         }
     }
     if (state.needsOverlapChoice) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-            Text(Strings.dates_repeated_hour.localized(), style = MaterialTheme.typography.bodyMedium)
+            Text(Res.string.dates_repeated_hour.localized(), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.width(LieveDimens.s))
             SegmentedControl<OverlapChoice?>(
                 segments = listOf(
-                    Segment(OverlapChoice.EARLIER_OFFSET, Strings.dates_repeated_hour_first.localized(), null, Strings.dates_repeated_hour_first_description.localized()),
-                    Segment(OverlapChoice.LATER_OFFSET, Strings.dates_repeated_hour_second.localized(), null, Strings.dates_repeated_hour_second_description.localized()),
+                    Segment(OverlapChoice.EARLIER_OFFSET, Res.string.dates_repeated_hour_first.localized(), null, Res.string.dates_repeated_hour_first_description.localized()),
+                    Segment(OverlapChoice.LATER_OFFSET, Res.string.dates_repeated_hour_second.localized(), null, Res.string.dates_repeated_hour_second_description.localized()),
                 ),
                 selected = state.overlapChoice,
                 onSelect = { choice -> choice?.let(controller::setOverlapChoice) },
@@ -320,14 +320,14 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
     TableFrame(
         modifier = Modifier.fillMaxSize(),
         header = {
-            TableHeaderCell(Strings.file.localized(), Modifier.weight(1.1f))
-            TableHeaderCell(Strings.dates_column_current.localized(), Modifier.weight(1f))
-            TableHeaderCell(Strings.dates_column_new.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f))
+            TableHeaderCell(Res.string.dates_column_current.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.dates_column_new.localized(), Modifier.weight(1f))
             Spacer(Modifier.width(CheckColumn))
         },
     ) {
         if (state.preview.isEmpty()) {
-            if (state.noMedia) EmptyHint(Strings.no_media_in_folder.localized())
+            if (state.noMedia) EmptyHint(Res.string.no_media_in_folder.localized())
             return@TableFrame
         }
         Box(Modifier.weight(1f)) {
@@ -349,8 +349,8 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                             tooltip = {
                                 Surface(shape = RoundedCornerShape(LieveDimens.radiusSmall), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 4.dp) {
                                     Text(
-                                        Strings.dates_tooltip_tag(row.currentSource ?: Strings.none).localized() + "\n" +
-                                            Strings.dates_tooltip_modified(row.fileModified ?: Strings.not_available).localized(),
+                                        Res.string.dates_tooltip_tag.localized(row.currentSource ?: Res.string.none.text()) + "\n" +
+                                            Res.string.dates_tooltip_modified.localized(row.fileModified ?: Res.string.not_available.text()),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(6.dp),
                                     )
@@ -371,7 +371,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                                 Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
                             }
                         }
-                        val description = Strings.dates_select_file(row.fileName).localized()
+                        val description = Res.string.dates_select_file.localized(row.fileName)
                         Box(
                             Modifier.width(CheckColumn).fillMaxHeight()
                                 .toggleable(value = row.checked, enabled = row.checkable, role = Role.Checkbox) { controller.toggleFile(row.id) }
@@ -396,16 +396,16 @@ private fun ResultPanel(state: DatesUiState, controller: DatesController) {
     Panel(Modifier.fillMaxSize()) {
         Row(Modifier.padding(LieveDimens.m), verticalAlignment = Alignment.CenterVertically) {
             StatusLine(result.summary.localized(), result.kind, Modifier.weight(1f), maxLines = 3)
-            SecondaryButton(Strings.dates_copy_log.localized(), { controller.copyLog(language) })
+            SecondaryButton(Res.string.dates_copy_log.localized(), { controller.copyLog(language) })
             ButtonGap()
-            QuietButton(Strings.dates_new_preview.localized(), controller::dismissResult)
+            QuietButton(Res.string.dates_new_preview.localized(), controller::dismissResult)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         val scroll = rememberScrollState()
         Box(Modifier.weight(1f).padding(LieveDimens.m)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 result.details.forEach { Text(it.localized(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 1.dp)) }
-                if (result.details.isEmpty()) Text(Strings.dates_result_all_updated.localized(), style = MaterialTheme.typography.bodyMedium)
+                if (result.details.isEmpty()) Text(Res.string.dates_result_all_updated.localized(), style = MaterialTheme.typography.bodyMedium)
             }
             VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
@@ -417,17 +417,17 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
     state.confirm?.let { c ->
         AlertDialog(
             onDismissRequest = controller::cancelDialog,
-            title = { Text(if (c.count == 1) Strings.dates_confirm_title_one.localized() else Strings.dates_confirm_title_other(c.count).localized()) },
+            title = { Text(if (c.count == 1) Res.string.dates_confirm_title_one.localized() else Res.string.dates_confirm_title_other.localized(c.count)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Strings.dates_confirm_no_backup.localized())
-                    Text(Strings.folder_named(c.folderName).localized())
+                    Text(Res.string.dates_confirm_no_backup.localized())
+                    Text(Res.string.folder_named.localized(c.folderName))
                     c.ranges.forEach { Text("• " + it.localized()) }
-                    if (c.excluded > 0) Text(Strings.dates_confirm_excluded(c.excluded).localized())
+                    if (c.excluded > 0) Text(Res.string.dates_confirm_excluded.localized(c.excluded))
                 }
             },
-            confirmButton = { PrimaryButton(Strings.dates_apply(Format.files(c.count)).localized(), controller::confirmApply) },
-            dismissButton = { QuietButton(Strings.cancel.localized(), controller::cancelDialog) },
+            confirmButton = { PrimaryButton(Res.string.update_files.localized(Format.files(c.count)), controller::confirmApply) },
+            dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialog) },
         )
     }
 }
@@ -441,11 +441,11 @@ private fun DatePickerFor(current: String, onDismiss: () -> Unit, onPicked: (Loc
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            QuietButton(Strings.ok.localized(), {
+            QuietButton(Res.string.ok.localized(), {
                 pickerState.selectedDateMillis?.let { onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onDismiss()
             })
         },
-        dismissButton = { QuietButton(Strings.cancel.localized(), onDismiss) },
+        dismissButton = { QuietButton(Res.string.cancel.localized(), onDismiss) },
     ) {
         DatePicker(state = pickerState)
     }
@@ -461,9 +461,9 @@ private fun TimePickerFor(current: String, onDismiss: () -> Unit, onPicked: (Loc
         onDismissRequest = onDismiss,
         // Senza un limite il dialogo di Material occuperebbe tutta l'altezza della finestra.
         modifier = Modifier.height(400.dp),
-        title = { Text(Strings.dates_pick_time.localized(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = LieveDimens.l)) },
-        confirmButton = { QuietButton(Strings.ok.localized(), { onPicked(LocalTime.of(pickerState.hour, pickerState.minute)) }) },
-        dismissButton = { QuietButton(Strings.cancel.localized(), onDismiss) },
+        title = { Text(Res.string.dates_pick_time.localized(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = LieveDimens.l)) },
+        confirmButton = { QuietButton(Res.string.ok.localized(), { onPicked(LocalTime.of(pickerState.hour, pickerState.minute)) }) },
+        dismissButton = { QuietButton(Res.string.cancel.localized(), onDismiss) },
     ) {
         // Orizzontale: entra anche nella finestra alla dimensione minima.
         TimePicker(state = pickerState, layoutType = TimePickerLayoutType.Horizontal)

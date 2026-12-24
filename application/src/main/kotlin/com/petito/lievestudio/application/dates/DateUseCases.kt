@@ -18,7 +18,7 @@ import com.petito.lievestudio.domain.dates.DateRuleInput
 import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.domain.dates.OverlapChoice
 import com.petito.lievestudio.domain.model.FolderSnapshot
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
@@ -92,10 +92,10 @@ class ApplyDates(
     ): DatesOutcome = coordinator.runExclusive(OperationKind.DATES) {
         val live = session.currentSnapshot
         if (live == null || live.folder != snapshot.folder || live.revision != snapshot.revision) {
-            return@runExclusive DatesOutcome(emptyList(), false, Strings.folder_changed_check_preview, Localized.EMPTY)
+            return@runExclusive DatesOutcome(emptyList(), false, Res.string.folder_changed_check_preview.text(), Localized.EMPTY)
         }
         if (!plan.canApply) {
-            return@runExclusive DatesOutcome(emptyList(), false, Strings.dates_error_invalid_plan, Localized.EMPTY)
+            return@runExclusive DatesOutcome(emptyList(), false, Res.string.dates_error_invalid_plan.text(), Localized.EMPTY)
         }
         val log = LocalizedLog()
         val results = mutableListOf<DateFileResult>()
@@ -104,7 +104,7 @@ class ApplyDates(
         todo.forEachIndexed { index, assignment ->
             if (cancelRequested.get()) {
                 cancelled = true
-                results += DateFileResult(assignment.item.fileName, DateFileStatus.NOT_PROCESSED, Strings.dates_file_cancelled)
+                results += DateFileResult(assignment.item.fileName, DateFileStatus.NOT_PROCESSED, Res.string.dates_file_cancelled.text())
                 return@forEachIndexed
             }
             onProgress(DatesProgress(index, todo.size, assignment.item.fileName))
@@ -135,11 +135,11 @@ class ApplyDates(
 
         val current = files.fingerprint(path)
         if (current == null || !sameFile(current, item.fingerprint)) {
-            log.appendLine(Strings.dates_log_file_changed(expected, item.fileName))
-            return DateFileResult(item.fileName, DateFileStatus.ERROR, Strings.dates_file_changed)
+            log.appendLine(Res.string.dates_log_file_changed.text(expected, item.fileName))
+            return DateFileResult(item.fileName, DateFileStatus.ERROR, Res.string.dates_file_changed.text())
         }
         if (before != null && tagsMatch(before, expected).size == DATE_TAGS.size && item.modifiedAt == instant) {
-            log.appendLine(Strings.dates_log_already_correct(item.fileName, expected))
+            log.appendLine(Res.string.dates_log_already_correct.text(item.fileName, expected))
             return DateFileResult(item.fileName, DateFileStatus.ALREADY_CORRECT, null, DATE_TAGS)
         }
 
@@ -147,7 +147,7 @@ class ApplyDates(
         log.appendLine(raw("${item.fileName} → $expected · exit ${write.exitCode}"))
         if (write.log.isNotBlank()) log.appendLine(raw(write.log.trim().prependIndent("    ")))
         if (!write.succeeded) {
-            return DateFileResult(item.fileName, DateFileStatus.ERROR, write.error ?: Strings.dates_error_exiftool)
+            return DateFileResult(item.fileName, DateFileStatus.ERROR, write.error ?: Res.string.dates_error_exiftool.text())
         }
 
         val after = reader.read(listOf(path))[path]
@@ -156,16 +156,16 @@ class ApplyDates(
         if (matched.isEmpty()) {
             return DateFileResult(
                 item.fileName, DateFileStatus.PARTIAL,
-                Strings.dates_file_not_verified,
+                Res.string.dates_file_not_verified.text(),
             )
         }
         val fs = timeWriter.setTimes(path, instant)
         if (!fs.ok) {
             val reason = fs.message ?: Localized.EMPTY
-            log.appendLine(Strings.dates_log_filesystem(reason))
+            log.appendLine(Res.string.dates_log_filesystem.text(reason))
             return DateFileResult(
                 item.fileName, DateFileStatus.PARTIAL,
-                Strings.dates_filesystem_not_set(reason), matched,
+                Res.string.dates_filesystem_not_set.text(reason), matched,
             )
         }
         val missing = DATE_TAGS.filter { it !in matched }
@@ -173,12 +173,12 @@ class ApplyDates(
         return when {
             mismatched.isNotEmpty() -> DateFileResult(
                 item.fileName, DateFileStatus.PARTIAL,
-                Strings.dates_file_fields_not_updated(mismatched.joinToString()), matched,
+                Res.string.dates_file_fields_not_updated.text(mismatched.joinToString()), matched,
             )
             else -> DateFileResult(
                 item.fileName, DateFileStatus.UPDATED,
                 if (missing.isNotEmpty()) {
-                    Strings.dates_file_fields_missing(missing.joinToString())
+                    Res.string.dates_file_fields_missing.text(missing.joinToString())
                 } else {
                     fs.precisionNote
                 },

@@ -21,7 +21,7 @@ import com.petito.lievestudio.domain.compression.ProcessedTimeTracker
 import com.petito.lievestudio.domain.compression.ProgressMath
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.model.MediaItem
-import com.petito.lievestudio.strings.Strings
+import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -34,7 +34,7 @@ import java.nio.file.Path
 class ProbeVideo(private val probe: VideoProbePort) {
     suspend operator fun invoke(file: Path): VideoProbeResult = when (val r = probe.probe(file)) {
         is VideoProbeResult.Ok ->
-            if (r.probe.videoTracks == 0) VideoProbeResult.Failed(Strings.compress_error_no_video_track, r.probe.raw) else r
+            if (r.probe.videoTracks == 0) VideoProbeResult.Failed(Res.string.compress_error_no_video_track.text(), r.probe.raw) else r
         is VideoProbeResult.Failed -> r
     }
 }
@@ -102,12 +102,12 @@ class CompressVideo(
         val source = folder.resolve(item.fileName)
 
         val current = files.fingerprint(source)
-            ?: return CompressionOutcome.Stale(Strings.compress_error_video_missing)
+            ?: return CompressionOutcome.Stale(Res.string.compress_error_video_missing.text())
         if (!sameFile(current, item.fingerprint)) {
-            return CompressionOutcome.Stale(Strings.compress_error_video_changed)
+            return CompressionOutcome.Stale(Res.string.compress_error_video_changed.text())
         }
         if (!files.isWritableDirectory(folder)) {
-            return CompressionOutcome.Failed(Strings.error_folder_not_writable, null, null)
+            return CompressionOutcome.Failed(Res.string.error_folder_not_writable.text(), null, null)
         }
 
         val tempDir = try {
@@ -197,7 +197,7 @@ class CompressVideo(
                 }
                 // Il file completo è recuperabile: si preserva e se ne indica il percorso.
                 return CompressionOutcome.Failed(
-                    Strings.compress_error_move_failed(tempOut),
+                    Res.string.compress_error_move_failed.text(tempOut),
                     e.text, tempOut,
                 )
             }
@@ -205,20 +205,20 @@ class CompressVideo(
     }
 
     private fun messageFor(e: FileOperationException): Localized = when (e.kind) {
-        FileOperationException.Kind.ACCESS_DENIED -> Strings.error_folder_not_writable
-        FileOperationException.Kind.NO_SPACE -> Strings.compress_error_disk_full
-        else -> Strings.compress_error_disk
+        FileOperationException.Kind.ACCESS_DENIED -> Res.string.error_folder_not_writable.text()
+        FileOperationException.Kind.NO_SPACE -> Res.string.compress_error_disk_full.text()
+        else -> Res.string.compress_error_disk.text()
     }
 
     private fun messageFor(failure: EncodeFailure?, exitCode: Int?): Localized = when (failure) {
-        EncodeFailure.NO_SPACE -> Strings.compress_error_disk_full
-        EncodeFailure.CORRUPT_INPUT -> Strings.compress_error_unreadable_format
-        EncodeFailure.INCOMPATIBLE_TRACK -> Strings.compress_error_unsupported_track
-        EncodeFailure.ODD_DIMENSIONS -> Strings.compress_error_odd_dimensions
-        EncodeFailure.ACCESS_DENIED -> Strings.error_folder_not_writable
-        EncodeFailure.TOOL_MISSING -> Strings.tool_ffmpeg_missing
+        EncodeFailure.NO_SPACE -> Res.string.compress_error_disk_full.text()
+        EncodeFailure.CORRUPT_INPUT -> Res.string.compress_error_unreadable_format.text()
+        EncodeFailure.INCOMPATIBLE_TRACK -> Res.string.compress_error_unsupported_track.text()
+        EncodeFailure.ODD_DIMENSIONS -> Res.string.compress_error_odd_dimensions.text()
+        EncodeFailure.ACCESS_DENIED -> Res.string.error_folder_not_writable.text()
+        EncodeFailure.TOOL_MISSING -> Res.string.tool_ffmpeg_missing.text()
         EncodeFailure.UNKNOWN, null ->
-            if (exitCode == 0) Strings.compress_error_no_valid_output
-            else Strings.compress_failed_exit_code(exitCode ?: Strings.unknown)
+            if (exitCode == 0) Res.string.compress_error_no_valid_output.text()
+            else Res.string.compress_failed_exit_code.text(exitCode ?: Res.string.unknown.text())
     }
 }
