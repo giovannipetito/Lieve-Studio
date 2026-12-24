@@ -110,7 +110,6 @@
     <string name="rename_compressed_copies_one">The sequence includes 1 compressed copy.</string>
     <string name="rename_compressed_copies_other">The sequence includes %1$s compressed copies.</string>
     <string name="rename_missing_dates">%1$s without a date.</string>
-    <string name="rename_reset_nothing">Names and order are already the original ones.</string>
     <string name="rename_reset_done">Original order restored.</string>
     <string name="rename_undo_done">Original order and names restored for %1$s.</string>
     <string name="rename_undo_missing">No longer present: %1$s.</string>
@@ -195,8 +194,6 @@
     <string name="dates_all_files">All files</string>
     <string name="dates_stopping">Stopping after the current file… %1$s of %2$s</string>
     <string name="dates_updating">Updating %1$s of %2$s</string>
-    <string name="dates_field_date">Date</string>
-    <string name="dates_field_base_time">Base time</string>
     <string name="dates_field_from">From</string>
     <string name="dates_field_to">To</string>
     <string name="dates_range_add">Add range</string>
@@ -204,7 +201,7 @@
     <string name="dates_field_date_range">Date, range %1$s</string>
     <string name="dates_pick_date">Select date</string>
     <string name="dates_date_placeholder">DD/MM/YYYY</string>
-    <string name="dates_field_base_time_range">Base time, range %1$s</string>
+    <string name="dates_field_time_range">Time, range %1$s</string>
     <string name="dates_pick_time">Select time</string>
     <string name="dates_field_from_range">From, range %1$s</string>
     <string name="dates_field_to_range">To, range %1$s</string>

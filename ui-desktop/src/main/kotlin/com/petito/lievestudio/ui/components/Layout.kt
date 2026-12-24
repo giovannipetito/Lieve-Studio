@@ -3,6 +3,7 @@ package com.petito.lievestudio.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -62,7 +63,7 @@ fun TabScaffold(
     Column(modifier.fillMaxSize().padding(horizontal = LieveDimens.screenPadding)) {
         if (toolbar) {
             Row(
-                Modifier.padding(top = LieveDimens.folderBarGap).fillMaxWidth().height(LieveDimens.toolbarHeight),
+                Modifier.padding(top = LieveDimens.folderBarGap, bottom = LieveDimens.contentGap).fillMaxWidth().height(LieveDimens.controlHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = leading)
@@ -70,8 +71,11 @@ fun TabScaffold(
                 Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth(), content = content)
-        HorizontalDivider(Modifier.padding(top = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(bottom = LieveDimens.actionBarGap),
+            verticalArrangement = Arrangement.spacedBy(LieveDimens.contentGap),
+            content = content,
+        )
         Row(
             Modifier.fillMaxWidth().height(LieveDimens.actionBarHeight),
             verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +232,7 @@ fun EmptyHint(text: String) {
 @Composable
 fun NoFolderHint() = EmptyHint(Res.string.folder_start_hint.localized())
 
-/** Etichetta di campo o di gruppo (es. "Data", "Ordine di partenza"). */
+/** Etichetta di campo o di gruppo (es. "Avanzamento"). */
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

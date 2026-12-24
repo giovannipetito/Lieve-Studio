@@ -172,6 +172,9 @@ class NumberingController(
     private fun updatePending(snap: FolderSnapshot) {
         _pending.value = _state.value.order != StartOrder.NAME ||
             ordered != MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
+        // Si annulla solo se c'è qualcosa da annullare: ordine modificato o file già rinominati.
+        val canUndo = !coordinator.isBusy && (_pending.value || history.last.value != null)
+        _state.update { it.copy(canUndo = canUndo) }
     }
 
     private fun rebuild() {
@@ -210,7 +213,6 @@ class NumberingController(
                 statusKind = kind,
                 warnings = warningsFor(snap, missing.size),
                 canRename = p.canApply && snap.writable && !busy,
-                canUndo = !busy,
                 running = busy && it.running,
             )
         }
@@ -380,14 +382,9 @@ class NumberingController(
         when {
             last != null -> _state.update { it.copy(undoConfirm = last.moves.size) }
             else -> {
-                val before = ordered
-                val wasDefault = _state.value.order == StartOrder.NAME
+                if (!_pending.value) return
                 resetOrder()
-                lastResult = if (wasDefault && before == ordered) {
-                    Res.string.rename_reset_nothing.text() to StatusKind.INFO
-                } else {
-                    Res.string.rename_reset_done.text() to StatusKind.OK
-                }
+                lastResult = Res.string.rename_reset_done.text() to StatusKind.OK
                 rebuild()
             }
         }

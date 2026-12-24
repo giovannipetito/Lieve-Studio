@@ -137,7 +137,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 273f // centro della prima riga, senza avvisi sopra la tabella
+            val first = 241f // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -201,7 +201,7 @@ class AppGraphTest {
                     LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Fascia centrale dell'area del tab, dove compare solo l'invito.
-                val middle = (196 + height - 57) / 2
+                val middle = (188 + height - 50) / 2
                 fun hint(tab: Tab): List<Int> {
                     window.selectTab(tab); scene.settle(12)
                     val image = scene.render(System.nanoTime())
@@ -331,7 +331,7 @@ class AppGraphTest {
                 close()
             }
             scene(760, 560).apply {
-                settle(); click(Offset(185f, 200f)); snap("22-min-seleziona-ora")
+                settle(); click(Offset(185f, 162f)); snap("22-min-seleziona-ora")
                 close()
             }
         } finally {
@@ -358,24 +358,25 @@ class AppGraphTest {
         val undoButton = Offset(745f, 736f)
         fun order() = numbering.state.value.rows.map { it.currentName }
         fun onDisk() = folder.toFile().listFiles()!!.associate { it.name to it.readText().take(10) }
-        fun idle() { waitUntil { !numbering.state.value.running && numbering.state.value.canUndo }; Thread.sleep(1_200); scene.settle() }
+        fun idle() { waitUntil { !numbering.state.value.running && window.state.value.activeOperation == null }; Thread.sleep(1_200); scene.settle() }
         fun rename() { numbering.requestRename(); numbering.confirmRename(); idle() }
         try {
             window.dropOnHeader(listOf(folder))
             waitUntil { order() == names }
             scene.settle()
+            assertEquals(false, numbering.state.value.canUndo, "nessuna modifica da annullare")
 
             // Solo ordine: basta il clic, nessun file toccato.
             numbering.selectOrder(com.petito.lievestudio.domain.numbering.StartOrder.MODIFICATION_DATE)
             numbering.invert()
             numbering.move(numbering.state.value.rows[0].id, 3)
+            assertEquals(true, numbering.state.value.canUndo)
             scene.settle()
             scene.click(undoButton)
             assertEquals(names, order())
             assertEquals(com.petito.lievestudio.domain.numbering.StartOrder.NAME, numbering.state.value.order)
             assertEquals("Ordine originale ripristinato.", numbering.state.value.status.it)
-            scene.click(undoButton)
-            assertEquals("Nomi e ordine sono già quelli originali.", numbering.state.value.status.it)
+            assertEquals(false, numbering.state.value.canUndo)
 
             // Due rinomine consecutive, poi un file modificato: si torna comunque ai nomi di partenza.
             numbering.invert(); rename()
@@ -388,6 +389,7 @@ class AppGraphTest {
             numbering.confirmUndo(); idle()
             assertEquals(names.associateWith { it }, onDisk())
             assertEquals(names, order())
+            assertEquals(false, numbering.state.value.canUndo)
 
             // Un file eliminato nel frattempo non blocca il ripristino degli altri.
             rename()
@@ -610,7 +612,7 @@ class AppGraphTest {
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
         /** Icona dell'orologio nella prima riga di Date e orari. */
-        val CLOCK_ICON = Offset(235f, 200f)
+        val CLOCK_ICON = Offset(235f, 162f)
     }
 }
 

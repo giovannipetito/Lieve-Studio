@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,7 +73,6 @@ import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.dates.DatesUiState
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.EmptyHint
-import com.petito.lievestudio.ui.components.FieldLabel
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
 import com.petito.lievestudio.ui.components.NoFolderHint
@@ -121,23 +119,20 @@ fun DatesScreen(controller: DatesController) {
             }
         },
     ) {
-        // Regole, avvisi e anteprima scorrono insieme; la barra delle azioni resta fissa in basso.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val previewHeight = maxOf(maxHeight - LieveDimens.folderBarGap - 100.dp, 220.dp)
-            val outer = rememberScrollState()
-            Column(Modifier.fillMaxSize().verticalScroll(outer).padding(end = 10.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(LieveDimens.contentGap)) {
                 RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
-                HorizontalDivider(Modifier.padding(vertical = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
                 Notices(state, controller)
                 if (state.hasFolder) {
-                    Box(Modifier.height(previewHeight).fillMaxWidth().padding(top = LieveDimens.xs)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (state.result != null) ResultPanel(state, controller) else PreviewTable(state, controller)
                     }
                 }
             }
-            // Fuori dalla colonna: centrato sull'intera area come in Rinomina, senza salti al cambio tab.
-            if (!state.hasFolder) Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.toolbarHeight)) { NoFolderHint() }
-            VerticalScrollbar(rememberScrollbarAdapter(outer), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+            // Fuori dalla colonna: centrato sulla stessa area di Rinomina, senza salti al cambio tab.
+            if (!state.hasFolder) {
+                Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.controlHeight + LieveDimens.contentGap)) { NoFolderHint() }
+            }
         }
     }
     pickerFor?.let { id ->
@@ -180,16 +175,9 @@ private fun DatesStatus(state: DatesUiState) {
 
 @Composable
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
-    // Etichette nello spazio sotto la zona di rilascio: i campi sono alla stessa altezza dei controlli di Rinomina.
-    Column(Modifier.padding(top = LieveDimens.folderBarGap - 14.dp)) {
-        Row(Modifier.padding(bottom = 1.dp)) {
-            FieldLabel(Res.string.dates_field_date.localized(), Modifier.weight(1f).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_base_time.localized(), Modifier.weight(1f).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_from.localized(), Modifier.weight(1f).padding(end = FieldGap))
-            FieldLabel(Res.string.dates_field_to.localized(), Modifier.weight(1f).padding(end = FieldGap))
-            Spacer(Modifier.width(EndColumn))
-        }
-        // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
+    // 3 dp sono il margine interno per l'evidenziazione: i campi restano alla stessa altezza dei controlli di Rinomina.
+    Column(Modifier.padding(top = LieveDimens.folderBarGap - 3.dp)) {
+        // Molti intervalli: scorrimento verticale.
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.rows.forEach { row -> RuleRow(state, row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
@@ -224,21 +212,21 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
                     StepperField(
                         value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
                         onStep = { controller.stepTime(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_base_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
+                        accessibleLabel = Res.string.dates_field_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
                         enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
                         modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
                         onStep = { controller.stepFrom(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true,
+                        accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true, placeholder = Res.string.dates_field_from.localized(),
                         enabled = row.boundsEnabled, isError = row.fromError,
                         modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
                     StepperField(
                         value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
                         onStep = { controller.stepTo(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true,
+                        accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true, placeholder = Res.string.dates_field_to.localized(),
                         enabled = row.boundsEnabled, isError = row.toError,
                         modifier = Modifier.weight(1f).padding(end = FieldGap),
                     )
@@ -287,7 +275,7 @@ private fun AllFilesCheckbox(state: DatesUiState, controller: DatesController) {
 @Composable
 private fun Notices(state: DatesUiState, controller: DatesController) {
     state.blockingText?.localized()?.let { text ->
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             StatusLine(text, MessageKind.ERROR, Modifier.weight(1f), maxLines = 3)
             if (state.blocked) {
                 Spacer(Modifier.width(LieveDimens.m))
@@ -296,7 +284,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
         }
     }
     if (state.needsOverlapChoice) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Res.string.dates_repeated_hour.localized(), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.width(LieveDimens.s))
             SegmentedControl<OverlapChoice?>(
@@ -311,7 +299,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
             )
         }
     }
-    state.notices.forEach { StatusLine(it.localized(), MessageKind.WARNING, Modifier.padding(vertical = 2.dp)) }
+    state.notices.forEach { StatusLine(it.localized(), MessageKind.WARNING) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -325,7 +313,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
             TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f))
             TableHeaderCell(Res.string.dates_column_current.localized(), Modifier.weight(1f))
             TableHeaderCell(Res.string.dates_column_new.localized(), Modifier.weight(1f))
-            Spacer(Modifier.width(CheckColumn))
+            Spacer(Modifier.width(CheckColumn + 8.dp)) // casella e barra di scorrimento
         },
     ) {
         if (state.preview.isEmpty()) {

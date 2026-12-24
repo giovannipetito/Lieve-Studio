@@ -103,7 +103,7 @@ object DateRules {
     val EXIF_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss")
 
     /**
-     * Regola fondamentale: data della riga + ora di base + numero del file in minuti.
+     * Regola fondamentale: data della riga + ora + numero del file in minuti.
      * Il numero non si azzera all'inizio dell'intervallo; i secondi restano a zero.
      */
     fun effectiveDateTime(date: LocalDate, baseTime: LocalTime, number: Long): LocalDateTime? = try {

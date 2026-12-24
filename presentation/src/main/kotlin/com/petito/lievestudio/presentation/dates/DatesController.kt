@@ -142,7 +142,7 @@ data class DatesUiState(
 }
 
 /**
- * Date e orari: data della riga + ora di base + numero del file in minuti. Il modulo non scrive
+ * Date e orari: data della riga + ora + numero del file in minuti. Il modulo non scrive
  * file al cambio di un campo; gli stessi calcolatori alimentano anteprima ed esecuzione.
  */
 class DatesController(

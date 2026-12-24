@@ -110,7 +110,6 @@
     <string name="rename_compressed_copies_one">La sequenza include 1 copia compressa.</string>
     <string name="rename_compressed_copies_other">La sequenza include %1$s copie compresse.</string>
     <string name="rename_missing_dates">%1$s senza data: in coda.</string>
-    <string name="rename_reset_nothing">Nomi e ordine sono già quelli originali.</string>
     <string name="rename_reset_done">Ordine originale ripristinato.</string>
     <string name="rename_undo_done">Ripristinati ordine e nomi originali di %1$s.</string>
     <string name="rename_undo_missing">Non più presenti: %1$s.</string>
@@ -195,8 +194,6 @@
     <string name="dates_all_files">Tutti i file</string>
     <string name="dates_stopping">Arresto dopo il file corrente… %1$s di %2$s</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
-    <string name="dates_field_date">Data</string>
-    <string name="dates_field_base_time">Ora di base</string>
     <string name="dates_field_from">Da</string>
     <string name="dates_field_to">A</string>
     <string name="dates_range_add">Aggiungi intervallo</string>
@@ -204,7 +201,7 @@
     <string name="dates_field_date_range">Data, intervallo %1$s</string>
     <string name="dates_pick_date">Seleziona data</string>
     <string name="dates_date_placeholder">GG/MM/AAAA</string>
-    <string name="dates_field_base_time_range">Ora di base, intervallo %1$s</string>
+    <string name="dates_field_time_range">Ora, intervallo %1$s</string>
     <string name="dates_pick_time">Seleziona ora</string>
     <string name="dates_field_from_range">Da, intervallo %1$s</string>
     <string name="dates_field_to_range">A, intervallo %1$s</string>

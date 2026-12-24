@@ -122,7 +122,7 @@ fun NumberingScreen(controller: NumberingController) {
             PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
         },
     ) {
-        state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING, Modifier.padding(bottom = LieveDimens.xs)) }
+        state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!state.hasFolder) {
                 NoFolderHint()
