@@ -23,7 +23,11 @@ import com.petito.lievestudio.domain.dates.RuleField
 import com.petito.lievestudio.domain.dates.RuleId
 import com.petito.lievestudio.domain.dates.RuleIssue
 import com.petito.lievestudio.domain.model.FolderSnapshot
+import com.petito.lievestudio.domain.dates.DateAssignment
+import com.petito.lievestudio.domain.naming.NaturalOrderComparator
+import com.petito.lievestudio.domain.naming.NumericName
 import com.petito.lievestudio.domain.model.MediaId
+import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.model.MediaKind
 import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
@@ -31,6 +35,7 @@ import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.Navigation
 import com.petito.lievestudio.presentation.common.ParseResult
+import com.petito.lievestudio.presentation.common.PendingChanges
 import com.petito.lievestudio.presentation.common.SafeCanceller
 import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.strings.Strings
@@ -64,11 +69,14 @@ data class DateRowUi(
     val fromError: Boolean,
     val toError: Boolean,
     val messages: List<Localized>,
-    val matches: Int?,
     /** Con ALL: solo data e ora della prima riga restano attive. */
     val dateTimeEnabled: Boolean,
     val boundsEnabled: Boolean,
     val removable: Boolean,
+    /** L'unico intervallo modificabile, dai campi e dalle caselle della tabella. */
+    val active: Boolean,
+    /** Un clic sulla riga bloccata la rende attiva. */
+    val activatable: Boolean,
 )
 
 data class DatePreviewRow(
@@ -83,7 +91,8 @@ data class DatePreviewRow(
     val next: Localized,
     val warning: Localized?,
     val blocking: Boolean,
-    val excluded: Boolean,
+    val checked: Boolean,
+    val checkable: Boolean,
 )
 
 data class DatesConfirmUi(
@@ -105,12 +114,19 @@ data class DatesResultUi(
 
 data class DatesUiState(
     val hasFolder: Boolean = false,
+    /** Cartella caricata ma senza foto né video. */
+    val noMedia: Boolean = false,
     val rows: List<DateRowUi> = emptyList(),
     val allMode: Boolean = false,
     val preview: List<DatePreviewRow> = emptyList(),
     val selectedCount: Int = 0,
-    val nonNumericCount: Int = 0,
-    val allIncomplete: Boolean = false,
+    /** Almeno un file senza nome numerico: tutto disattivato finché non si corregge in Rinomina. */
+    val blocked: Boolean = false,
+    /** Il modulo si può compilare: cartella con foto o video, nomi numerici, nessuna scrittura in corso. */
+    val editable: Boolean = false,
+    val canAddRange: Boolean = false,
+    /** Valori diversi da quelli iniziali e non ancora scritti nei file. */
+    val pending: Boolean = false,
     val notices: List<Localized> = emptyList(),
     val blockingText: Localized? = null,
     val needsOverlapChoice: Boolean = false,
@@ -141,13 +157,17 @@ class DatesController(
     private val messages: MessageCenter,
     dispatchers: AppDispatchers,
     private val today: () -> LocalDate = { LocalDate.now() },
-) : SafeCanceller {
+) : SafeCanceller, PendingChanges {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
     private val _state = MutableStateFlow(DatesUiState())
     val state: StateFlow<DatesUiState> = _state.asStateFlow()
+    private val _pending = MutableStateFlow(false)
+    override val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
     private var nextId = 1L
-    private var rows: List<DateRowInput> = listOf(initialRow())
+    private var initial = initialRow()
+    private var rows: List<DateRowInput> = listOf(initial)
+    private var activeId = initial.id
     private var allMode = false
     private var overlapChoice: OverlapChoice? = null
     private var snapshot: FolderSnapshot? = null
@@ -170,17 +190,36 @@ class DatesController(
 
     private fun initialRow() = DateRowInput(nextId++, today().format(Format.DATE), "12:00", "", "")
 
+    /** Una sola riga con i valori iniziali, "Tutti i file" spento. */
+    private fun resetForm() {
+        initial = initialRow()
+        rows = listOf(initial)
+        activeId = initial.id
+        allMode = false
+        overlapChoice = null
+    }
+
+    override fun discardChanges() {
+        if (_state.value.running) return
+        resetForm()
+        _state.update { it.copy(confirm = null, result = null) }
+        recompute()
+    }
+
+    private val editable: Boolean
+        get() = snapshot?.items?.isNotEmpty() == true && plan?.blockedByNames == false && !_state.value.running
+
     override fun cancelSafely() = cancelRun()
 
     private fun onSnapshot(snap: FolderSnapshot?) {
         val previous = snapshot
         snapshot = snap
         if (snap == null) {
-            metadata = emptyMap(); recompute(); return
+            metadata = emptyMap(); resetForm(); recompute(); return
         }
-        if (previous?.sessionId != snap.sessionId) {
-            // Nuova cartella: una riga, ALL non selezionato.
-            rows = listOf(initialRow()); allMode = false; overlapChoice = null
+        // Nuova cartella, oppure cartella che ora blocca il modulo: le modifiche non salvate si azzerano.
+        if (previous?.sessionId != snap.sessionId || snap.items.isEmpty() || snap.items.any { numberOf(it) == null }) {
+            resetForm()
             _state.update { it.copy(result = null) }
         }
         val confirm = _state.value.confirm
@@ -231,41 +270,94 @@ class DatesController(
         return ((v ?: if (delta > 0) 0 else 1) + delta).coerceAtLeast(0).toString()
     }
 
-    /** Nuovo gruppo indipendente: Da = A precedente + 1, A da completare. */
+    /** Nuovo gruppo indipendente e attivo: Da = A precedente + 1, A da completare. */
     fun addRow() {
-        if (allMode || _state.value.running) return
+        if (!editable || !_state.value.canAddRange) return
         val last = rows.last()
         val from = Format.parseBound(last.toText).valueOrNull()?.plus(1)?.toString() ?: ""
-        rows = rows + DateRowInput(nextId++, last.dateText, last.timeText, from, "")
-        recompute()
+        val added = DateRowInput(nextId++, last.dateText, last.timeText, from, "")
+        rows = rows + added
+        activeId = added.id
+        changed()
     }
 
     /** Rimuove solo la riga indicata; l'unica riga iniziale non si rimuove. */
     fun removeRow(id: Long) {
-        if (allMode || rows.size <= 1 || rows.first().id == id) return
+        val index = rows.indexOfFirst { it.id == id }
+        if (!editable || allMode || index < 1) return
+        if (activeId == id) activeId = rows[index - 1].id
         rows = rows.filter { it.id != id }
+        changed()
+    }
+
+    /** Rende modificabile un altro intervallo. */
+    fun activateRow(id: Long) {
+        if (!editable || allMode || rows.none { it.id == id }) return
+        activeId = id
         recompute()
     }
+
+    /**
+     * Clic sulla casella di un file: agisce sugli estremi dell'intervallo attivo. Senza selezione parte
+     * da quel numero; poi un numero maggiore di Da sposta A e uno minore sposta Da. L'ultimo file
+     * selezionato si spegne (A passa al file precedente); il numero di Da riduce la selezione a quel
+     * solo file, e un altro clic la svuota.
+     */
+    fun toggleFile(fileId: MediaId) {
+        val snap = snapshot ?: return
+        if (!editable || allMode) return
+        val number = snap.byId(fileId)?.let(::numberOf) ?: return
+        if (lockedNumbers().any { number in it }) return
+        val row = rows.first { it.id == activeId }
+        val range = rangeOf(row)
+        val selected = if (range == null) emptyList() else snap.items.mapNotNull(::numberOf).filter { it in range }.distinct().sorted()
+        val (from, to) = when {
+            range == null || selected.isEmpty() -> number to number
+            selected.size == 1 && number == selected.single() -> null to null
+            number == selected.last() -> range.first to selected[selected.size - 2]
+            number == range.first -> number to number
+            number > range.first -> range.first to number
+            else -> number to range.last
+        }
+        edit(activeId) { it.copy(fromText = from?.toString().orEmpty(), toText = to?.toString().orEmpty()) }
+    }
+
+    private fun numberOf(item: MediaItem): Long? = (NumericName.parse(item.fileName) as? NumericName.Result.Number)?.value
+
+    /** Estremi completi e ordinati, altrimenti null. */
+    private fun rangeOf(row: DateRowInput): LongRange? {
+        val from = Format.parseBound(row.fromText).valueOrNull() ?: return null
+        val to = Format.parseBound(row.toText).valueOrNull() ?: return null
+        return if (from in 0..to) from..to else null
+    }
+
+    /** Numeri degli intervalli non attivi: si cambiano solo dopo averli resi attivi. */
+    private fun lockedNumbers(): List<LongRange> = rows.filter { it.id != activeId }.mapNotNull(::rangeOf)
 
     /** ALL conserva in memoria i valori: togliendolo il modulo torna com'era e si rivalida. */
     fun setAll(enabled: Boolean) {
-        if (_state.value.running) return
+        if (!editable) return
         allMode = enabled
-        recompute()
+        changed()
     }
 
     fun setOverlapChoice(choice: OverlapChoice) {
+        if (!editable) return
         overlapChoice = choice
         recompute()
     }
 
-    fun useRanges() = setAll(false)
-
     fun goToNumbering() = navigation.select(Tab.NUMBERING)
 
     private fun edit(id: Long, change: (DateRowInput) -> DateRowInput) {
-        if (_state.value.running) return
+        if (!editable || id != (if (allMode) rows.first().id else activeId)) return
         rows = rows.map { if (it.id == id) change(it) else it }
+        changed()
+    }
+
+    /** Una nuova modifica chiude l'esito precedente, così la tabella torna visibile. */
+    private fun changed() {
+        _state.update { it.copy(result = null) }
         recompute()
     }
 
@@ -287,13 +379,16 @@ class DatesController(
 
     private fun recompute() {
         val snap = snapshot
+        val pending = allMode || rows.size > 1 || rows.first().copy(id = initial.id) != initial
+        if (!pending) overlapChoice = null
+        _pending.value = pending
         val rules = parsedRules()
         val busy = coordinator.isBusy
         if (snap == null) {
             plan = null
             _state.update {
-                it.copy(hasFolder = false, rows = rowUi(rules, emptyList(), emptyMap()), allMode = allMode, preview = emptyList(),
-                    selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null)
+                it.copy(hasFolder = false, noMedia = false, rows = rowUi(rules, emptyList()), allMode = allMode, preview = emptyList(),
+                    blocked = false, editable = false, canAddRange = false, pending = pending, selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null)
             }
             return
         }
@@ -302,10 +397,6 @@ class DatesController(
         val indexOf = rows.mapIndexed { i, r -> RuleId(r.id) to i + 1 }.toMap()
         val previewRows = buildPreview(snap, p)
         val notices = mutableListOf<Localized>()
-        if (p.nonNumericCount > 0) {
-            notices += if (p.nonNumericCount == 1) Strings.dates_non_numeric_one
-            else Strings.dates_non_numeric_other(p.nonNumericCount)
-        }
         if (p.assignments.any { DateWarning.DUPLICATE_NUMBER in it.warnings }) {
             notices += Strings.dates_duplicate_numbers
         }
@@ -313,7 +404,8 @@ class DatesController(
             notices += Strings.dates_range_no_match(indexOf[it.ruleId])
         }
         val blocking = when {
-            p.allModeIncomplete -> Strings.dates_all_files_incomplete(p.nonNumericCount)
+            p.nonNumericCount == 1 -> Strings.dates_non_numeric_one
+            p.blockedByNames -> Strings.dates_non_numeric_other(p.nonNumericCount)
             p.hasGap -> Strings.dates_error_skipped_hour
             p.needsOverlapChoice -> Strings.dates_error_repeated_hour
             else -> null
@@ -321,22 +413,25 @@ class DatesController(
         _state.update {
             it.copy(
                 hasFolder = true,
-                rows = rowUi(rules, p.issues, p.matchCounts),
+                noMedia = snap.items.isEmpty(),
+                rows = rowUi(rules, p.issues),
                 allMode = allMode,
                 preview = previewRows,
-                selectedCount = p.assignments.size,
-                nonNumericCount = p.nonNumericCount,
-                allIncomplete = p.allModeIncomplete,
+                selectedCount = previewRows.count { r -> r.checked },
+                blocked = p.blockedByNames,
+                editable = editable,
+                canAddRange = editable && !allMode && !p.hasBlockingIssues,
+                pending = pending,
                 notices = notices,
                 blockingText = blocking,
                 needsOverlapChoice = p.assignments.any { a -> DateWarning.DST_OVERLAP in a.warnings },
                 overlapChoice = overlapChoice,
-                canApply = p.canApply && snap.writable && !busy,
+                canApply = p.canApply && snap.writable && !busy && !it.running,
             )
         }
     }
 
-    private fun rowUi(rules: List<DateRuleInput>, issues: List<RuleIssue>, matches: Map<RuleId, Int>): List<DateRowUi> {
+    private fun rowUi(rules: List<DateRuleInput>, issues: List<RuleIssue>): List<DateRowUi> {
         val indexOf = rules.mapIndexed { i, r -> r.id to i + 1 }.toMap()
         return rows.mapIndexed { i, input ->
             val id = RuleId(input.id)
@@ -352,6 +447,7 @@ class DatesController(
                 overlaps.forEach { add(Strings.dates_error_overlapping_ranges(it.number, indexOf[it.ruleId], indexOf[it.otherRuleId])) }
             }
             val first = i == 0
+            val active = if (allMode) first else input.id == activeId
             DateRowUi(
                 input = input,
                 index = i + 1,
@@ -360,62 +456,53 @@ class DatesController(
                 fromError = !allMode && (bad(RuleField.FROM) || inverted || overlaps.isNotEmpty()),
                 toError = !allMode && (bad(RuleField.TO) || inverted || overlaps.isNotEmpty()),
                 messages = if (allMode && !first) emptyList() else messages,
-                matches = if (allMode) null else matches[id],
-                dateTimeEnabled = !allMode || first,
-                boundsEnabled = !allMode,
-                removable = !allMode && !first,
+                dateTimeEnabled = editable && active,
+                boundsEnabled = editable && active && !allMode,
+                removable = editable && !allMode && !first,
+                active = active,
+                activatable = editable && !allMode && !active,
             )
         }
     }
 
+    /** Tutti i file, per numero; in fondo quelli senza nome numerico. */
     private fun buildPreview(snap: FolderSnapshot, p: DatePlan): List<DatePreviewRow> {
-        val out = ArrayList<DatePreviewRow>(p.assignments.size + p.exclusions.size)
-        p.assignments.forEach { a ->
-            val meta = metadata[snap.pathOf(a.item)]
-            val warning = when {
-                DateWarning.OUT_OF_RANGE in a.warnings -> Strings.dates_warning_out_of_range
-                DateWarning.DST_GAP in a.warnings -> Strings.dates_warning_skipped_hour
-                DateWarning.DST_OVERLAP in a.warnings -> {
-                    val offset = a.offset?.id ?: Strings.dates_warning_offset_to_choose
-                    Strings.dates_warning_repeated_hour(offset)
-                }
-                DateWarning.DUPLICATE_NUMBER in a.warnings -> Strings.dates_warning_duplicate_number
-                else -> null
-            }
-            out += DatePreviewRow(
-                id = a.item.id,
-                fileName = a.item.fileName,
-                path = snap.pathOf(a.item),
-                kind = a.item.kind,
-                thumbnailKey = "${snap.sessionId}:${a.item.id}:${a.item.sizeBytes}:${a.item.modifiedAt}",
+        val assigned = p.assignments.associateBy { it.item.id }
+        val rejected = p.exclusions.filter { it.reason != DateExclusionReason.NO_RULE }.associateBy { it.item.id }
+        val locked = lockedNumbers()
+        val selected = rows.mapNotNull(::rangeOf)
+        val order = compareBy<Pair<MediaItem, Long?>> { it.second ?: Long.MAX_VALUE }
+            .thenComparing { a, b -> NaturalOrderComparator.compare(a.first.fileName, b.first.fileName) }
+        return snap.items.map { it to numberOf(it) }.sortedWith(order).map { (item, number) ->
+            val a = assigned[item.id]
+            val meta = metadata[snap.pathOf(item)]
+            DatePreviewRow(
+                id = item.id,
+                fileName = item.fileName,
+                path = snap.pathOf(item),
+                kind = item.kind,
+                thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
                 current = currentText(meta),
                 currentSource = meta?.captureSource,
                 fileModified = meta?.fileModifyDate,
-                next = raw(a.target?.let { Format.dateTime(it) } ?: "—"),
-                warning = warning,
-                blocking = a.blocking,
-                excluded = false,
+                next = raw(a?.target?.let { Format.dateTime(it) } ?: "—"),
+                warning = a?.let(::warningOf) ?: rejected[item.id]?.let {
+                    if (it.reason == DateExclusionReason.NOT_NUMERIC) Strings.dates_warning_non_numeric_name else Strings.dates_warning_number_out_of_range
+                },
+                blocking = a?.blocking ?: (item.id in rejected),
+                // Conta solo l'intervallo: una data incompleta non toglie la selezione.
+                checked = number != null && (allMode || selected.any { number in it }),
+                checkable = editable && !allMode && number != null && locked.none { number in it },
             )
         }
-        // In modalità ALL i nomi non numerici sono mostrati ed evidenziati; con gli intervalli sono elencati come esclusi.
-        p.exclusions.filter { it.reason != DateExclusionReason.NO_RULE }.forEach { e ->
-            val meta = metadata[snap.pathOf(e.item)]
-            out += DatePreviewRow(
-                id = e.item.id,
-                fileName = e.item.fileName,
-                path = snap.pathOf(e.item),
-                kind = e.item.kind,
-                thumbnailKey = "${snap.sessionId}:${e.item.id}:${e.item.sizeBytes}:${e.item.modifiedAt}",
-                current = currentText(meta),
-                currentSource = meta?.captureSource,
-                fileModified = meta?.fileModifyDate,
-                next = Strings.dates_preview_excluded,
-                warning = if (e.reason == DateExclusionReason.NOT_NUMERIC) Strings.dates_warning_non_numeric_name else Strings.dates_warning_number_out_of_range,
-                blocking = p.allMode,
-                excluded = true,
-            )
-        }
-        return out
+    }
+
+    private fun warningOf(a: DateAssignment): Localized? = when {
+        DateWarning.OUT_OF_RANGE in a.warnings -> Strings.dates_warning_out_of_range
+        DateWarning.DST_GAP in a.warnings -> Strings.dates_warning_skipped_hour
+        DateWarning.DST_OVERLAP in a.warnings -> Strings.dates_warning_repeated_hour(a.offset?.id ?: Strings.dates_warning_offset_to_choose)
+        DateWarning.DUPLICATE_NUMBER in a.warnings -> Strings.dates_warning_duplicate_number
+        else -> null
     }
 
     private fun currentText(meta: MetadataSnapshot?): Localized = when {
@@ -430,7 +517,7 @@ class DatesController(
     fun requestApply() {
         val p = plan ?: return
         val snap = snapshot ?: return
-        if (!p.canApply) return
+        if (!editable || !p.canApply) return
         val ranges = if (allMode) {
             val r = rows.first()
             listOf(Strings.dates_confirm_all_files(r.dateText, r.timeText))
@@ -457,6 +544,7 @@ class DatesController(
         }
         cancelFlag.set(false)
         _state.update { it.copy(confirm = null, running = true, cancelling = false, result = null, progress = DatesProgressUi(0, p.assignments.size, null)) }
+        recompute() // tutti i controlli si disattivano subito
         runJob = scope.launch {
             val outcome = try {
                 applyDates(p, snap, metadata, cancelFlag) { pr ->
@@ -465,6 +553,8 @@ class DatesController(
             } catch (e: OperationBusyException) {
                 DatesOutcome(emptyList(), false, Strings.error_operation_in_progress, Localized.EMPTY)
             }
+            // Lavoro concluso, anche in parte: non resta nulla in sospeso. Se non è partito, i valori restano.
+            if (outcome.stale == null) { resetForm(); recompute() }
             _state.update { it.copy(running = false, cancelling = false, progress = null, result = resultUi(outcome)) }
             recompute()
         }

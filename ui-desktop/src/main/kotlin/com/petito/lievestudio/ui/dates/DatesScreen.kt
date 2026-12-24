@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,9 +54,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,6 +104,7 @@ private const val W_FROM = 0.75f
 private const val W_TO = 0.75f
 private val FieldGap = 8.dp
 private val RemoveColumn = LieveDimens.controlHeight
+private val CheckColumn = 40.dp
 
 @Composable
 fun DatesScreen(controller: DatesController) {
@@ -107,11 +115,11 @@ fun DatesScreen(controller: DatesController) {
         trailing = {
             Row(
                 Modifier.clip(RoundedCornerShape(LieveDimens.radiusSmall))
-                    .toggleable(value = state.allMode, enabled = !state.running, role = Role.Checkbox, onValueChange = controller::setAll)
+                    .toggleable(value = state.allMode, enabled = state.editable, role = Role.Checkbox, onValueChange = controller::setAll)
                     .padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(checked = state.allMode, onCheckedChange = null, enabled = !state.running, modifier = Modifier.size(20.dp).scale(0.8f))
+                Checkbox(checked = state.allMode, onCheckedChange = null, enabled = state.editable, modifier = Modifier.size(20.dp).scale(0.8f))
                 Spacer(Modifier.width(4.dp))
                 Text(Strings.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium)
             }
@@ -121,28 +129,23 @@ fun DatesScreen(controller: DatesController) {
             if (state.running && state.progress != null) {
                 SecondaryButton(Strings.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
             } else {
+                SecondaryButton(Strings.dates_discard_changes.localized(), controller::discardChanges, enabled = state.pending)
+                ButtonGap()
                 PrimaryButton(state.applyLabel.localized(), controller::requestApply, enabled = state.canApply)
             }
         },
     ) {
         // Regole, avvisi e anteprima scorrono insieme; la barra delle azioni resta fissa in basso.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val previewHeight = maxOf(maxHeight - 130.dp, 220.dp)
+            val previewHeight = maxOf(maxHeight - 114.dp, 220.dp)
             val outer = rememberScrollState()
             Column(Modifier.fillMaxSize().verticalScroll(outer).padding(end = 10.dp)) {
                 RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
                 HorizontalDivider(Modifier.padding(vertical = LieveDimens.s), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        if (state.selectedCount == 1) Strings.dates_selected_one(Format.files(state.selectedCount)).localized() else Strings.dates_selected_other(Format.files(state.selectedCount)).localized(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 Notices(state, controller)
                 if (state.hasFolder) {
                     Box(Modifier.height(previewHeight).fillMaxWidth().padding(top = LieveDimens.xs)) {
-                        if (state.result != null) ResultPanel(state, controller) else PreviewTable(state)
+                        if (state.result != null) ResultPanel(state, controller) else PreviewTable(state, controller)
                     }
                 }
             }
@@ -186,15 +189,13 @@ private fun DatesStatus(state: DatesUiState) {
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             )
         }
-    } else {
-        StatusLine(Strings.dates_originals_warning.localized(), MessageKind.WARNING)
     }
 }
 
 @Composable
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     Column {
-        Row(Modifier.padding(bottom = LieveDimens.xs)) {
+        Row(Modifier.padding(bottom = 1.dp)) {
             FieldLabel(Strings.dates_field_date.localized(), Modifier.weight(W_DATE).padding(end = FieldGap))
             FieldLabel(Strings.dates_field_base_time.localized(), Modifier.weight(W_TIME).padding(end = FieldGap))
             FieldLabel(Strings.dates_field_from.localized(), Modifier.weight(W_FROM).padding(end = FieldGap))
@@ -202,65 +203,78 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
             Spacer(Modifier.width(RemoveColumn))
         }
         // Molti intervalli: scorrimento verticale con etichette sempre comprensibili.
-        Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            state.rows.forEach { row -> RuleRow(row, state.running, controller, onPickDate, onPickTime) }
+        Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.rows.forEach { row -> RuleRow(row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
-        Box(Modifier.padding(top = 6.dp)) {
-            SquareIconButton(LieveIcons.Add, Strings.dates_range_add.localized(), enabled = !state.allMode && !state.running && state.hasFolder, onClick = controller::addRow)
+        Box(Modifier.padding(top = 3.dp)) {
+            SquareIconButton(LieveIcons.Add, Strings.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
         }
     }
 }
 
 @Composable
-private fun RuleRow(row: DateRowUi, running: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
+private fun RuleRow(row: DateRowUi, highlighted: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     val id = row.input.id
     val n = row.index
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StepperField(
-                value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
-                onStep = { controller.stepDate(id, it.toLong()) },
-                accessibleLabel = Strings.dates_field_date_range(n).localized(), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Strings.dates_pick_date.localized(),
-                enabled = row.dateTimeEnabled && !running, isError = row.dateError, placeholder = Strings.dates_date_placeholder.localized(),
-                modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
-            )
-            StepperField(
-                value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
-                onStep = { controller.stepTime(id, it.toLong()) },
-                accessibleLabel = Strings.dates_field_base_time_range(n).localized(), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Strings.dates_pick_time.localized(),
-                enabled = row.dateTimeEnabled && !running, isError = row.timeError, placeholder = "HH:mm",
-                modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
-            )
-            StepperField(
-                value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
-                onStep = { controller.stepFrom(id, it.toLong()) },
-                accessibleLabel = Strings.dates_field_from_range(n).localized(), numeric = true,
-                enabled = row.boundsEnabled && !running, isError = row.fromError,
-                modifier = Modifier.weight(W_FROM).padding(end = FieldGap),
-            )
-            StepperField(
-                value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
-                onStep = { controller.stepTo(id, it.toLong()) },
-                accessibleLabel = Strings.dates_field_to_range(n).localized(), numeric = true,
-                enabled = row.boundsEnabled && !running, isError = row.toError,
-                modifier = Modifier.weight(W_TO).padding(end = FieldGap),
-            )
+        val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+        Row(
+            Modifier.drawBehind {
+                if (!highlighted) return@drawBehind
+                val out = 3.dp.toPx()
+                drawRoundRect(highlight, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), CornerRadius(LieveDimens.radius.toPx()))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(W_DATE + W_TIME + W_FROM + W_TO)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StepperField(
+                        value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
+                        onStep = { controller.stepDate(id, it.toLong()) },
+                        accessibleLabel = Strings.dates_field_date_range(n).localized(), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Strings.dates_pick_date.localized(),
+                        enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Strings.dates_date_placeholder.localized(),
+                        modifier = Modifier.weight(W_DATE).padding(end = FieldGap),
+                    )
+                    StepperField(
+                        value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
+                        onStep = { controller.stepTime(id, it.toLong()) },
+                        accessibleLabel = Strings.dates_field_base_time_range(n).localized(), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Strings.dates_pick_time.localized(),
+                        enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
+                        modifier = Modifier.weight(W_TIME).padding(end = FieldGap),
+                    )
+                    StepperField(
+                        value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
+                        onStep = { controller.stepFrom(id, it.toLong()) },
+                        accessibleLabel = Strings.dates_field_from_range(n).localized(), numeric = true,
+                        enabled = row.boundsEnabled, isError = row.fromError,
+                        modifier = Modifier.weight(W_FROM).padding(end = FieldGap),
+                    )
+                    StepperField(
+                        value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
+                        onStep = { controller.stepTo(id, it.toLong()) },
+                        accessibleLabel = Strings.dates_field_to_range(n).localized(), numeric = true,
+                        enabled = row.boundsEnabled, isError = row.toError,
+                        modifier = Modifier.weight(W_TO).padding(end = FieldGap),
+                    )
+                }
+                // I campi di un intervallo non attivo sono bloccati: un clic in qualsiasi punto lo rende attivo.
+                if (row.activatable) {
+                    Box(
+                        Modifier.matchParentSize().padding(end = FieldGap).clip(RoundedCornerShape(LieveDimens.radiusSmall))
+                            .clickable(onClickLabel = Strings.dates_range_activate(n).localized(), role = Role.Button) { controller.activateRow(id) },
+                    )
+                }
+            }
             Box(Modifier.width(RemoveColumn)) {
                 if (row.index > 1) {
-                    SquareIconButton(LieveIcons.Remove, Strings.dates_range_remove(n).localized(), enabled = row.removable && !running) { controller.removeRow(id) }
+                    SquareIconButton(LieveIcons.Remove, Strings.dates_range_remove(n).localized(), enabled = row.removable) { controller.removeRow(id) }
                 }
             }
         }
-        val info = buildList {
-            row.messages.forEach { add(it.localized()) }
-            if (row.matches != null && row.messages.isEmpty() && row.input.fromText.isNotBlank() && row.input.toText.isNotBlank()) {
-                add(Strings.dates_range_matches(Format.files(row.matches ?: 0), n).localized())
-            }
-        }
-        if (info.isNotEmpty()) {
+        if (row.messages.isNotEmpty()) {
             Text(
-                info.joinToString("  ·  "),
-                color = if (row.messages.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                row.messages.map { it.localized() }.joinToString("  ·  "),
+                color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 2.dp, start = 2.dp),
             )
@@ -273,11 +287,9 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
     state.blockingText?.localized()?.let { text ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
             StatusLine(text, MessageKind.ERROR, Modifier.weight(1f), maxLines = 3)
-            if (state.allIncomplete) {
+            if (state.blocked) {
                 Spacer(Modifier.width(LieveDimens.m))
                 SecondaryButton(Strings.dates_go_to_rename.localized(), controller::goToNumbering)
-                ButtonGap()
-                SecondaryButton(Strings.dates_use_ranges.localized(), controller::useRanges)
             }
         }
     }
@@ -292,6 +304,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
                 ),
                 selected = state.overlapChoice,
                 onSelect = { choice -> choice?.let(controller::setOverlapChoice) },
+                enabled = state.editable,
                 equalWidth = false,
             )
         }
@@ -301,7 +314,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PreviewTable(state: DatesUiState) {
+private fun PreviewTable(state: DatesUiState, controller: DatesController) {
     val c = LocalLieveColors.current
     val listState = rememberLazyListState()
     TableFrame(
@@ -310,10 +323,11 @@ private fun PreviewTable(state: DatesUiState) {
             TableHeaderCell(Strings.file.localized(), Modifier.weight(1.1f))
             TableHeaderCell(Strings.dates_column_current.localized(), Modifier.weight(1f))
             TableHeaderCell(Strings.dates_column_new.localized(), Modifier.weight(1f))
+            Spacer(Modifier.width(CheckColumn))
         },
     ) {
         if (state.preview.isEmpty()) {
-            EmptyHint(if (state.metadataLoading) Strings.dates_reading_metadata.localized() else Strings.dates_no_files_in_ranges.localized())
+            if (state.noMedia) EmptyHint(Strings.no_media_in_folder.localized())
             return@TableFrame
         }
         Box(Modifier.weight(1f)) {
@@ -349,13 +363,22 @@ private fun PreviewTable(state: DatesUiState) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 row.next.localized(),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (row.excluded) FontWeight.Normal else FontWeight.SemiBold),
-                                color = if (row.excluded) MaterialTheme.colorScheme.onSurfaceVariant else c.newValue,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (row.checked) FontWeight.SemiBold else FontWeight.Normal),
+                                color = if (row.checked) c.newValue else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
                             row.warning?.let {
                                 Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
                             }
+                        }
+                        val description = Strings.dates_select_file(row.fileName).localized()
+                        Box(
+                            Modifier.width(CheckColumn).fillMaxHeight()
+                                .toggleable(value = row.checked, enabled = row.checkable, role = Role.Checkbox) { controller.toggleFile(row.id) }
+                                .semantics { contentDescription = description },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Checkbox(checked = row.checked, onCheckedChange = null, enabled = row.checkable, modifier = Modifier.size(20.dp).scale(0.8f))
                         }
                     }
                     HorizontalDivider(color = c.rowDivider)

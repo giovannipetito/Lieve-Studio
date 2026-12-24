@@ -23,6 +23,7 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
+import com.petito.lievestudio.presentation.common.PendingChanges
 import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -105,10 +106,12 @@ class NumberingController(
     private val coordinator: OperationCoordinator,
     private val messages: MessageCenter,
     dispatchers: AppDispatchers,
-) {
+) : PendingChanges {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
     private val _state = MutableStateFlow(NumberingUiState())
     val state: StateFlow<NumberingUiState> = _state.asStateFlow()
+    private val _pending = MutableStateFlow(false)
+    override val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
     private var snapshot: FolderSnapshot? = null
     private var ordered: List<MediaId> = emptyList()
@@ -136,6 +139,7 @@ class NumberingController(
         if (snap == null) {
             ordered = emptyList(); plan = null
             _state.value = NumberingUiState()
+            _pending.value = false
             return
         }
         val sameSession = previous?.sessionId == snap.sessionId
@@ -165,8 +169,22 @@ class NumberingController(
         rebuild()
     }
 
+    /** Contano solo le modifiche dell'utente alla sequenza, non i nuovi nomi proposti all'apertura. */
+    private fun updatePending(snap: FolderSnapshot) {
+        _pending.value = _state.value.order != StartOrder.NAME ||
+            ordered != MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
+    }
+
+    override fun discardChanges() {
+        lastResult = null
+        resetOrder()
+        _state.update { it.copy(confirm = null, undoConfirm = null, pendingOrder = null) }
+        rebuild()
+    }
+
     private fun rebuild() {
         val snap = snapshot ?: return
+        updatePending(snap)
         val items = ordered.mapNotNull { snap.byId(it) }
         val p = buildPlan(snap, items)
         plan = p
@@ -289,6 +307,7 @@ class NumberingController(
     private fun loadCaptureDates(snap: FolderSnapshot) {
         orderJob?.cancel()
         _state.update { it.copy(loadingOrder = true) }
+        updatePending(snap)
         orderJob = scope.launch {
             val meta = details.get(snap)
             if (snapshot?.revision != snap.revision) return@launch // risposta obsoleta
@@ -304,9 +323,7 @@ class NumberingController(
     /** Inverte una volta la sequenza visibile, incluse le correzioni manuali. */
     fun invert() {
         ordered = ordered.reversed()
-        lastResult = null
-        _state.update { it.copy(manualEdits = true) }
-        rebuild()
+        orderEdited()
     }
 
     fun move(id: MediaId, toIndex: Int) {
@@ -315,8 +332,15 @@ class NumberingController(
         val target = toIndex.coerceIn(0, ordered.lastIndex)
         if (target == from) return
         ordered = ordered.toMutableList().apply { add(target, removeAt(from)) }
+        orderEdited()
+    }
+
+    /** Riportare a mano la sequenza com'era equivale ad annullare la correzione. */
+    private fun orderEdited() {
+        val snap = snapshot ?: return
         lastResult = null
-        _state.update { it.copy(manualEdits = true) }
+        val manual = ordered != MediaOrdering.sort(snap.items, _state.value.order, captureDates).map { it.id }
+        _state.update { it.copy(manualEdits = manual) }
         rebuild()
     }
 
@@ -402,7 +426,8 @@ class NumberingController(
     private fun report(outcome: RenameOutcome, undo: Boolean) {
         lastResult = when (outcome) {
             is RenameOutcome.Success -> {
-                if (undo) resetOrder()
+                // Dopo la rinomina i nomi 1..N seguono già la sequenza salvata: l'ordine per nome è lo stesso.
+                resetOrder()
                 val text = if (undo) {
                     Strings.rename_undo_done(Format.files(outcome.renamedCount)) +
                         if (outcome.missingCount > 0) {

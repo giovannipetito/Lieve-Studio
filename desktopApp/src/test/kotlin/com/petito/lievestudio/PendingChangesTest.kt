@@ -1,0 +1,359 @@
+package com.petito.lievestudio
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.petito.lievestudio.application.port.HostPlatform
+import com.petito.lievestudio.di.MainWindowScope
+import com.petito.lievestudio.di.appModules
+import com.petito.lievestudio.domain.numbering.StartOrder
+import com.petito.lievestudio.presentation.common.Tab
+import com.petito.lievestudio.presentation.compression.CompressController
+import com.petito.lievestudio.presentation.dates.DatesController
+import com.petito.lievestudio.presentation.numbering.NumberingController
+import com.petito.lievestudio.presentation.window.FolderStatus
+import com.petito.lievestudio.presentation.window.WindowController
+import com.petito.lievestudio.ui.theme.LieveTheme
+import com.petito.lievestudio.ui.window.MainContent
+import org.jetbrains.skia.EncodedImageFormat
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Selezione dei file in Date e orari, blocco per nomi non numerici, blocco dei tab e refresh. */
+class PendingChangesTest {
+    private class App(val folder: File) {
+        private val scope = startKoin {
+            modules(appModules(HostPlatform.current()) + isolatedModule(InMemoryPreferences()))
+        }.koin.createScope<MainWindowScope>("pending")
+        val window = scope.get<WindowController>()
+        val numbering = scope.get<NumberingController>()
+        val dates = scope.get<DatesController>()
+        val compress = scope.get<CompressController>()
+
+        val state get() = dates.state.value
+        val checked get() = state.preview.filter { it.checked }.map { it.fileName }
+        val bounds get() = state.rows.map { it.input.fromText to it.input.toText }
+        val order get() = numbering.state.value.rows.map { it.currentName }
+        fun id(row: Int) = state.rows[row].input.id
+        fun range(row: Int, from: String, to: String) { dates.updateFrom(id(row), from); dates.updateTo(id(row), to) }
+        fun click(name: String) = dates.toggleFile(state.preview.first { it.fileName == name }.id)
+        fun locked(value: Boolean) {
+            waitUntil(3_000) { window.state.value.tabsLocked == value }
+            assertEquals(value, window.state.value.tabsLocked)
+        }
+        fun open() {
+            window.dropOnHeader(listOf(folder.toPath()))
+            waitUntil { window.state.value.folder.status == FolderStatus.READY && state.preview.isNotEmpty() && !state.metadataLoading && order.isNotEmpty() }
+        }
+        fun scene() = ImageComposeScene(960 * 2, 760 * 2, Density(2f)) {
+            LieveTheme(false) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
+        }
+        fun close() {
+            numbering.close(); dates.close(); compress.close(); window.close(); scope.close()
+        }
+    }
+
+    private fun app(vararg names: String, test: App.() -> Unit) {
+        val folder = Files.createTempDirectory("lieve-pending").toFile()
+        RecordingShell.opened.clear()
+        names.forEach { File(folder, it).writeText(it) }
+        val app = App(folder)
+        try {
+            app.open(); app.test()
+        } finally {
+            app.close(); stopKoin(); folder.deleteRecursively()
+        }
+    }
+
+    private fun numbers(range: IntRange) = range.map { "$it.jpg" }.toTypedArray()
+
+    @Test
+    fun tableAlwaysShowsEveryFile() = app("10.jpg", "2.jpg", "1.jpg") {
+        assertEquals(listOf("1.jpg", "2.jpg", "10.jpg"), state.preview.map { it.fileName })
+        assertTrue(state.preview.all { !it.checked && it.checkable && it.next.it == "—" })
+        assertEquals(0, state.selectedCount)
+        assertFalse(state.canApply)
+        range(0, "1", "2")
+        assertEquals(3, state.preview.size)
+        assertEquals(2, state.selectedCount)
+        assertEquals("Aggiorna 2 file", state.applyLabel.it)
+        assertEquals(listOf(false, false, true), state.preview.map { it.next.it == "—" })
+        assertTrue(state.canApply)
+    }
+
+    @Test
+    fun checkboxesFollowTheFields() = app("1.jpg", "3.JPG", "3.MOV", "7.jpg", "9.jpg") {
+        range(0, "1", "7")
+        assertEquals(setOf("1.jpg", "3.JPG", "3.MOV", "7.jpg"), checked.toSet())
+        dates.updateDate(id(0), "20/0")
+        assertEquals(4, checked.size, "una data incompleta non toglie la selezione")
+        assertFalse(state.canApply)
+        dates.updateTo(id(0), "")
+        assertEquals(emptyList(), checked)
+        range(0, "7", "1")
+        assertEquals(emptyList(), checked)
+        range(0, "", ""); click("3.MOV")
+        assertEquals(setOf("3.JPG", "3.MOV"), checked.toSet())
+    }
+
+    @Test
+    fun fieldsFollowTheCheckboxes() = app(*numbers(1..20)) {
+        for ((file, expected) in listOf(
+            "2.jpg" to ("2" to "2"), "13.jpg" to ("2" to "13"), "20.jpg" to ("2" to "20"), "7.jpg" to ("2" to "7"),
+            "20.jpg" to ("2" to "20"), "1.jpg" to ("1" to "20"), "1.jpg" to ("1" to "1"), "1.jpg" to ("" to ""),
+        )) {
+            click(file)
+            assertEquals(expected, bounds.single(), "dopo il clic su $file")
+        }
+        assertEquals(emptyList(), checked)
+        assertFalse(state.pending)
+        // L'ultimo file selezionato si spegne con un clic, uno alla volta.
+        range(0, "1", "5")
+        click("5.jpg"); assertEquals("1" to "4", bounds.single())
+        click("4.jpg"); assertEquals("1" to "3", bounds.single())
+        range(0, "1", "2"); click("2.jpg"); assertEquals("1" to "1", bounds.single())
+        range(0, "1", "50"); click("20.jpg"); assertEquals("1" to "19", bounds.single())
+    }
+
+    @Test
+    fun clickOnLastFileSkipsMissingNumbers() = app("1.jpg", "3.JPG", "3.MOV", "7.jpg") {
+        range(0, "1", "7")
+        click("7.jpg"); assertEquals("1" to "3", bounds.single())
+        click("3.MOV"); assertEquals("1" to "1", bounds.single())
+        range(0, "2", "5"); click("3.JPG"); assertEquals("" to "", bounds.single())
+    }
+
+    @Test
+    fun onlyTheActiveRangeIsEditable() = app(*numbers(1..12)) {
+        assertFalse(state.canAddRange, "intervallo ancora vuoto")
+        dates.addRow()
+        assertEquals(1, state.rows.size)
+        range(0, "1", "3")
+        assertTrue(state.canAddRange)
+        dates.addRow()
+        assertEquals(listOf(false, true), state.rows.map { it.active })
+        assertFalse(state.canAddRange, "il nuovo intervallo è incompleto")
+        dates.updateTo(id(0), "9"); dates.updateTime(id(0), "08:00")
+        assertEquals("1" to "3", bounds[0], "il primo intervallo è bloccato")
+        assertEquals("12:00", state.rows[0].input.timeText)
+        click("2.jpg")
+        assertEquals("1" to "3", bounds[0])
+        assertFalse(state.preview.first { it.fileName == "2.jpg" }.checkable)
+        click("6.jpg"); click("8.jpg")
+        assertEquals(listOf("1" to "3", "6" to "8"), bounds)
+        assertEquals(6, state.selectedCount)
+
+        dates.activateRow(id(0))
+        assertEquals(listOf(true, false), state.rows.map { it.active })
+        click("2.jpg")
+        assertEquals("1" to "2", bounds[0])
+        assertFalse(state.preview.first { it.fileName == "7.jpg" }.checkable)
+
+        // Sovrapposizione: avviso e conferma sospesa.
+        dates.updateTo(id(0), "7")
+        assertTrue(state.rows.all { it.messages.isNotEmpty() })
+        assertFalse(state.canApply); assertFalse(state.canAddRange)
+        dates.updateTo(id(0), "2")
+
+        dates.removeRow(id(0))
+        assertEquals(2, state.rows.size, "il primo intervallo non si elimina")
+        dates.activateRow(id(1)); dates.removeRow(id(1))
+        assertEquals(listOf(true), state.rows.map { it.active })
+        assertEquals("1" to "2", bounds.single())
+    }
+
+    @Test
+    fun allFilesKeepsTheRanges() = app(*numbers(1..5)) {
+        range(0, "1", "2"); dates.addRow(); dates.updateTo(id(1), "4")
+        dates.setAll(true)
+        assertEquals(5, state.selectedCount)
+        assertTrue(state.preview.none { it.checkable })
+        assertEquals(listOf(true, false), state.rows.map { it.dateTimeEnabled })
+        assertTrue(state.rows.none { it.boundsEnabled || it.removable })
+        click("3.jpg"); dates.updateTime(id(1), "08:00"); dates.updateTime(id(0), "09:00")
+        dates.setAll(false)
+        assertEquals(listOf("1" to "2", "3" to "4"), bounds)
+        assertEquals(listOf("09:00", "12:00"), state.rows.map { it.input.timeText })
+        assertEquals(4, state.selectedCount)
+    }
+
+    @Test
+    fun nonNumericNameBlocksAndResets() = app(*numbers(1..3)) {
+        range(0, "1", "3")
+        window.selectTab(Tab.DATES)
+        dates.addRow()
+        locked(true)
+        // Una copia compressa compare da sola nella cartella: l'aggiornamento automatico blocca e azzera.
+        File(folder, "3_compressed.mov").writeText("x")
+        waitUntil { state.blocked }
+        assertEquals(listOf("" to ""), bounds)
+        assertFalse(state.pending || state.editable || state.canAddRange || state.canApply)
+        assertEquals("1 file non ha un nome numerico. Correggi il nome in Rinomina per modificare date e orari.", state.blockingText?.it)
+        assertEquals("3_compressed.mov", state.preview.last().fileName)
+        assertEquals("Nome non numerico", state.preview.last().warning?.it)
+        assertEquals(4, state.preview.size)
+        assertTrue(state.preview.none { it.checkable || it.checked })
+        dates.setAll(true); range(0, "1", "2"); click("1.jpg"); dates.stepDate(id(0), 1)
+        assertFalse(state.allMode || state.pending)
+        assertTrue(state.rows.none { it.dateTimeEnabled || it.boundsEnabled })
+        locked(false)
+        File(folder, "IMG_9.jpg").writeText("x")
+        waitUntil { state.preview.size == 5 }
+        assertTrue(state.blockingText!!.it.startsWith("2 file non hanno un nome numerico. Correggi i nomi"))
+        dates.goToNumbering()
+        waitUntil { window.state.value.tab == Tab.NUMBERING }
+        assertEquals(Tab.NUMBERING, window.state.value.tab)
+    }
+
+    @Test
+    fun pendingChangesLockTheTabs() = app("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg") {
+        locked(false) // i nuovi nomi proposti non contano
+        numbering.invert(); locked(true)
+        window.selectTab(Tab.DATES)
+        assertEquals(Tab.NUMBERING, window.state.value.tab)
+        assertFalse(window.state.value.tabEnabled(Tab.COMPRESS))
+        numbering.invert(); locked(false) // riportato a mano com'era
+        numbering.selectOrder(StartOrder.MODIFICATION_DATE); locked(true)
+        numbering.selectOrder(StartOrder.NAME); locked(false)
+        numbering.move(numbering.state.value.rows[0].id, 2); locked(true)
+        numbering.requestRename(); numbering.confirmRename()
+        waitUntil { order == listOf("1.jpg", "2.jpg", "3.jpg") && !numbering.state.value.running }
+        locked(false)
+
+        window.selectTab(Tab.DATES)
+        waitUntil { state.editable }
+        dates.updateTime(id(0), "12:30"); locked(true)
+        window.selectTab(Tab.COMPRESS)
+        assertEquals(Tab.DATES, window.state.value.tab)
+        dates.updateTime(id(0), "12:00"); locked(false)
+        dates.setAll(true); locked(true)
+        dates.discardChanges(); locked(false)
+        assertFalse(state.allMode)
+        window.selectTab(Tab.COMPRESS)
+        waitUntil { window.state.value.tab == Tab.COMPRESS }
+        locked(false)
+    }
+
+    @Test
+    fun refreshDiscardsButAutomaticUpdateKeeps() = app(*numbers(1..3)) {
+        numbering.invert(); range(0, "1", "2")
+        File(folder, "4.jpg").writeText("x")
+        waitUntil { state.preview.size == 4 && order.size == 4 }
+        assertEquals(listOf("3.jpg", "2.jpg", "1.jpg", "4.jpg"), order)
+        assertEquals("1" to "2", bounds.single())
+        waitUntil { window.state.value.canRefresh }
+        window.refresh()
+        waitUntil { order.first() == "1.jpg" }
+        assertEquals(numbers(1..4).toList(), order)
+        assertEquals("" to "", bounds.single())
+        locked(false)
+
+        // La rinomina già salvata resta annullabile dopo il refresh.
+        // Se la rilettura della cartella finisce dopo la richiesta, la conferma decade: si ripete.
+        numbering.invert()
+        fun renamed() = numbering.state.value.status.it.startsWith("Rinominati")
+        waitUntil {
+            if (!renamed() && !numbering.state.value.running) { numbering.requestRename(); numbering.confirmRename() }
+            renamed()
+        }
+        waitUntil { !numbering.state.value.running && window.state.value.canRefresh }
+        window.refresh()
+        waitUntil { window.state.value.canRefresh && numbering.state.value.canUndo }
+        assertEquals("1.jpg", File(folder, "4.jpg").readText())
+        numbering.requestUndo()
+        assertEquals(4, numbering.state.value.undoConfirm)
+    }
+
+    @Test
+    fun failedUpdateStillUnlocksTheTabs() = app("1.jpg", "2.jpg") {
+        window.selectTab(Tab.DATES)
+        dates.setAll(true); locked(true)
+        dates.requestApply(); dates.confirmApply()
+        assertTrue(state.running)
+        assertFalse(state.editable || state.canAddRange || state.canApply)
+        assertTrue(state.rows.none { it.dateTimeEnabled || it.boundsEnabled || it.activatable || it.removable } && state.preview.none { it.checkable })
+        dates.setAll(false); dates.updateTime(id(0), "08:00"); dates.discardChanges()
+        assertTrue(state.allMode)
+        assertEquals("12:00", state.rows[0].input.timeText)
+        waitUntil(30_000) { state.result != null }
+        assertEquals(com.petito.lievestudio.presentation.common.MessageKind.ERROR, state.result!!.kind)
+        assertFalse(state.pending || state.allMode)
+        locked(false)
+        assertTrue(state.result != null)
+    }
+
+    @Test
+    fun rangeWithoutFilesShowsOneNotice() = app(*numbers(1..3)) {
+        range(0, "50", "60")
+        assertEquals(listOf("L'intervallo 1 non corrisponde a nessun file."), state.notices.map { it.it })
+        assertEquals(3, state.preview.size)
+        click("2.jpg")
+        assertEquals("2" to "2", bounds.single())
+    }
+
+    /** Clic reali: casella, riga bloccata, tab disattivato con suggerimento, refresh. */
+    @Test
+    fun realClicks() = app(*numbers(1..6)) {
+        window.selectTab(Tab.DATES)
+        val scene = scene()
+        fun snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
+            out.mkdirs()
+            File(out, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+        try {
+            scene.settle(); snap("27-prima-dei-clic")
+            scene.click(OPEN_FOLDER)
+            waitUntil(3_000) { RecordingShell.opened.isNotEmpty() }
+            assertEquals(listOf(folder.name), RecordingShell.opened.map { it.fileName.toString() })
+            scene.click(CHECK_FIRST + Offset(0f, ROW)); scene.click(CHECK_FIRST + Offset(0f, ROW * 2))
+            assertEquals("2" to "3", bounds.single())
+            dates.addRow(); scene.settle()
+            assertTrue(state.rows[1].active)
+            scene.click(Offset(620f, 230f)) // campo "Da" del primo intervallo, bloccato
+            assertTrue(state.rows[0].active)
+            locked(true)
+            scene.click(Offset(800f, 48f)) // tab Comprimi
+            assertEquals(Tab.DATES, window.state.value.tab)
+            // Solo passaggio del cursore: sotto il tab disattivato compare il suggerimento.
+            fun below() = org.jetbrains.skia.Bitmap.makeFromImage(scene.render(System.nanoTime())).let { b ->
+                (72..90).flatMap { y -> (540..780 step 2).map { x -> b.getColor(x * 2, y * 2) } }
+            }
+            scene.sendPointerEvent(PointerEventType.Move, Offset(300f, 700f) * 2f); scene.settle()
+            val before = below()
+            scene.sendPointerEvent(PointerEventType.Move, Offset(800f, 48f) * 2f)
+            repeat(30) { scene.settle(1) }
+            snap("28-tab-bloccato")
+            assertTrue(before != below(), "suggerimento visibile")
+            scene.click(REFRESH)
+            waitUntil { !state.pending }
+            assertEquals(listOf("" to ""), bounds)
+            locked(false)
+            scene.settle(); scene.click(Offset(800f, 48f))
+            waitUntil { window.state.value.tab == Tab.COMPRESS }
+            assertEquals(Tab.COMPRESS, window.state.value.tab)
+        } finally {
+            scene.close()
+        }
+        // Cartella non più presente: un avviso, nessuna finestra.
+        folder.deleteRecursively()
+        window.openInFileManager()
+        waitUntil(3_000) { window.state.value.message != null }
+        assertEquals("Impossibile aprire la cartella.", window.state.value.message?.text?.it)
+        assertEquals(1, RecordingShell.opened.size)
+    }
+
+    private companion object {
+        val CHECK_FIRST = Offset(894f, 352f)
+        val OPEN_FOLDER get() = Offset(350f, 102f)
+        val REFRESH = Offset(918f, 110f)
+        const val ROW = 45f
+    }
+}

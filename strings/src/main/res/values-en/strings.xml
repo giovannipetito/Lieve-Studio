@@ -43,13 +43,14 @@
     <string name="settings_theme_not_saved">The theme could not be saved. Your choice applies to this session only.</string>
     <string name="settings_language_not_saved">The language could not be saved. Your choice applies to this session only.</string>
     <string name="tab_description">%1$s, shortcut %2$s</string>
+    <string name="tab_locked_hint">Save or discard your changes to switch tabs.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_language">Language</string>
     <string name="settings_theme_light">Light theme</string>
     <string name="settings_theme_dark">Dark theme</string>
     <string name="menu_open_folder">Open folder…</string>
-    <string name="menu_refresh_folder">Refresh folder</string>
+    <string name="menu_restore_folder">Restore folder</string>
     <string name="menu_view">View</string>
 
     <!-- Cartella -->
@@ -58,6 +59,7 @@
     <string name="folder_scanning">Scanning folder…</string>
     <string name="folder_empty">The folder is empty</string>
     <string name="folder_no_media">No recognized format</string>
+    <string name="no_media_in_folder">No photos or videos in this folder.</string>
     <string name="folder_excluded">%1$s excluded</string>
     <string name="folder_unavailable">Folder not available</string>
     <string name="folder_read_only">read-only</string>
@@ -73,10 +75,10 @@
     <string name="folder_none">No folder</string>
     <string name="folder_named">Folder: %1$s</string>
     <string name="folder_description">Folder %1$s, %2$s</string>
-    <string name="folder_copy_path">Copy path</string>
+    <string name="folder_open">Open folder</string>
+    <string name="folder_open_error">Could not open the folder.</string>
     <string name="folder_drop_here">Drop a folder here</string>
     <string name="folder_browse">Browse…</string>
-    <string name="folder_path_copied">Path copied.</string>
 
     <!-- Rinomina: ordine di partenza -->
     <string name="order_name">Name (A–Z)</string>
@@ -157,11 +159,11 @@
     <string name="dates_filesystem_mismatch">The modification date read back does not match (%1$s).</string>
     <string name="dates_filesystem_error">Cannot set the file dates.</string>
     <string name="dates_apply">Update %1$s</string>
-    <string name="dates_non_numeric_one">1 file does not have a numeric name.</string>
-    <string name="dates_non_numeric_other">%1$s files do not have a numeric name.</string>
+    <string name="dates_discard_changes">Discard changes</string>
+    <string name="dates_non_numeric_one">1 file does not have a numeric name. Fix the name in Rename to edit dates and times.</string>
+    <string name="dates_non_numeric_other">%1$s files do not have a numeric name. Fix the names in Rename to edit dates and times.</string>
     <string name="dates_duplicate_numbers">Some numbers are duplicated (e.g. 3.JPG and 3.MOV, or 3 and 003): they will get the same date and time.</string>
     <string name="dates_range_no_match">Range %1$s does not match any file.</string>
-    <string name="dates_all_files_incomplete">“All files” cannot cover every compatible file: %1$s without a numeric name. Go to Rename to number them, or use ranges.</string>
     <string name="dates_error_skipped_hour">A time falls in the hour skipped when daylight saving time starts. Choose another time.</string>
     <string name="dates_error_repeated_hour">A time falls in the hour repeated when daylight saving time ends: choose which offset to use.</string>
     <string name="dates_error_invalid_date">Invalid date: use DD/MM/YYYY.</string>
@@ -174,7 +176,6 @@
     <string name="dates_warning_offset_to_choose">to be chosen</string>
     <string name="dates_warning_repeated_hour">Repeated hour: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Duplicate number</string>
-    <string name="dates_preview_excluded">Excluded</string>
     <string name="dates_warning_non_numeric_name">Non-numeric name</string>
     <string name="dates_warning_number_out_of_range">Number out of range</string>
     <string name="dates_preview_reading">Reading…</string>
@@ -197,16 +198,14 @@
     <string name="dates_status_partial">partial</string>
     <string name="dates_status_not_processed">not processed</string>
     <string name="dates_all_files">All files</string>
-    <string name="dates_selected_one">%1$s selected</string>
-    <string name="dates_selected_other">%1$s selected</string>
     <string name="dates_stopping">Stopping after the current file… %1$s of %2$s</string>
     <string name="dates_updating">Updating %1$s of %2$s</string>
-    <string name="dates_originals_warning">Changes are applied to the original files.</string>
     <string name="dates_field_date">Date</string>
     <string name="dates_field_base_time">Base time</string>
     <string name="dates_field_from">From</string>
     <string name="dates_field_to">To</string>
     <string name="dates_range_add">Add range</string>
+    <string name="dates_range_activate">Edit range %1$s</string>
     <string name="dates_field_date_range">Date, range %1$s</string>
     <string name="dates_pick_date">Select date</string>
     <string name="dates_date_placeholder">DD/MM/YYYY</string>
@@ -215,9 +214,7 @@
     <string name="dates_field_from_range">From, range %1$s</string>
     <string name="dates_field_to_range">To, range %1$s</string>
     <string name="dates_range_remove">Remove range %1$s</string>
-    <string name="dates_range_matches">%1$s in range %2$s</string>
     <string name="dates_go_to_rename">Go to Rename</string>
-    <string name="dates_use_ranges">Use ranges</string>
     <string name="dates_repeated_hour">Repeated hour:</string>
     <string name="dates_repeated_hour_first">First (daylight time)</string>
     <string name="dates_repeated_hour_first_description">Use the first occurrence, daylight time</string>
@@ -225,8 +222,7 @@
     <string name="dates_repeated_hour_second_description">Use the second occurrence, standard time</string>
     <string name="dates_column_current">Current date and time</string>
     <string name="dates_column_new">New date and time</string>
-    <string name="dates_reading_metadata">Reading metadata…</string>
-    <string name="dates_no_files_in_ranges">No files match the ranges.</string>
+    <string name="dates_select_file">Select %1$s</string>
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">File modified: %1$s</string>
     <string name="dates_copy_log">Copy log</string>

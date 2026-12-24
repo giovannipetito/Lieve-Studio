@@ -165,7 +165,7 @@ class DatesTest {
         assertEquals(5, ok.assignments.size)
         assertTrue(ok.canApply)
         val incomplete = DateRules.plan(listOf(item("1.JPG"), item("IMG.JPG")), listOf(rule(1, LocalDate.of(2026, 8, 20), LocalTime.of(9, 0), null, null)), true, zone, null)
-        assertTrue(incomplete.allModeIncomplete)
+        assertTrue(incomplete.blockedByNames)
         assertFalse(incomplete.canApply)
     }
 

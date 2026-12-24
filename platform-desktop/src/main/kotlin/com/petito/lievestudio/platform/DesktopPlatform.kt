@@ -11,6 +11,7 @@ import com.petito.lievestudio.strings.Strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
+import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.Toolkit
@@ -87,11 +88,24 @@ class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
             )
             OsFamily.OTHER -> listOf("xdg-open", file.parent.toString())
         }
-        return runCatching {
-            ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-            true
-        }.getOrDefault(false)
+        return start(command)
     }
+
+    override fun openFolder(folder: Path): Boolean {
+        if (!Files.isDirectory(folder)) return false
+        return when (host.os) {
+            // Finder esplicito: riusa la finestra già aperta e non avvia mai una cartella che sembra un'app.
+            OsFamily.MAC -> start(listOf("/usr/bin/open", "-a", "Finder", folder.toString()))
+            // L'apertura di sistema riusa la finestra esistente; explorer.exe ne creerebbe sempre una nuova.
+            OsFamily.WINDOWS -> runCatching { Desktop.getDesktop().open(folder.toFile()); true }.getOrDefault(false)
+            OsFamily.OTHER -> start(listOf("xdg-open", folder.toString()))
+        }
+    }
+
+    private fun start(command: List<String>): Boolean = runCatching {
+        ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        true
+    }.getOrDefault(false)
 }
 
 class AwtClipboard : ClipboardPort {

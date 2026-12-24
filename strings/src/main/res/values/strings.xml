@@ -43,13 +43,14 @@
     <string name="settings_theme_not_saved">Non è stato possibile salvare il tema. La scelta vale per questa sessione.</string>
     <string name="settings_language_not_saved">Non è stato possibile salvare la lingua. La scelta vale per questa sessione.</string>
     <string name="tab_description">%1$s, scorciatoia %2$s</string>
+    <string name="tab_locked_hint">Salva o annulla le modifiche per cambiare tab.</string>
     <string name="settings_title">Impostazioni</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_language">Lingua</string>
     <string name="settings_theme_light">Tema chiaro</string>
     <string name="settings_theme_dark">Tema scuro</string>
     <string name="menu_open_folder">Apri cartella…</string>
-    <string name="menu_refresh_folder">Aggiorna cartella</string>
+    <string name="menu_restore_folder">Ripristina cartella</string>
     <string name="menu_view">Vista</string>
 
     <!-- Cartella -->
@@ -58,6 +59,7 @@
     <string name="folder_scanning">Analisi della cartella…</string>
     <string name="folder_empty">La cartella è vuota</string>
     <string name="folder_no_media">Nessun formato riconosciuto</string>
+    <string name="no_media_in_folder">Nessuna foto o video in questa cartella.</string>
     <string name="folder_excluded">%1$s esclusi</string>
     <string name="folder_unavailable">Cartella non disponibile</string>
     <string name="folder_read_only">sola lettura</string>
@@ -73,10 +75,10 @@
     <string name="folder_none">Nessuna cartella</string>
     <string name="folder_named">Cartella: %1$s</string>
     <string name="folder_description">Cartella %1$s, %2$s</string>
-    <string name="folder_copy_path">Copia percorso</string>
+    <string name="folder_open">Apri cartella</string>
+    <string name="folder_open_error">Impossibile aprire la cartella.</string>
     <string name="folder_drop_here">Trascina qui una cartella</string>
     <string name="folder_browse">Sfoglia…</string>
-    <string name="folder_path_copied">Percorso copiato.</string>
 
     <!-- Rinomina: ordine di partenza -->
     <string name="order_name">Nome (A–Z)</string>
@@ -157,11 +159,11 @@
     <string name="dates_filesystem_mismatch">La data di modifica letta non coincide (%1$s).</string>
     <string name="dates_filesystem_error">Impossibile impostare le date del file.</string>
     <string name="dates_apply">Aggiorna %1$s</string>
-    <string name="dates_non_numeric_one">1 file non ha un nome numerico.</string>
-    <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico.</string>
+    <string name="dates_discard_changes">Annulla modifiche</string>
+    <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinomina per modificare date e orari.</string>
+    <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico. Correggi i nomi in Rinomina per modificare date e orari.</string>
     <string name="dates_duplicate_numbers">Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante.</string>
     <string name="dates_range_no_match">L'intervallo %1$s non corrisponde a nessun file.</string>
-    <string name="dates_all_files_incomplete">«Tutti i file» non può coprire tutti i file compatibili: %1$s senza nome numerico. Vai a Rinomina per numerarli oppure usa gli intervalli.</string>
     <string name="dates_error_skipped_hour">Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario.</string>
     <string name="dates_error_repeated_hour">Un orario cade nell'ora ripetuta per il ritorno all'ora solare: scegli quale offset usare.</string>
     <string name="dates_error_invalid_date">Data non valida: usa GG/MM/AAAA.</string>
@@ -174,7 +176,6 @@
     <string name="dates_warning_offset_to_choose">da scegliere</string>
     <string name="dates_warning_repeated_hour">Ora ripetuta: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Numero duplicato</string>
-    <string name="dates_preview_excluded">Escluso</string>
     <string name="dates_warning_non_numeric_name">Nome non numerico</string>
     <string name="dates_warning_number_out_of_range">Numero fuori dominio</string>
     <string name="dates_preview_reading">Lettura…</string>
@@ -197,16 +198,14 @@
     <string name="dates_status_partial">parziale</string>
     <string name="dates_status_not_processed">non elaborato</string>
     <string name="dates_all_files">Tutti i file</string>
-    <string name="dates_selected_one">%1$s selezionato</string>
-    <string name="dates_selected_other">%1$s selezionati</string>
     <string name="dates_stopping">Arresto dopo il file corrente… %1$s di %2$s</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
-    <string name="dates_originals_warning">Le modifiche si applicano agli originali.</string>
     <string name="dates_field_date">Data</string>
     <string name="dates_field_base_time">Ora di base</string>
     <string name="dates_field_from">Da</string>
     <string name="dates_field_to">A</string>
     <string name="dates_range_add">Aggiungi intervallo</string>
+    <string name="dates_range_activate">Modifica intervallo %1$s</string>
     <string name="dates_field_date_range">Data, intervallo %1$s</string>
     <string name="dates_pick_date">Seleziona data</string>
     <string name="dates_date_placeholder">GG/MM/AAAA</string>
@@ -215,9 +214,7 @@
     <string name="dates_field_from_range">Da, intervallo %1$s</string>
     <string name="dates_field_to_range">A, intervallo %1$s</string>
     <string name="dates_range_remove">Rimuovi intervallo %1$s</string>
-    <string name="dates_range_matches">%1$s nell'intervallo %2$s</string>
     <string name="dates_go_to_rename">Vai a Rinomina</string>
-    <string name="dates_use_ranges">Usa intervalli</string>
     <string name="dates_repeated_hour">Ora ripetuta:</string>
     <string name="dates_repeated_hour_first">Prima (ora legale)</string>
     <string name="dates_repeated_hour_first_description">Usa la prima occorrenza, ora legale</string>
@@ -225,8 +222,7 @@
     <string name="dates_repeated_hour_second_description">Usa la seconda occorrenza, ora solare</string>
     <string name="dates_column_current">Data e ora attuali</string>
     <string name="dates_column_new">Nuova data e ora</string>
-    <string name="dates_reading_metadata">Lettura dei metadati…</string>
-    <string name="dates_no_files_in_ranges">Nessun file corrisponde agli intervalli.</string>
+    <string name="dates_select_file">Seleziona %1$s</string>
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">Modifica file: %1$s</string>
     <string name="dates_copy_log">Copia registro</string>

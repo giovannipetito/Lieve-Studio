@@ -54,6 +54,14 @@ class Navigation {
     fun select(tab: Tab) { _tab.value = tab }
 }
 
+/** Un tab con modifiche non ancora salvate: finché esistono non si passa agli altri tab. */
+interface PendingChanges {
+    val pending: StateFlow<Boolean>
+
+    /** Torna ai valori iniziali senza chiedere conferma; ciò che è già salvato nei file non cambia. */
+    fun discardChanges()
+}
+
 /** Un tab con un lavoro annullabile in sicurezza alla chiusura della finestra. */
 fun interface SafeCanceller {
     fun cancelSafely()

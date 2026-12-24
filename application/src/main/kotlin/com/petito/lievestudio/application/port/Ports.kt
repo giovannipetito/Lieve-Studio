@@ -247,6 +247,9 @@ interface DesktopShell {
     /** "Mostra nel Finder" oppure "Mostra in Esplora file". */
     val revealLabel: Localized
     fun reveal(file: Path): Boolean
+
+    /** Apre la cartella nel gestore di file; se è già aperta porta la sua finestra in primo piano. */
+    fun openFolder(folder: Path): Boolean
 }
 
 // ---------------------------------------------------------------- Miniature

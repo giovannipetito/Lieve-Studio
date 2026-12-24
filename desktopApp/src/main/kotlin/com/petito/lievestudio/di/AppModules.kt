@@ -66,6 +66,7 @@ import com.petito.lievestudio.platform.SystemDesktopShell
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.Navigation
+import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.numbering.NumberingController
@@ -177,6 +178,7 @@ val presentationModule = module {
                 themeSettings = get(),
                 languageSettings = get(),
                 pickFolder = get(),
+                shell = get(),
                 classifyDrop = get(),
                 history = get(),
                 recovery = get(),
@@ -184,6 +186,7 @@ val presentationModule = module {
                 navigation = get(),
                 messages = get(),
                 cancellers = listOf(get<CompressController>(), get<DatesController>()),
+                pendingChanges = mapOf(Tab.NUMBERING to get<NumberingController>(), Tab.DATES to get<DatesController>()),
                 dispatchers = get(),
             )
         }

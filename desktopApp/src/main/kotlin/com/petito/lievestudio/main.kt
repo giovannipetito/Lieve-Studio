@@ -26,7 +26,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.petito.lievestudio.application.folder.LoadThumbnail
-import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.HostPlatform
 import com.petito.lievestudio.application.port.OsFamily
 import com.petito.lievestudio.application.port.ThemePreference
@@ -35,7 +34,6 @@ import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.di.MainWindowScope
 import com.petito.lievestudio.di.WindowFrameHolder
 import com.petito.lievestudio.di.appModules
-import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.presentation.dates.DatesController
@@ -68,8 +66,6 @@ fun main(args: Array<String>) {
     val numbering = windowScope.get<NumberingController>()
     val dates = windowScope.get<DatesController>()
     val compress = windowScope.get<CompressController>()
-    val messages = windowScope.get<MessageCenter>()
-    val clipboard = koin.get<ClipboardPort>()
     val frameHolder = koin.get<WindowFrameHolder>()
     val loadThumbnail = koin.get<LoadThumbnail>()
     val thumbnails = ThumbnailCache({ path, kind -> loadThumbnail(path, kind, 240) })
@@ -116,12 +112,12 @@ fun main(args: Array<String>) {
             MenuBar {
                 Menu("File", mnemonic = 'F') {
                     Item(Strings.menu_open_folder[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
-                    Item(Strings.menu_refresh_folder[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), onClick = controller::refresh)
+                    Item(Strings.menu_restore_folder[lang], shortcut = KeyShortcut(Key.R, meta = primary, ctrl = !primary), enabled = ui.canRefresh, onClick = controller::refresh)
                 }
                 Menu(Strings.menu_view[lang], mnemonic = 'V') {
-                    Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.NUMBERING) }
-                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.DATES) }
-                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary)) { controller.selectTab(Tab.COMPRESS) }
+                    Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.NUMBERING)) { controller.selectTab(Tab.NUMBERING) }
+                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.DATES)) { controller.selectTab(Tab.DATES) }
+                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.COMPRESS)) { controller.selectTab(Tab.COMPRESS) }
                     Separator()
                     Item(Strings.settings_theme_light[lang]) { controller.setTheme(ThemePreference.LIGHT) }
                     Item(Strings.settings_theme_dark[lang]) { controller.setTheme(ThemePreference.DARK) }
@@ -141,10 +137,6 @@ fun main(args: Array<String>) {
                         numbering = numbering,
                         dates = dates,
                         compress = compress,
-                        copyText = { text ->
-                            clipboard.copy(text)
-                            messages.show(Strings.folder_path_copied)
-                        },
                         leadingInset = 0.dp,
                         // Mac: la testata sta sotto la barra del titolo trasparente, quindi ne assume i
                         // comportamenti: trascinamento della finestra e doppio clic come da Impostazioni.

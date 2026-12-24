@@ -90,14 +90,11 @@ data class DatePlan(
     val needsOverlapChoice: Boolean get() = assignments.any { DateWarning.DST_OVERLAP in it.warnings && it.offset == null }
     val hasGap: Boolean get() = assignments.any { DateWarning.DST_GAP in it.warnings }
 
-    /**
-     * Con ALL, se non tutti i media compatibili sono calcolabili, la conferma resta sospesa
-     * (proposta prudente §5.3): niente numeri inventati né falsi "tutti aggiornati".
-     */
-    val allModeIncomplete: Boolean get() = allMode && nonNumericCount > 0
+    /** Basta un file senza nome numerico per sospendere ogni modifica: prima si correggono i nomi. */
+    val blockedByNames: Boolean get() = nonNumericCount > 0
 
     val canApply: Boolean
-        get() = assignments.isNotEmpty() && !hasBlockingIssues && !allModeIncomplete &&
+        get() = assignments.isNotEmpty() && !hasBlockingIssues && !blockedByNames &&
             assignments.none { it.blocking }
 }
 

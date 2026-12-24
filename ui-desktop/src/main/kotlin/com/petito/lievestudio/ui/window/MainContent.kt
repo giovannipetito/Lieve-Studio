@@ -9,9 +9,6 @@ import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.strings.Strings
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.TooltipArea
-import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +46,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.petito.lievestudio.application.port.ThemePreference
 import com.petito.lievestudio.presentation.common.MessageKind
@@ -63,6 +59,8 @@ import com.petito.lievestudio.presentation.window.WindowController
 import com.petito.lievestudio.presentation.window.WindowUiState
 import com.petito.lievestudio.ui.compression.CompressScreen
 import com.petito.lievestudio.ui.components.FolderGlyph
+import com.petito.lievestudio.ui.components.HintArea
+import com.petito.lievestudio.ui.components.SquareIconButton
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.StatusLine
 import com.petito.lievestudio.ui.components.dashedBorder
@@ -92,7 +90,6 @@ fun MainContent(
     numbering: NumberingController,
     dates: DatesController,
     compress: CompressController,
-    copyText: (String) -> Unit,
     leadingInset: androidx.compose.ui.unit.Dp,
     /** Doppio clic sulle aree vuote della testata (Mac: ingrandisci/ripristina come la barra del titolo). */
     onHeaderDoubleClick: (() -> Unit)? = null,
@@ -111,8 +108,8 @@ fun MainContent(
                         Modifier.fillMaxWidth().fileDropTarget(onHover = { hovering = it }, onDrop = window::dropOnHeader),
                     ) {
                         headerContainer { Header(state, window::setTheme, window::setLanguage, leadingInset, onHeaderDoubleClick) }
-                        TabBar(state.tab, window::selectTab)
-                        FolderBar(state.folder, hovering, onBrowse = window::browse, copyText = copyText)
+                        TabBar(state, window::selectTab)
+                        FolderBar(state.folder, hovering, state.canRefresh, onBrowse = window::browse, onRefresh = window::refresh, onOpen = window::openInFileManager)
                     }
                     // Distanza dalla zona di rilascio; ospita l'avanzamento senza spostare il contenuto.
                     Box(Modifier.fillMaxWidth().height(LieveDimens.folderBarGap), contentAlignment = Alignment.Center) {
@@ -176,7 +173,8 @@ private fun Modifier.onEmptyAreaDoubleClick(onDoubleClick: () -> Unit): Modifier
 
 /** Tab attaccati alla testata, a tutta larghezza e di pari misura. */
 @Composable
-private fun TabBar(tab: Tab, onSelect: (Tab) -> Unit) {
+private fun TabBar(state: WindowUiState, onSelect: (Tab) -> Unit) {
+    val tab = state.tab
     val colors = MaterialTheme.colorScheme
     val tabs = Tab.entries
     Row(Modifier.fillMaxWidth().height(LieveDimens.tabBarHeight).background(colors.outlineVariant).selectableGroup()) {
@@ -186,23 +184,28 @@ private fun TabBar(tab: Tab, onSelect: (Tab) -> Unit) {
             val description = Strings.tab_description(label, index + 1).localized()
             // Lo sfondo della barra affiora come linea sopra, sotto e tra due tab non attivi.
             if (index > 0 && !selected && tabs[index - 1] != tab) Spacer(Modifier.width(1.dp))
-            Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .padding(vertical = if (selected) 0.dp else 1.dp)
-                    .background(if (selected) colors.primary else colors.surfaceContainer)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(value) })
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, color = if (selected) colors.onPrimary else colors.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            val enabled = state.tabEnabled(value)
+            val content = @Composable {
+                Box(
+                    Modifier.fillMaxSize()
+                        .padding(vertical = if (selected) 0.dp else 1.dp)
+                        .background(if (selected) colors.primary else colors.surfaceContainer)
+                        .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = { onSelect(value) })
+                        .semantics { contentDescription = description },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val color = if (selected) colors.onPrimary else colors.onSurface
+                    Text(label, color = if (enabled) color else color.copy(alpha = 0.38f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                }
             }
+            val cell = Modifier.weight(1f).fillMaxHeight()
+            if (enabled) Box(cell) { content() } else HintArea(Strings.tab_locked_hint.localized(), cell, content)
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit, copyText: (String) -> Unit) {
+private fun FolderBar(folder: FolderUi, hovering: Boolean, canRefresh: Boolean, onBrowse: () -> Unit, onRefresh: () -> Unit, onOpen: () -> Unit) {
     val c = LocalLieveColors.current
     val borderColor = if (hovering) MaterialTheme.colorScheme.primary else c.dropZoneBorder
     Row(
@@ -221,22 +224,19 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
         Column(Modifier.weight(1f)) {
             val folderName = folder.name
             if (folderName != null) {
-                TooltipArea(
-                    tooltip = {
-                        Surface(shape = LieveShapes.small, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 4.dp) {
-                            Text(folder.path.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(6.dp))
-                        }
-                    },
-                    tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 16.dp)),
-                ) {
-                    val folderDescription = Strings.folder_description(folderName, folder.path).localized()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                val folderDescription = Strings.folder_description(folderName, folder.path).localized()
+                val open = Strings.folder_open.localized()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HintArea(folder.path.orEmpty(), Modifier.weight(1f, fill = false)) {
                         Text(
                             folderName, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = folderDescription },
+                            modifier = Modifier.semantics { contentDescription = folderDescription },
                         )
-                        IconButton(onClick = { copyText(folder.path.orEmpty()) }, modifier = Modifier.size(22.dp)) {
-                            Icon(LieveIcons.Copy, contentDescription = Strings.folder_copy_path.localized(), modifier = Modifier.size(13.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(2.dp))
+                    HintArea(open) {
+                        IconButton(onClick = onOpen, modifier = Modifier.size(22.dp)) {
+                            Icon(LieveIcons.FolderOpen, contentDescription = open, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -255,6 +255,9 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
         )
         Spacer(Modifier.width(LieveDimens.m))
         SecondaryButton(Strings.folder_browse.localized(), onBrowse)
+        Spacer(Modifier.width(LieveDimens.s))
+        val refresh = Strings.menu_restore_folder.localized()
+        HintArea(refresh) { SquareIconButton(LieveIcons.Refresh, refresh, enabled = canRefresh, onClick = onRefresh) }
     }
 }
 

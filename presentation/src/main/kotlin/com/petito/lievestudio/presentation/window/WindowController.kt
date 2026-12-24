@@ -11,6 +11,7 @@ import com.petito.lievestudio.application.folder.PickFolder
 import com.petito.lievestudio.application.numbering.RecoverInterruptedRename
 import com.petito.lievestudio.application.numbering.RenameHistory
 import com.petito.lievestudio.application.operation.OperationCoordinator
+import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.AppDispatchers
 import com.petito.lievestudio.application.port.ExternalTool
 import com.petito.lievestudio.application.port.FolderProblem
@@ -23,6 +24,7 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.Navigation
+import com.petito.lievestudio.presentation.common.PendingChanges
 import com.petito.lievestudio.presentation.common.SafeCanceller
 import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.presentation.common.UiMessage
@@ -35,8 +37,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
 enum class FolderStatus { NONE, SCANNING, READY, EMPTY, NO_MEDIA, FAILED }
@@ -76,6 +80,8 @@ data class CloseRequest(val operationLabel: Localized, val cancellable: Boolean,
 
 data class WindowUiState(
     val tab: Tab = Tab.NUMBERING,
+    /** Modifiche non salvate nel tab corrente: gli altri tab sono disattivati. */
+    val tabsLocked: Boolean = false,
     /** null = tema di sistema, nessuna scelta esplicita salvata. */
     val theme: ThemePreference? = null,
     val language: Language = Language.DEFAULT,
@@ -86,7 +92,12 @@ data class WindowUiState(
     val exitNow: Boolean = false,
     val recovery: RecoveryUi? = null,
     val missingTools: List<String> = emptyList(),
-)
+) {
+    val canRefresh: Boolean
+        get() = folder.status != FolderStatus.NONE && folder.status != FolderStatus.SCANNING && activeOperation == null
+
+    fun tabEnabled(value: Tab): Boolean = value == tab || !tabsLocked
+}
 
 /**
  * Controller della finestra: cartella condivisa, tab, tema, operazione globale e messaggi.
@@ -98,6 +109,7 @@ class WindowController(
     private val themeSettings: ThemeSettings,
     private val languageSettings: LanguageSettings,
     private val pickFolder: PickFolder,
+    private val shell: DesktopShell,
     private val classifyDrop: ClassifyFolderDrop,
     private val history: RenameHistory,
     private val recovery: RecoverInterruptedRename,
@@ -105,7 +117,8 @@ class WindowController(
     private val navigation: Navigation,
     private val messages: MessageCenter,
     private val cancellers: List<SafeCanceller>,
-    dispatchers: AppDispatchers,
+    private val pendingChanges: Map<Tab, PendingChanges>,
+    private val dispatchers: AppDispatchers,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
     private val _state = MutableStateFlow(WindowUiState(theme = themeSettings.theme.value, language = languageSettings.language.value))
@@ -123,6 +136,11 @@ class WindowController(
             }
         }
         scope.launch {
+            val pendingTabs = combine(pendingChanges.map { (tab, changes) -> changes.pending.map { tab to it } }) { it.toMap() }
+            combine(navigation.tab, pendingTabs) { tab, pending -> pending[tab] == true }
+                .collect { locked -> _state.update { it.copy(tabsLocked = locked) } }
+        }
+        scope.launch {
             languageSettings.language.collect { language -> _state.update { it.copy(language = language) } }
         }
         scope.launch {
@@ -135,7 +153,10 @@ class WindowController(
         }
     }
 
-    fun selectTab(tab: Tab) = navigation.select(tab)
+    fun selectTab(tab: Tab) {
+        if (pendingChanges[navigation.tab.value]?.pending?.value == true) return
+        navigation.select(tab)
+    }
 
     fun setTheme(theme: ThemePreference) {
         themeSettings.set(theme).onFailure {
@@ -187,7 +208,19 @@ class WindowController(
         }
     }
 
+    /** Mostra la cartella corrente nel Finder o in Esplora file. */
+    fun openInFileManager() {
+        val folder = session.currentSnapshot?.folder ?: return
+        scope.launch {
+            val opened = withContext(dispatchers.io) { shell.openFolder(folder) }
+            if (!opened) messages.show(Strings.folder_open_error, MessageKind.WARNING)
+        }
+    }
+
+    /** Rilegge la cartella e scarta senza avviso le modifiche non salvate di ogni tab. */
     fun refresh() {
+        if (coordinator.isBusy) return
+        pendingChanges.values.forEach { it.discardChanges() }
         scope.launch { session.refresh() }
     }
 

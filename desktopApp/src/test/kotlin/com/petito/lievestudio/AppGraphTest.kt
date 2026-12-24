@@ -5,7 +5,11 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
+import com.petito.lievestudio.application.port.AppDispatchers
+import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.PreferencesStore
+import com.petito.lievestudio.application.port.RenameJournal
+import com.petito.lievestudio.infrastructure.journal.FileRenameJournal
 import com.petito.lievestudio.application.port.ThemePreference
 import com.petito.lievestudio.domain.text.Language
 import org.koin.dsl.module
@@ -37,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Preferenze in memoria: i test non leggono né modificano quelle dell'utente. */
-private class InMemoryPreferences : PreferencesStore {
+internal class InMemoryPreferences : PreferencesStore {
     var savedTheme: ThemePreference? = ThemePreference.LIGHT
     var savedLanguage: Language? = null
     override fun readTheme() = savedTheme
@@ -46,11 +50,26 @@ private class InMemoryPreferences : PreferencesStore {
     override fun writeLanguage(language: Language) = runCatching { savedLanguage = language }
 }
 
+/** Registra le cartelle aperte senza mostrare finestre del Finder durante i test. */
+internal object RecordingShell : DesktopShell {
+    val opened = java.util.concurrent.CopyOnWriteArrayList<Path>()
+    override val revealLabel = com.petito.lievestudio.strings.Strings.show_in_finder
+    override fun reveal(file: Path) = true
+    override fun openFolder(folder: Path) = java.nio.file.Files.isDirectory(folder).also { if (it) opened.add(folder) }
+}
+
+/** Preferenze e registro di recupero separati da quelli dell'app installata sullo stesso computer. */
+internal fun isolatedModule(preferences: PreferencesStore) = module {
+    single<PreferencesStore> { preferences }
+    single<DesktopShell> { RecordingShell }
+    single<RenameJournal> { FileRenameJournal(java.nio.file.Files.createTempDirectory("lieve-journal").also { it.toFile().deleteOnExit() }, get<AppDispatchers>().io) }
+}
+
 class AppGraphTest {
     private val preferences = InMemoryPreferences()
 
     private fun startTestKoin() = startKoin {
-        modules(appModules(HostPlatform.current()) + module { single<PreferencesStore> { preferences } })
+        modules(appModules(HostPlatform.current()) + isolatedModule(preferences))
     }.koin
 
     @AfterTest
@@ -77,7 +96,7 @@ class AppGraphTest {
         assertEquals(Language.IT, window.state.value.language, "italiano predefinito")
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, scope.get(), scope.get(), scope.get(), copyText = {}, leadingInset = 0.dp)
+                MainContent(window, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         scene.settle()
@@ -103,7 +122,7 @@ class AppGraphTest {
         val numbering = scope.get<NumberingController>()
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, numbering, scope.get(), scope.get(), copyText = {}, leadingInset = 0.dp)
+                MainContent(window, numbering, scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         fun order() = numbering.state.value.rows.map { it.currentName }
@@ -178,7 +197,7 @@ class AppGraphTest {
         try {
             for ((width, height) in listOf(WIDTH to HEIGHT, 760 to 560)) {
                 val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
-                    LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), copyText = {}, leadingInset = 0.dp) }
+                    LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Fascia centrale dell'area del tab, dove compare solo l'invito.
                 val middle = (196 + height - 57) / 2
@@ -241,6 +260,41 @@ class AppGraphTest {
         }
     }
 
+    /** Cartella con soli file non compatibili: Date e orari lo distingue da un intervallo senza corrispondenze. */
+    @Test
+    fun folderWithoutMedia() {
+        val documents = java.nio.file.Files.createTempDirectory("lieve-documenti")
+        val photos = java.nio.file.Files.createTempDirectory("lieve-foto")
+        File(documents.toFile(), "note.txt").writeText("x"); File(photos.toFile(), "1.jpg").writeText("x")
+        val scope = startTestKoin().createScope<MainWindowScope>("nomedia")
+        val window = scope.get<WindowController>()
+        val dates = scope.get<DatesController>()
+        try {
+            window.dropOnHeader(listOf(documents))
+            waitUntil { dates.state.value.hasFolder }
+            assertEquals(true, dates.state.value.noMedia)
+            window.selectTab(Tab.DATES)
+            val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+                LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
+            }
+            scene.settle()
+            System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
+                out.mkdirs()
+                File(out, "24-senza-foto.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            }
+            scene.close()
+
+            window.dropOnHeader(listOf(photos))
+            waitUntil { !dates.state.value.noMedia }
+            assertEquals(true, dates.state.value.hasFolder)
+            assertEquals(false, dates.state.value.noMedia)
+        } finally {
+            dates.close(); window.close()
+            scope.close()
+            documents.toFile().deleteRecursively(); photos.toFile().deleteRecursively()
+        }
+    }
+
     /** L'icona dell'orologio apre il popup dell'ora: OK scrive l'ora scelta nel campo, Annulla non cambia nulla. */
     @Test
     fun clockIconOpensTimePicker() {
@@ -250,7 +304,7 @@ class AppGraphTest {
         val window = scope.get<WindowController>()
         val dates = scope.get<DatesController>()
         fun scene(width: Int, height: Int) = ImageComposeScene(width * 2, height * 2, Density(2f)) {
-            LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), copyText = {}, leadingInset = 0.dp) }
+            LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
         }
         fun ImageComposeScene.snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
             out.mkdirs()
@@ -297,7 +351,7 @@ class AppGraphTest {
         val numbering = scope.get<NumberingController>()
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, numbering, scope.get(), scope.get(), copyText = {}, leadingInset = 0.dp)
+                MainContent(window, numbering, scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         val undoButton = Offset(745f, 736f)
@@ -385,7 +439,7 @@ class AppGraphTest {
             val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
                 LieveTheme(dark) {
                     CompositionLocalProvider(LocalThumbnails provides thumbs) {
-                        MainContent(window, numbering, dates, compress, copyText = {}, leadingInset = 0.dp)
+                        MainContent(window, numbering, dates, compress, leadingInset = 0.dp)
                     }
                 }
             }
@@ -400,20 +454,9 @@ class AppGraphTest {
         shot("00-riscaldamento", false, Tab.NUMBERING) { Thread.sleep(6000) }
         File(out, "00-riscaldamento.png").delete()
 
-        val ranges = {
-            val id = dates.state.value.rows.first().input.id
-            dates.updateDate(id, "20/08/2026"); dates.updateTime(id, "09:00")
-            dates.updateFrom(id, "1482"); dates.updateTo(id, "1487")
-            dates.addRow()
-            val id2 = dates.state.value.rows.last().input.id
-            dates.updateDate(id2, "21/08/2026"); dates.updateTime(id2, "10:00")
-            dates.updateFrom(id2, "1488"); dates.updateTo(id2, "1493")
-        }
         for (dark in listOf(false, true)) {
             val t = if (dark) "dark" else "light"
             shot("01-numera-$t", dark, Tab.NUMBERING)
-            shot("02-date-intervalli-$t", dark, Tab.DATES) { if (dates.state.value.allMode) dates.setAll(false); if (dates.state.value.rows.size < 2) ranges() }
-            shot("03-date-all-$t", dark, Tab.DATES) { dates.setAll(true) }
             shot("04-comprimi-$t", dark, Tab.COMPRESS)
             shot("08-impostazioni-$t", dark, Tab.NUMBERING, act = { openSettings() }) {
                 window.setTheme(if (dark) ThemePreference.DARK else ThemePreference.LIGHT)
@@ -422,15 +465,45 @@ class AppGraphTest {
         }
         // Dimensione minima della finestra (760 × 560): niente tagli né sovrapposizioni.
         shot("05-min-numera", false, Tab.NUMBERING, 760, 560)
-        shot("06-min-date", false, Tab.DATES, 760, 560) { dates.setAll(false) }
         shot("07-min-comprimi", false, Tab.COMPRESS, 760, 560)
+        // I nomi della cartella di prova non sono numerici: Date e orari è bloccato.
+        shot("25-date-bloccate", false, Tab.DATES)
+        assertTrue(dates.state.value.blocked)
         // Stesso stato in inglese: anche avvisi ed esiti già a schermo cambiano lingua.
         window.setLanguage(Language.EN)
         shot("10-en-number", false, Tab.NUMBERING, act = { openSettings() })
-        shot("11-en-dates", true, Tab.DATES) { dates.setAll(true) }
         shot("12-en-compress", false, Tab.COMPRESS)
-        shot("13-en-min-dates", false, Tab.DATES, 760, 560) { dates.setAll(false) }
         shot("14-en-min-number", false, Tab.NUMBERING, 760, 560)
+        shot("26-en-min-dates-blocked", true, Tab.DATES, 760, 560)
+        window.setLanguage(Language.IT)
+
+        // Copia con nomi numerici per il modulo delle date.
+        val numbered = java.nio.file.Files.createTempDirectory("lieve-shots").resolve("Dolomiti").toFile().apply { mkdirs() }
+        fixture.toFile().listFiles()!!.filter { it.isFile && it.extension.lowercase() != "aae" && !it.name.startsWith(".") }.sortedBy { it.name }
+            .forEachIndexed { i, f -> f.copyTo(File(numbered, "${i + 1}.${f.extension}")) }
+        window.dropOnHeader(listOf(numbered.toPath()))
+        waitUntil { dates.state.value.editable && !dates.state.value.metadataLoading }
+        val ranges = {
+            val id = dates.state.value.rows.first().input.id
+            dates.updateDate(id, "20/08/2026"); dates.updateTime(id, "09:00")
+            dates.updateFrom(id, "1"); dates.updateTo(id, "3")
+            dates.addRow()
+            val id2 = dates.state.value.rows.last().input.id
+            dates.updateDate(id2, "21/08/2026"); dates.updateTime(id2, "10:00")
+            dates.updateTo(id2, "5")
+        }
+        shot("02-date-iniziale", false, Tab.DATES)
+        ranges()
+        for (dark in listOf(false, true)) {
+            val t = if (dark) "dark" else "light"
+            shot("02-date-intervalli-$t", dark, Tab.DATES) { dates.setAll(false) }
+            shot("03-date-all-$t", dark, Tab.DATES) { dates.setAll(true) }
+        }
+        shot("06-min-date", false, Tab.DATES, 760, 560) { dates.setAll(false) }
+        window.setLanguage(Language.EN)
+        shot("11-en-dates", true, Tab.DATES) { dates.setAll(true) }
+        shot("13-en-min-dates", false, Tab.DATES, 760, 560) { dates.setAll(false) }
+        numbered.parentFile.deleteRecursively()
         scope.close()
     }
 
@@ -483,6 +556,12 @@ class AppGraphTest {
             if (jpg.extension.lowercase() in setOf("jpg", "jpeg", "heic", "png")) assertEquals("2026:08:20 09:03:00", dto)
             kotlin.test.assertTrue(work.toFile().listFiles()!!.none { it.name.endsWith("_original") }, "nessun file _original")
 
+            // Date salvate: il modulo torna ai valori iniziali e gli altri tab si riattivano.
+            assertEquals(false, dates.state.value.pending)
+            assertEquals(false, dates.state.value.allMode)
+            assertEquals("12:00", dates.state.value.rows.single().input.timeText)
+            waitUntil { !window.state.value.tabsLocked }
+
             // 3. Comprimi: primo video, Medium, CRF 26.
             window.selectTab(Tab.COMPRESS)
             waitUntil(30_000) { compress.state.value.canStart }
@@ -499,7 +578,7 @@ class AppGraphTest {
             System.getProperty("lieve.screenshots")?.let(::File)?.let { shots ->
                 shots.mkdirs()
                 val scene = ImageComposeScene(760 * 2, 560 * 2, Density(2f)) {
-                    LieveTheme(false) { MainContent(window, numbering, dates, compress, copyText = {}, leadingInset = 0.dp) }
+                    LieveTheme(false) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
                 }
                 scene.settle(20)
                 File(shots, "15-min-compressione-finita.png")
@@ -520,17 +599,6 @@ class AppGraphTest {
         }
     }
 
-    private fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render(System.nanoTime()); Thread.sleep(40) }
-
-    /** Clic del mouse in coordinate dp della finestra. */
-    private fun ImageComposeScene.click(at: Offset) {
-        val px = at * 2f
-        sendPointerEvent(PointerEventType.Move, px)
-        sendPointerEvent(PointerEventType.Press, px, button = PointerButton.Primary)
-        sendPointerEvent(PointerEventType.Release, px, button = PointerButton.Primary)
-        settle(12)
-    }
-
     private fun ImageComposeScene.openSettings() = click(Offset(WIDTH - 30f, 16f))
 
     private companion object {
@@ -543,9 +611,20 @@ class AppGraphTest {
         /** Icona dell'orologio nella prima riga di Date e orari. */
         val CLOCK_ICON = Offset(328f, 230f)
     }
+}
 
-    private fun waitUntil(timeoutMs: Long = 15_000, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + timeoutMs
-        while (!condition() && System.currentTimeMillis() < end) Thread.sleep(100)
-    }
+internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render(System.nanoTime()); Thread.sleep(40) }
+
+/** Clic del mouse in coordinate dp della finestra. */
+internal fun ImageComposeScene.click(at: Offset) {
+    val px = at * 2f
+    sendPointerEvent(PointerEventType.Move, px)
+    sendPointerEvent(PointerEventType.Press, px, button = PointerButton.Primary)
+    sendPointerEvent(PointerEventType.Release, px, button = PointerButton.Primary)
+    settle(12)
+}
+
+internal fun waitUntil(timeoutMs: Long = 15_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + timeoutMs
+    while (!condition() && System.currentTimeMillis() < end) Thread.sleep(100)
 }
