@@ -57,7 +57,7 @@ data class MediaItem(
     val extension: String? get() = FileNameParts.of(fileName).extension
     val baseName: String get() = FileNameParts.of(fileName).base
     val fingerprint: FileFingerprint get() = FileFingerprint(fileKey, sizeBytes, modifiedAt)
-    val isCompressedCopy: Boolean get() = kind == MediaKind.VIDEO && OutputNamePolicy.isCompressedCopyName(fileName)
+    val isCompressedCopy: Boolean get() = OutputNamePolicy.isCompressedCopyName(fileName)
 }
 
 enum class ExclusionReason { DIRECTORY, HIDDEN, SYMBOLIC_LINK, UNSUPPORTED_FORMAT, SIDECAR, UNREADABLE }
@@ -82,7 +82,6 @@ data class FolderSnapshot(
     val folderName: String get() = folder.fileName?.toString() ?: folder.toString()
     val photoCount: Int get() = items.count { it.kind == MediaKind.PHOTO }
     val videoCount: Int get() = items.count { it.kind == MediaKind.VIDEO }
-    val videos: List<MediaItem> get() = items.filter { it.kind == MediaKind.VIDEO }
 
     fun byId(id: MediaId): MediaItem? = items.firstOrNull { it.id == id }
     fun pathOf(item: MediaItem): Path = folder.resolve(item.fileName)

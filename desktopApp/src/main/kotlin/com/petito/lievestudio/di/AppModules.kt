@@ -1,8 +1,7 @@
 package com.petito.lievestudio.di
 
-import com.petito.lievestudio.application.compression.CompressVideo
+import com.petito.lievestudio.application.compression.CompressFiles
 import com.petito.lievestudio.application.compression.ProbeVideo
-import com.petito.lievestudio.application.compression.RevealOutput
 import com.petito.lievestudio.application.dates.ApplyDates
 import com.petito.lievestudio.application.dates.PreviewDates
 import com.petito.lievestudio.application.dates.ReadMediaDetails
@@ -10,7 +9,6 @@ import com.petito.lievestudio.application.folder.ClassifyFolderDrop
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.folder.LoadThumbnail
 import com.petito.lievestudio.application.folder.PickFolder
-import com.petito.lievestudio.application.folder.SelectFolderVideo
 import com.petito.lievestudio.application.numbering.ApplyRenamePlan
 import com.petito.lievestudio.application.numbering.BuildRenamePlan
 import com.petito.lievestudio.application.numbering.RecoverInterruptedRename
@@ -31,6 +29,7 @@ import com.petito.lievestudio.application.port.MetadataReader
 import com.petito.lievestudio.application.port.MetadataWriter
 import com.petito.lievestudio.application.port.MonotonicClock
 import com.petito.lievestudio.application.port.OsFamily
+import com.petito.lievestudio.application.port.PhotoCompressor
 import com.petito.lievestudio.application.port.PathPolicy
 import com.petito.lievestudio.application.port.PreferencesStore
 import com.petito.lievestudio.application.port.RenameJournal
@@ -52,6 +51,7 @@ import com.petito.lievestudio.infrastructure.filesystem.SystemZoneProvider
 import com.petito.lievestudio.infrastructure.journal.FileRenameJournal
 import com.petito.lievestudio.infrastructure.metadata.ExifToolMetadataReader
 import com.petito.lievestudio.infrastructure.metadata.ExifToolMetadataWriter
+import com.petito.lievestudio.infrastructure.photo.ToolPhotoCompressor
 import com.petito.lievestudio.infrastructure.preferences.JavaPreferencesStore
 import com.petito.lievestudio.infrastructure.process.ProcessRunner
 import com.petito.lievestudio.infrastructure.thumbnail.CompositeThumbnailProvider
@@ -120,6 +120,7 @@ val mediaToolsModule = module {
     single<MetadataWriter> { ExifToolMetadataWriter(get(), get()) }
     single<VideoProbePort> { FfprobeVideoProbe(get(), get()) }
     single<VideoEncoder> { FfmpegVideoEncoder(get(), get(), get()) }
+    single<PhotoCompressor> { ToolPhotoCompressor(get(), get(), get(), get<AppDispatchers>().io) }
     single<ThumbnailProvider> { CompositeThumbnailProvider(get(), get(), get(), get<AppDispatchers>().io) }
 }
 
@@ -144,10 +145,8 @@ val useCasesModule = module {
     factory { PreviewDates(get()) }
     factory { ReadMediaDetails(get()) }
     factory { ProbeVideo(get()) }
-    factory { RevealOutput(get()) }
     factory { PickFolder(get()) }
     factory { ClassifyFolderDrop(get()) }
-    factory { SelectFolderVideo(get()) }
     factory { LoadThumbnail(get()) }
     factory { CopyOperationLog(get()) }
     factory { TwoPhaseRenamer(get(), get()) }
@@ -167,10 +166,10 @@ val presentationModule = module {
         scoped { UndoRenames(get(), get(), get(), get(), get()) }
         scoped { RecoverInterruptedRename(get(), get(), get()) }
         scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
-        scoped { CompressVideo(get(), get(), get(), get(), get()) }
+        scoped { CompressFiles(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-        scoped { CompressController(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        scoped { CompressController(get(), get(), get(), get(), get()) }
         scoped {
             WindowController(
                 session = get(),
@@ -186,7 +185,11 @@ val presentationModule = module {
                 navigation = get(),
                 messages = get(),
                 cancellers = listOf(get<CompressController>(), get<DatesController>()),
-                pendingChanges = mapOf(Tab.NUMBERING to get<NumberingController>().pending, Tab.DATES to get<DatesController>().pending),
+                pendingChanges = mapOf(
+                    Tab.NUMBERING to get<NumberingController>().pending,
+                    Tab.COMPRESS to get<CompressController>().pending,
+                    Tab.DATES to get<DatesController>().pending,
+                ),
                 dispatchers = get(),
             )
         }

@@ -7,8 +7,9 @@ su una cartella di foto e video:
 
 - **Rinomina** i file con numeri progressivi nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
   con riordino manuale e ripristino dei nomi e dell'ordine originali;
-- **Comprime** i video in HEVC (CRF 26, preset Medium o Slow) creando una copia, senza
-  mai toccare l'originale;
+- **Comprime** foto e video scelti in tabella: il file compresso prende il nome dell'originale, che va nel Cestino:
+  JPEG con jpegli (4:4:4, stessa risoluzione), PNG senza perdita con oxipng, video in HEVC (CRF 26,
+  preset Medium o Slow). Data, posizione e gli altri metadati restano; HEIC e file con un risparmio sotto il 10% non cambiano;
 - **imposta Date e orari** nei metadati (data + ora + numero del file in minuti,
   per intervalli o per tutti i file).
 
@@ -24,7 +25,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 | `:domain` | Tipo dei testi bilingui (`Localized`) e regole pure: ordine naturale, piano di rinomina, regola delle date, nomi e avanzamento della compressione |
 | `:strings` | Tutti i testi in italiano e inglese (`strings.xml`) come risorse Compose |
 | `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
-| `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, registro su disco, miniature, preferenze |
+| `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, jpegli/oxipng, registro su disco, miniature, preferenze |
 | `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
 | `:presentation` | Controller e stato immutabile della finestra e dei tre tab |
 | `:ui-desktop` | Composable, tema chiaro/scuro, token di design (`Theme.kt`), icone e logo |
@@ -36,7 +37,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 - JDK 17 o successivo (Gradle scarica il toolchain se manca).
 - Per usare Rinomina non serve altro; Date e Comprimi richiedono gli strumenti esterni (sotto).
 
-## Strumenti esterni (FFmpeg, FFprobe, ExifTool)
+## Strumenti esterni (FFmpeg, FFprobe, ExifTool, jpegli, oxipng)
 
 L'app usa **solo** gli strumenti inclusi nelle proprie risorse, mai quelli installati nel sistema.
 I binari (~730 MB) non sono nel repository: si scaricano e verificano (SHA-256 fissati) con
@@ -45,6 +46,9 @@ I binari (~730 MB) non sono nel repository: si scaricano e verificano (SHA-256 f
 tools/fetch-tools.sh            # tutti: macos-x64, macos-arm64, windows-x64
 tools/fetch-tools.sh macos-x64  # solo uno
 ```
+
+Per i target macOS servono anche `git`, `cmake` e `ninja`: jpegli si compila dai sorgenti ufficiali
+(`tools/build-jpegli.sh`), perché non esistono binari per Mac.
 
 Vengono installati in `desktopApp/resources/<sistema-cpu>/tools` insieme alle licenze.
 Dettagli in `desktopApp/resources/README.md`; licenze di terze parti in `tools/THIRD-PARTY.md`

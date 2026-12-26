@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.nio.channels.FileChannel
 import java.nio.file.AccessDeniedException
 import java.nio.file.ClosedWatchServiceException
 import java.nio.file.FileAlreadyExistsException
@@ -25,6 +26,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.nio.file.StandardWatchEventKinds
 import java.nio.file.attribute.BasicFileAttributeView
 import java.nio.file.attribute.BasicFileAttributes
@@ -73,6 +75,19 @@ class NioFileOperations(private val io: CoroutineDispatcher) : FileOperations {
     override suspend fun deleteIfExists(path: Path) = withContext(io) {
         runCatching { Files.deleteIfExists(path) }
         Unit
+    }
+
+    override suspend fun prepareReplacement(original: Path, replacement: Path) = withContext(io) {
+        try {
+            val source = Files.readAttributes(original, BasicFileAttributes::class.java)
+            val target = Files.getFileAttributeView(replacement, BasicFileAttributeView::class.java)
+            // macOS sposta indietro la data di creazione quando quella di modifica la precede; Windows la imposta direttamente.
+            target.setTimes(source.creationTime(), null, source.creationTime())
+            target.setTimes(source.lastModifiedTime(), null, null)
+            FileChannel.open(replacement, StandardOpenOption.WRITE).use { it.force(true) }
+        } catch (e: IOException) {
+            throw map(e)
+        }
     }
 
     /** Elimina solo directory private dell'app (prefisso `.lieve-`) e il loro contenuto diretto. */

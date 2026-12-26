@@ -26,11 +26,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,14 +52,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,8 +66,11 @@ import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.dates.DateRowUi
 import com.petito.lievestudio.presentation.dates.DatesController
 import com.petito.lievestudio.presentation.dates.DatesUiState
+import com.petito.lievestudio.ui.components.AllFilesCheckbox
 import com.petito.lievestudio.ui.components.ButtonGap
+import com.petito.lievestudio.ui.components.CheckColumnWidth
 import com.petito.lievestudio.ui.components.EmptyHint
+import com.petito.lievestudio.ui.components.FileCheckbox
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
 import com.petito.lievestudio.ui.components.NoFolderHint
@@ -99,7 +97,6 @@ import java.time.ZoneOffset
 private val FieldGap = 8.dp
 /** Dopo "A": "Tutti i file" nella prima riga, "−" nelle altre. */
 private val EndColumn = 104.dp
-private val CheckColumn = 40.dp
 
 @Composable
 fun DatesScreen(controller: DatesController) {
@@ -131,7 +128,7 @@ fun DatesScreen(controller: DatesController) {
             }
             // Fuori dalla colonna: centrato sulla stessa area di Rinomina, senza salti al cambio tab.
             if (!state.hasFolder) {
-                Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.controlHeight + LieveDimens.contentGap)) { NoFolderHint() }
+                Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.controlHeight + LieveDimens.addRowHeight + LieveDimens.contentGap)) { NoFolderHint() }
             }
         }
     }
@@ -241,7 +238,7 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
             }
             Box(Modifier.width(EndColumn)) {
                 if (row.index == 1) {
-                    AllFilesCheckbox(state, controller)
+                    AllFilesCheckbox(state.allMode, state.editable, controller::setAll)
                 } else {
                     SquareIconButton(LieveIcons.Remove, Res.string.dates_range_remove.localized(n), enabled = row.removable) { controller.removeRow(id) }
                 }
@@ -255,20 +252,6 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
                 modifier = Modifier.padding(top = 2.dp, start = 2.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun AllFilesCheckbox(state: DatesUiState, controller: DatesController) {
-    Row(
-        Modifier.height(LieveDimens.controlHeight).clip(RoundedCornerShape(LieveDimens.radiusSmall))
-            .toggleable(value = state.allMode, enabled = state.editable, role = Role.Checkbox, onValueChange = controller::setAll)
-            .padding(end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = state.allMode, onCheckedChange = null, enabled = state.editable, modifier = Modifier.size(20.dp).scale(0.8f))
-        Spacer(Modifier.width(4.dp))
-        Text(Res.string.dates_all_files.localized(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
     }
 }
 
@@ -313,7 +296,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
             TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f))
             TableHeaderCell(Res.string.dates_column_current.localized(), Modifier.weight(1f))
             TableHeaderCell(Res.string.dates_column_new.localized(), Modifier.weight(1f))
-            Spacer(Modifier.width(CheckColumn + 8.dp)) // casella e barra di scorrimento
+            Spacer(Modifier.width(CheckColumnWidth + 8.dp)) // casella e barra di scorrimento
         },
     ) {
         if (state.preview.isEmpty()) {
@@ -361,15 +344,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                                 Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
                             }
                         }
-                        val description = Res.string.dates_select_file.localized(row.fileName)
-                        Box(
-                            Modifier.width(CheckColumn).fillMaxHeight()
-                                .toggleable(value = row.checked, enabled = row.checkable, role = Role.Checkbox) { controller.toggleFile(row.id) }
-                                .semantics { contentDescription = description },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Checkbox(checked = row.checked, onCheckedChange = null, enabled = row.checkable, modifier = Modifier.size(20.dp).scale(0.8f))
-                        }
+                        FileCheckbox(row.fileName, row.checked, row.checkable) { controller.toggleFile(row.id) }
                     }
                     HorizontalDivider(color = c.rowDivider)
                 }
@@ -386,7 +361,7 @@ private fun ResultPanel(state: DatesUiState, controller: DatesController) {
     Panel(Modifier.fillMaxSize()) {
         Row(Modifier.padding(LieveDimens.m), verticalAlignment = Alignment.CenterVertically) {
             StatusLine(result.summary.localized(), result.kind, Modifier.weight(1f), maxLines = 3)
-            SecondaryButton(Res.string.dates_copy_log.localized(), { controller.copyLog(language) })
+            SecondaryButton(Res.string.copy_log.localized(), { controller.copyLog(language) })
             ButtonGap()
             QuietButton(Res.string.dates_new_preview.localized(), controller::dismissResult)
         }

@@ -62,14 +62,15 @@ class PendingChangesTest {
     }
 
     private fun app(vararg names: String, test: App.() -> Unit) {
-        val folder = Files.createTempDirectory("lieve-pending").toFile()
+        // Nome fisso: la posizione dell'icona accanto al nome non deve cambiare tra un'esecuzione e l'altra.
+        val folder = File(Files.createTempDirectory("lieve-pending").toFile(), "Dolomiti").apply { mkdirs() }
         RecordingShell.opened.clear()
         names.forEach { File(folder, it).writeText(it) }
         val app = App(folder)
         try {
             app.open(); app.test()
         } finally {
-            app.close(); stopKoin(); folder.deleteRecursively()
+            app.close(); stopKoin(); folder.parentFile.deleteRecursively()
         }
     }
 
@@ -361,7 +362,7 @@ class PendingChangesTest {
     private companion object {
         val CHECK_FIRST = Offset(904f, 263f + BAR_GAP)
         val DISCARD = Offset(752f, 736f)
-        val OPEN_FOLDER get() = Offset(350f, 102f)
+        val OPEN_FOLDER get() = Offset(142f, 102f)
         const val ROW = 45f
     }
 }

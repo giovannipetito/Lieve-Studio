@@ -1,5 +1,6 @@
 package com.petito.lievestudio.infrastructure
 
+import com.petito.lievestudio.infrastructure.photo.PhotoArguments
 import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.HostPlatform
 import com.petito.lievestudio.application.port.VideoProbeResult
@@ -53,6 +54,17 @@ class FfmpegArgumentsTest {
     @Test fun diagnosis() {
         assertEquals(EncodeFailure.NO_SPACE, FfmpegDiagnosis.classify(listOf("av_interleaved_write_frame(): No space left on device")).first)
         assertEquals(EncodeFailure.ODD_DIMENSIONS, FfmpegDiagnosis.classify(listOf("[libx265] width not divisible by 2 (1279x720)")).first)
+    }
+}
+
+class PhotoArgumentsTest {
+    /** JPEG a 4:4:4 senza ridimensionamento, PNG senza perdita. */
+    @Test fun exactArguments() {
+        assertEquals(
+            listOf("a.png", "b.jpg", "-d", PhotoArguments.JPEG_DISTANCE, "--chroma_subsampling", "444", "-p", "2", "--quiet"),
+            PhotoArguments.encodeJpeg("a.png", "b.jpg"),
+        )
+        assertEquals(listOf("-o", "4", "--strip", "none", "--preserve", "--out", "b.png", "a.png"), PhotoArguments.optimizePng("a.png", "b.png"))
     }
 }
 

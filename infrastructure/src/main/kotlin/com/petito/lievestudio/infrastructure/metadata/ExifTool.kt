@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.CancellationException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.text.Normalizer
@@ -48,6 +49,14 @@ internal object ExifToolArgs {
             "-CreateDate=$exifValue",
             "-ModifyDate=$exifValue",
             file.toAbsolutePath().toString(),
+        )
+
+    /** `-unsafe` e `-icc_profile`: orientamento e profilo colore non sono inclusi in `-all:all`. */
+    fun copyAll(source: Path, target: Path): List<String> =
+        listOf("-overwrite_original") + common + listOf(
+            "-tagsFromFile", source.toAbsolutePath().toString(),
+            "-all:all", "-unsafe", "-icc_profile", "-FileModifyDate",
+            target.toAbsolutePath().toString(),
         )
 }
 
@@ -154,10 +163,16 @@ class ExifToolMetadataWriter(
     private val locator: ToolLocator,
     private val runner: ProcessRunner,
 ) : MetadataWriter {
-    override suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult {
-        val exifValue = value.format(DateRules.EXIF_FORMAT)
+    override suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult =
+        write(ExifToolArgs.writeDates(file, value.format(DateRules.EXIF_FORMAT)))
+
+    override suspend fun copyAll(source: Path, target: Path): MetadataWriteResult = write(ExifToolArgs.copyAll(source, target))
+
+    private suspend fun write(args: List<String>): MetadataWriteResult {
         val res = try {
-            runExifTool(locator, runner, ExifToolArgs.writeDates(file, exifValue), timeoutMillis = 5 * 60_000L)
+            runExifTool(locator, runner, args, timeoutMillis = 5 * 60_000L)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return MetadataWriteResult(-1, emptyList(), e.localizedText() ?: Res.string.tool_exiftool_not_responding.text(), "")
         } ?: return MetadataWriteResult(

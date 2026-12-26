@@ -1,0 +1,283 @@
+package com.petito.lievestudio
+
+import com.petito.lievestudio.application.port.EncodeEvent
+import com.petito.lievestudio.application.port.EncodeFailure
+import com.petito.lievestudio.application.port.EncodeRequest
+import com.petito.lievestudio.application.port.ExternalTool
+import com.petito.lievestudio.application.port.HostPlatform
+import com.petito.lievestudio.application.port.MetadataWriteResult
+import com.petito.lievestudio.application.port.MetadataWriter
+import com.petito.lievestudio.application.port.PhotoCompression
+import com.petito.lievestudio.application.port.PhotoCompressor
+import com.petito.lievestudio.application.port.VideoEncoder
+import com.petito.lievestudio.application.port.VideoProbe
+import com.petito.lievestudio.application.port.VideoProbePort
+import com.petito.lievestudio.application.port.VideoProbeResult
+import com.petito.lievestudio.di.MainWindowScope
+import com.petito.lievestudio.di.appModules
+import com.petito.lievestudio.domain.compression.CompressionPreset
+import com.petito.lievestudio.domain.text.raw
+import com.petito.lievestudio.infrastructure.tools.ToolLocator
+import com.petito.lievestudio.presentation.common.MessageKind
+import com.petito.lievestudio.presentation.compression.CompressController
+import com.petito.lievestudio.presentation.compression.CompressResultUi
+import com.petito.lievestudio.presentation.window.WindowController
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import java.awt.color.ColorSpace
+import java.awt.color.ICC_Profile
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDateTime
+import java.util.Random
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Comprimi: selezione mista, errori, annullamento e, con gli strumenti reali, metadati e qualità dei pixel. */
+class CompressTest {
+    /** Strumenti finti: il nome del file decide l'esito. */
+    private class FakeTools : PhotoCompressor, VideoEncoder, VideoProbePort, MetadataWriter {
+        val presets = mutableListOf<String>()
+
+        override suspend fun compress(source: Path, output: Path): PhotoCompression {
+            val name = source.fileName.toString()
+            if (name.startsWith("rotta")) return PhotoCompression(listOf("dettaglio"), raw("foto illeggibile"))
+            Files.write(output, ByteArray(if (name.startsWith("piccola")) 950 else 400))
+            if (name.startsWith("lenta")) awaitCancellation()
+            return PhotoCompression(emptyList(), null)
+        }
+
+        override suspend fun writeDates(file: Path, value: LocalDateTime) = MetadataWriteResult(0, emptyList(), null, "")
+
+        override suspend fun copyAll(source: Path, target: Path) =
+            MetadataWriteResult(0, emptyList(), if (source.fileName.toString().startsWith("senzadati")) raw("metadati non copiati") else null, "")
+
+        override suspend fun probe(file: Path) = VideoProbeResult.Ok(VideoProbe(10.0, 1, 1, 0, ""))
+
+        override fun encode(request: EncodeRequest): Flow<EncodeEvent> = flow {
+            presets += request.presetValue
+            if (request.input.fileName.toString().startsWith("rotto")) {
+                emit(EncodeEvent.Finished(1, EncodeFailure.CORRUPT_INPUT, null))
+            } else {
+                Files.write(request.temporaryOutput, ByteArray(if (request.input.fileName.toString().startsWith("piccolo")) 1100 else 500))
+                emit(EncodeEvent.Finished(0, null, null))
+            }
+        }
+    }
+
+    private class App(val folder: File, override: Module) {
+        private val koin = startKoin { modules(appModules(HostPlatform.current()) + isolatedModule(InMemoryPreferences()) + override) }.koin
+        private val scope = koin.createScope<MainWindowScope>("compress")
+        val window = scope.get<WindowController>()
+        val compress = scope.get<CompressController>()
+        val state get() = compress.state.value
+        val names get() = folder.list()!!.sorted()
+        fun row(name: String) = state.rows.first { it.fileName == name }
+        fun result(name: String) = row(name).result.kind
+        fun toggle(vararg names: String) = names.forEach { compress.toggleFile(row(it).id) }
+        fun run() {
+            compress.start()
+            waitUntil(120_000) { !state.running && state.summary != null }
+            assertFalse(state.running)
+        }
+        fun close() { compress.close(); window.close(); scope.close() }
+    }
+
+    private fun app(vararg names: String, override: Module = module {}, prepare: (File) -> Unit = {}, test: App.() -> Unit) {
+        val folder = Files.createTempDirectory("lieve-compress-test").toFile()
+        names.forEach { File(folder, it).writeBytes(ByteArray(1000)) }
+        prepare(folder)
+        RecordingShell.trash.clear()
+        val app = App(folder, override)
+        try {
+            app.window.dropOnHeader(listOf(folder.toPath()))
+            waitUntil { app.state.rows.isNotEmpty() }
+            app.test()
+        } finally {
+            app.close(); stopKoin(); folder.deleteRecursively()
+        }
+    }
+
+    private fun fake(tools: FakeTools) = module {
+        single<PhotoCompressor> { tools }
+        single<VideoEncoder> { tools }
+        single<VideoProbePort> { tools }
+        single<MetadataWriter> { tools }
+    }
+
+    @Test fun mixedSelectionContinuesAfterFailures() {
+        val tools = FakeTools()
+        app("a.jpg", "b.png", "c.heic", "clip.MOV", "piccola.jpg", "piccolo.mp4", "rotta.jpg", "rotto.mp4", "senzadati.mov", "x_compressed.jpg", override = fake(tools)) {
+            // HEIC e copie già compresse non si possono selezionare.
+            compress.setAll(true)
+            assertTrue(state.allFiles)
+            assertEquals(8, state.selectedCount)
+            assertFalse(row("c.heic").checkable); assertFalse(row("c.heic").checked)
+            assertFalse(row("x_compressed.jpg").checkable)
+            assertEquals("Comprimi 8 file", state.compressLabel.it)
+            compress.setPreset(CompressionPreset.SLOW)
+            val before = names
+
+            run()
+            assertEquals(List(4) { "slow" }, tools.presets)
+            // Stessi nomi di prima, nessuna copia: cambiano solo i file compressi con successo.
+            assertEquals(before, names)
+            val sizes = names.associateWith { File(folder, it).length() }
+            assertEquals(mapOf("a.jpg" to 400L, "b.png" to 400L, "clip.MOV" to 500L), sizes.filterValues { it != 1000L })
+            // Nel Cestino solo gli originali sostituiti, interi.
+            assertEquals(mapOf("a.jpg" to 1000, "b.png" to 1000, "clip.MOV" to 1000), RecordingShell.trash.mapValues { it.value.size })
+            assertEquals("1 kB", row("a.jpg").size.it) // la dimensione prima della compressione
+            assertEquals("400 B  −60%", row("a.jpg").result.text.it)
+            assertEquals(CompressResultUi.Kind.DONE, result("clip.MOV"))
+            assertEquals("Già ottimizzato", row("piccola.jpg").result.text.it)
+            assertEquals("foto illeggibile", row("rotta.jpg").result.text.it)
+            assertEquals("Già ottimizzato", row("piccolo.mp4").result.text.it)
+            assertEquals("metadati non copiati", row("senzadati.mov").result.text.it)
+            assertEquals(CompressResultUi.Kind.FAILED, result("rotto.mp4"))
+            assertEquals(MessageKind.ERROR, state.summary!!.kind)
+            assertEquals("3 file compressi  ·  Risparmiati 1 kB  ·  Già ottimizzati: 2 file  ·  Non riusciti: 3 file", state.summary!!.text.it)
+            assertTrue(state.hasLog)
+            // A lavoro finito il modulo torna ai valori iniziali.
+            assertFalse(state.pending); assertEquals(CompressionPreset.MEDIUM, state.preset)
+
+            // Un file appena compresso non si comprime di nuovo.
+            assertFalse(row("a.jpg").checkable)
+            compress.setAll(true)
+            assertEquals(5, state.selectedCount)
+        }
+    }
+
+    /** Senza Cestino l'originale non viene mai eliminato: il file compresso gli resta accanto. */
+    @Test fun withoutTrashTheOriginalStays() = app("a.jpg", override = fake(FakeTools())) {
+        RecordingShell.trashAvailable = false
+        try {
+            compress.setAll(true); run()
+        } finally {
+            RecordingShell.trashAvailable = true
+        }
+        assertEquals(listOf("a.jpg" to 1000L, "a_compressed.jpg" to 400L), names.map { it to File(folder, it).length() })
+        assertEquals(CompressResultUi.Kind.FAILED, result("a.jpg"))
+    }
+
+    @Test fun cancelKeepsCompressedFiles() = app("a.jpg", "lenta.jpg", "z.jpg", override = fake(FakeTools())) {
+        compress.setAll(true)
+        compress.start()
+        waitUntil { result("a.jpg") == CompressResultUi.Kind.DONE && names.any { it.startsWith(".lieve-") } }
+        assertTrue(state.running)
+        compress.toggleFile(row("z.jpg").id) // durante il lavoro la selezione è bloccata
+        assertEquals(3, state.selectedCount)
+        compress.cancel()
+        waitUntil { !state.running }
+        assertEquals(listOf("a.jpg" to 400L, "lenta.jpg" to 1000L, "z.jpg" to 1000L), names.map { it to File(folder, it).length() })
+        assertEquals("Compressione annullata  ·  1 file compresso  ·  Risparmiati 600 B", state.summary!!.text.it)
+        assertEquals(CompressResultUi.Kind.NONE, result("z.jpg"))
+    }
+
+    @Test fun discardResetsChoicesAndUnlocksTabs() = app("a.jpg", "clip.mov", override = fake(FakeTools())) {
+        assertFalse(state.pending); assertFalse(state.canCompress)
+        toggle("a.jpg")
+        assertTrue(state.pending); assertFalse(state.allFiles)
+        toggle("clip.mov")
+        assertTrue(state.allFiles)
+        compress.setPreset(CompressionPreset.SLOW)
+        compress.discardChanges()
+        assertFalse(state.pending); assertEquals(0, state.selectedCount); assertEquals(CompressionPreset.MEDIUM, state.preset)
+    }
+
+    /** Strumenti reali: nomi con accenti ed emoji, metadati conservati, PNG identico pixel per pixel. */
+    @Test fun realFilesKeepMetadataAndPixels() {
+        if (listOf(ExternalTool.CJPEGLI, ExternalTool.DJPEGLI, ExternalTool.OXIPNG, ExternalTool.EXIFTOOL, ExternalTool.FFMPEG, ExternalTool.FFPROBE).any { tools.locate(it) == null }) return
+        app(prepare = { folder ->
+            val jpg = File(folder, PHOTO)
+            writePhoto(jpg, "jpg")
+            writePhoto(File(folder, "disegno.png"), "png")
+            File(folder, "finta.jpg").writeText("non è una foto")
+            val icc = File(folder, "srgb.icc").apply { writeBytes(ICC_Profile.getInstance(ColorSpace.CS_sRGB).data) }
+            exiftool("-overwrite_original", "-DateTimeOriginal=2026:08:20 09:01:00", "-GPSLatitude=46.41", "-GPSLatitudeRef=N",
+                "-GPSLongitude=11.84", "-GPSLongitudeRef=E", "-Orientation#=6", "-Make=Prova", "-icc_profile<=${icc.path}", jpg.path)
+            icc.delete()
+            jpg.setLastModified(CREATED)
+            val mov = File(folder, "clip.mov")
+            run(tools.command(ExternalTool.FFMPEG)!! + listOf("-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc=s=640x360:r=30", "-t", "2",
+                "-c:v", "mpeg4", "-q:v", "1", mov.path))
+            exiftool("-overwrite_original", "-Keys:Make=Apple", "-Keys:Model=iPhone 15", "-Keys:GPSCoordinates=46.41, 11.84, 2000",
+                "-Keys:CreationDate=2026:08:20 09:01:00+02:00", "-CreateDate=2026:08:20 07:01:00", mov.path)
+        }) { checkRealPhotos() }
+    }
+
+    private fun App.checkRealPhotos() {
+        val jpg = File(folder, PHOTO); val png = File(folder, "disegno.png"); val mov = File(folder, "clip.mov")
+        val photoTags = arrayOf("-s", "-n", "-DateTimeOriginal", "-GPSLatitude", "-GPSLongitude", "-Orientation", "-Make", "-ProfileDescription",
+            "-ImageSize", "-FileModifyDate")
+        val videoTags = arrayOf("-s", "-Make", "-Model", "-CreationDate", "-CreateDate", "-GPSCoordinates", "-FileModifyDate")
+        val sizes = listOf(jpg, png, mov).map { it.length() }
+        val photoBefore = exiftool(*photoTags, jpg.path); val videoBefore = exiftool(*videoTags, mov.path)
+        assertTrue("Orientation" in photoBefore && "ProfileDescription" in photoBefore && "GPSLatitude" in photoBefore, photoBefore)
+        assertTrue("Model" in videoBefore && "GPSCoordinates" in videoBefore, videoBefore)
+        val pixels = ImageIO.read(png)
+        val before = names
+        compress.setAll(true)
+        run()
+
+        val report = state.rows.joinToString { "${it.fileName}: ${it.result.text.it}" }
+        assertEquals(before, names)
+        listOf(jpg, png, mov).forEachIndexed { i, file -> assertTrue(file.length() < sizes[i] * 0.9, report) }
+        assertEquals(photoBefore, exiftool(*photoTags, jpg.path))
+        assertEquals(videoBefore, exiftool(*videoTags, mov.path))
+        assertEquals("YCbCr4:4:4 (1 1)", exiftool("-s3", "-YCbCrSubSampling", jpg.path).trim())
+        // Anche "Data di creazione" di Rinomina resta quella dell'originale.
+        val created = Files.readAttributes(jpg.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).creationTime().toMillis()
+        assertTrue(created <= CREATED, "creazione: $created")
+
+        val after = ImageIO.read(png)
+        for (y in 0 until pixels.height) for (x in 0 until pixels.width) assertEquals(pixels.getRGB(x, y), after.getRGB(x, y))
+        assertEquals("non è una foto", File(folder, "finta.jpg").readText())
+        assertEquals(CompressResultUi.Kind.FAILED, result("finta.jpg"))
+        assertTrue(names.none { it.startsWith(".lieve-") })
+    }
+
+    private val tools = ToolLocator(HostPlatform.current())
+
+    private fun exiftool(vararg args: String): String = run(tools.command(ExternalTool.EXIFTOOL)!! + args)
+
+    private fun run(command: List<String>): String {
+        val p = ProcessBuilder(command).redirectErrorStream(true).start()
+        return p.inputStream.bufferedReader().readText().also { p.waitFor() }
+    }
+
+    /** Sfumature con grana leggera, salvate alla qualità massima (JPEG) o senza ottimizzazione (PNG). */
+    private fun writePhoto(file: File, format: String) {
+        val random = Random(7)
+        val image = BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 400) for (x in 0 until 600) {
+            val grain = if (format == "jpg") random.nextInt(7) else 0
+            image.setRGB(x, y, ((x / 3 + grain) shl 16) or ((y / 2 + grain) shl 8) or (((x + y) / 5) + grain))
+        }
+        val writer = ImageIO.getImageWritersByFormatName(format).next()
+        file.outputStream().use { out ->
+            ImageIO.createImageOutputStream(out).use { stream ->
+                writer.output = stream
+                val param = writer.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = 1f }
+                writer.write(null, IIOImage(image, null, null), param)
+            }
+        }
+        writer.dispose()
+    }
+
+    private companion object {
+        const val CREATED = 1_780_000_000_000
+        const val PHOTO = "Città 🏔 1.jpg"
+    }
+}

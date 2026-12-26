@@ -48,6 +48,9 @@ class ToolLocator(
             ExternalTool.FFPROBE -> listOf("ffprobe$exe")
             // Distribuzione Mac: cartella exiftool/ con script e lib/. Windows: exiftool.exe con exiftool_files/.
             ExternalTool.EXIFTOOL -> listOf("exiftool/exiftool$exe", "exiftool$exe", "exiftool/exiftool")
+            ExternalTool.CJPEGLI -> listOf("cjpegli$exe")
+            ExternalTool.DJPEGLI -> listOf("djpegli$exe")
+            ExternalTool.OXIPNG -> listOf("oxipng$exe")
         }
         for (root in searchRoots()) for (name in names) {
             val candidate = root.resolve(name)

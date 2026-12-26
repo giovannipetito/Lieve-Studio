@@ -113,6 +113,9 @@ interface FileOperations {
     suspend fun createPrivateDirectory(parent: Path, prefix: String): Path
     /** Elimina un file solo se esiste. Usato soltanto sui temporanei dell'operazione. */
     suspend fun deleteIfExists(path: Path)
+    /** Dà a [replacement] le date di [original] sul disco e ne completa la scrittura, prima che lo sostituisca. */
+    @Throws(FileOperationException::class)
+    suspend fun prepareReplacement(original: Path, replacement: Path)
     /** Rimuove una directory privata dell'operazione con il suo contenuto (un solo livello). */
     suspend fun deletePrivateDirectory(dir: Path)
     suspend fun usableSpace(path: Path): Long?
@@ -184,6 +187,9 @@ interface MetadataWriter {
      * `_original`. Gli argomenti restano separati: il valore con spazio è un solo argomento.
      */
     suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult
+
+    /** Copia in [target] tutti i metadati di [source]: date, GPS, orientamento, profilo colore. */
+    suspend fun copyAll(source: Path, target: Path): MetadataWriteResult
 }
 
 data class FileTimeResult(val ok: Boolean, val message: Localized?, val precisionNote: Localized?)
@@ -239,17 +245,29 @@ interface VideoEncoder {
     fun encode(request: EncodeRequest): Flow<EncodeEvent>
 }
 
+// ---------------------------------------------------------------- Foto
+
+/** [log]: comandi eseguiti e messaggi degli strumenti. [error] null = copia pronta. */
+data class PhotoCompression(val log: List<String>, val error: Localized?)
+
+interface PhotoCompressor {
+    /**
+     * Crea [output], con gli stessi metadati dell'originale, in una cartella privata usata anche per
+     * i file intermedi. L'annullamento termina gli strumenti in esecuzione.
+     */
+    suspend fun compress(source: Path, output: Path): PhotoCompression
+}
+
 interface MonotonicClock {
     fun nanos(): Long
 }
 
 interface DesktopShell {
-    /** "Mostra nel Finder" oppure "Mostra in Esplora file". */
-    val revealLabel: Localized
-    fun reveal(file: Path): Boolean
-
     /** Apre la cartella nel gestore di file; se è già aperta porta la sua finestra in primo piano. */
     fun openFolder(folder: Path): Boolean
+
+    /** Sposta un file nel Cestino. false se non è possibile: il file resta dov'è, mai eliminato. */
+    suspend fun moveToTrash(file: Path): Boolean
 }
 
 // ---------------------------------------------------------------- Miniature
@@ -280,6 +298,9 @@ enum class ExternalTool(val displayName: String) {
     FFMPEG("FFmpeg"),
     FFPROBE("FFprobe"),
     EXIFTOOL("ExifTool"),
+    CJPEGLI("cjpegli"),
+    DJPEGLI("djpegli"),
+    OXIPNG("oxipng"),
 }
 
 data class ToolStatus(val tool: ExternalTool, val path: Path?, val version: String?, val platform: String) {

@@ -251,7 +251,6 @@ fun MediaThumbnail(
     path: Path,
     kind: MediaKind,
     modifier: Modifier = Modifier,
-    playSize: Dp = 14.dp,
 ) {
     val cache = LocalThumbnails.current
     val state by produceState<ThumbState>(cache?.peek(key)?.let { ThumbState.Ready(it) } ?: ThumbState.Loading, key) {
@@ -270,13 +269,13 @@ fun MediaThumbnail(
         }
         if (kind == MediaKind.VIDEO) {
             Box(
-                Modifier.align(if (playSize < 30.dp) Alignment.BottomEnd else Alignment.Center)
-                    .padding(if (playSize < 30.dp) 2.dp else 0.dp)
-                    .size(playSize).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(2.dp)
+                    .size(14.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
                     .border(1.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(LieveIcons.Play, contentDescription = Res.string.video.localized(), tint = Color.White, modifier = Modifier.size(playSize * 0.62f))
+                Icon(LieveIcons.Play, contentDescription = Res.string.video.localized(), tint = Color.White, modifier = Modifier.size(8.7.dp))
             }
         }
     }

@@ -136,7 +136,6 @@ private val LieveTypography = Typography().let { base ->
 object LieveTextStyles {
     val appTitle = TextStyle(fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
     val mono = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp)
-    val stat = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /**
@@ -173,6 +172,8 @@ object LieveDimens {
     val iconStatus = 16.dp
 
     // Tabelle
+    /** Riga del pulsante "+" di Date e orari, con i suoi margini: negli altri tab resta vuota, così le tabelle partono alla stessa altezza. */
+    val addRowHeight = controlHeight + 6.dp
     val tableHeaderHeight = 30.dp
     val rowHeight = 44.dp
     val thumbWidth = 56.dp

@@ -1,9 +1,11 @@
 #!/bin/bash
 # Scarica, verifica (SHA-256) e installa FFmpeg/FFprobe (GPL, con libx265) ed ExifTool
 # nelle risorse dell'app: desktopApp/resources/<target>/tools. L'app non usa mai il PATH.
+# Per le foto aggiunge jpegli (cjpegli/djpegli) e oxipng.
 #
 # Uso:  tools/fetch-tools.sh [macos-x64|macos-arm64|windows-x64|all]   (predefinito: all)
-# Richiede: bash, curl, shasum, unzip, tar. Eseguibile su macOS o Linux (anche per Windows).
+# Richiede: bash, curl, shasum, unzip, tar. I target macOS richiedono un Mac con git, cmake e ninja
+# (jpegli si compila dai sorgenti, vedi tools/build-jpegli.sh); windows-x64 funziona anche da Linux.
 #
 # Versioni fissate: per aggiornarle cambiare URL e SHA-256 insieme, poi rieseguire i test.
 set -euo pipefail
@@ -36,6 +38,18 @@ EXIF_MAC_SHA="ccbdf91d0d1ce9e2178f543eade27fc68353b9ee9f69f153d97506a4705484b9"
 EXIF_WIN_URL="https://sourceforge.net/projects/exiftool/files/exiftool-${EXIFTOOL_VERSION}_64.zip/download"
 EXIF_WIN_SHA="e57d6ad01bbfe958f42fecdf9d5ff9aaa8ab6307910fc7a9fef0a34454fabd77"
 
+# jpegli da libjxl: 0.11.2 è l'ultima versione che include cjpegli. Stessa versione in build-jpegli.sh.
+JXL_VERSION="0.11.2"
+JXL_WIN_URL="https://github.com/libjxl/libjxl/releases/download/v$JXL_VERSION/jxl-x64-windows-static.zip"
+JXL_WIN_SHA="97dc815bdd99ba243d8502050357342cf649251a5df069f8c3daee6828cbe0ce"
+
+# oxipng: binari ufficiali (https://github.com/oxipng/oxipng).
+OXIPNG_VERSION="10.2.1"
+OXIPNG_BASE="https://github.com/oxipng/oxipng/releases/download/v$OXIPNG_VERSION/oxipng-$OXIPNG_VERSION"
+OXIPNG_X64_SHA="111883bbe42b25e01cb1ca41f39f8094e4830b173f0e42be342ecc4ca48f3131"
+OXIPNG_ARM_SHA="7039fcfc78e8aa1ed2b57d848057a0296f082e92b3e1807ac65402d10d926764"
+OXIPNG_WIN_SHA="7e940f83ee46874b73f53031f96a15834cb70b220af27391fb06fe7b4dd798e1"
+
 fetch() { # url sha256 nome-file → percorso in cache verificato
     local url="$1" sha="$2" out="$CACHE/$3"
     if [ ! -f "$out" ] || [ "$(shasum -a 256 "$out" | awk '{print $1}')" != "$sha" ]; then
@@ -66,7 +80,26 @@ install_exiftool_perl() { # cartella tools di destinazione
     remove_dir "$work"
 }
 
-install_mac() { # target base sha-ffmpeg sha-ffprobe
+install_photo_mac() { # target cartella-tools cpu-oxipng sha-oxipng
+    local tgz work
+    "$ROOT/tools/build-jpegli.sh" "$1" "$2"
+    tgz="$(fetch "$OXIPNG_BASE-$3.tar.gz" "$4" "oxipng-$OXIPNG_VERSION-$3.tar.gz")"
+    work="$(mktemp -d)"; tar -xzf "$tgz" -C "$work"
+    cp "$work"/*/oxipng "$2/oxipng"; chmod 755 "$2/oxipng"
+    remove_dir "$work"
+}
+
+install_photo_windows() { # cartella tools
+    local zip work
+    zip="$(fetch "$JXL_WIN_URL" "$JXL_WIN_SHA" "jxl-$JXL_VERSION-x64-windows-static.zip")"
+    unzip -q -o -j "$zip" bin/cjpegli.exe bin/djpegli.exe -d "$1"
+    zip="$(fetch "$OXIPNG_BASE-x86_64-pc-windows-msvc.zip" "$OXIPNG_WIN_SHA" "oxipng-$OXIPNG_VERSION-windows.zip")"
+    work="$(mktemp -d)"; unzip -q -o "$zip" -d "$work"
+    find "$work" -name oxipng.exe -exec cp {} "$1/oxipng.exe" \;
+    remove_dir "$work"
+}
+
+install_mac() { # target base sha-ffmpeg sha-ffprobe cpu-oxipng sha-oxipng
     local target="$1" base="$2" d zip
     echo "== $target"
     d="$(fresh_tools_dir "$target")"
@@ -76,6 +109,7 @@ install_mac() { # target base sha-ffmpeg sha-ffprobe
     # I file scaricati non devono portare la quarantena di Gatekeeper dentro il pacchetto.
     command -v xattr >/dev/null && xattr -cr "$d" 2>/dev/null || true
     install_exiftool_perl "$d"
+    install_photo_mac "$target" "$d" "$5" "$6"
 }
 
 install_windows() {
@@ -93,6 +127,7 @@ install_windows() {
     cp -R "$work"/exiftool-*/exiftool_files "$d/exiftool_files"
     chmod -R u+w "$d/exiftool_files"
     remove_dir "$work"
+    install_photo_windows "$d"
 }
 
 install_licenses() {
@@ -102,17 +137,21 @@ install_licenses() {
     work="$(mktemp -d)"; unzip -q -o "$zip" '*/LICENSE.txt' -d "$work"
     cp "$work"/*/LICENSE.txt "$d/FFmpeg-GPL-3.0.txt"
     remove_dir "$work"
+    zip="$(fetch "$JXL_WIN_URL" "$JXL_WIN_SHA" "jxl-$JXL_VERSION-x64-windows-static.zip")"
+    unzip -q -o -j "$zip" 'bin/LICENSE.*' -d "$d/jpegli"
+    zip="$(fetch "$OXIPNG_BASE-x86_64-pc-windows-msvc.zip" "$OXIPNG_WIN_SHA" "oxipng-$OXIPNG_VERSION-windows.zip")"
+    unzip -q -o -j "$zip" '*LICENSE*' -d "$d/oxipng"
     cp "$ROOT/tools/THIRD-PARTY.md" "$d/THIRD-PARTY.md"
 }
 
 TARGET="${1:-all}"
 case "$TARGET" in
-    macos-x64)   install_mac macos-x64 "$MAC_X64_BASE" "$MAC_X64_FFMPEG_SHA" "$MAC_X64_FFPROBE_SHA" ;;
-    macos-arm64) install_mac macos-arm64 "$MAC_ARM_BASE" "$MAC_ARM_FFMPEG_SHA" "$MAC_ARM_FFPROBE_SHA" ;;
+    macos-x64)   install_mac macos-x64 "$MAC_X64_BASE" "$MAC_X64_FFMPEG_SHA" "$MAC_X64_FFPROBE_SHA" x86_64-apple-darwin "$OXIPNG_X64_SHA" ;;
+    macos-arm64) install_mac macos-arm64 "$MAC_ARM_BASE" "$MAC_ARM_FFMPEG_SHA" "$MAC_ARM_FFPROBE_SHA" aarch64-apple-darwin "$OXIPNG_ARM_SHA" ;;
     windows-x64) install_windows ;;
     all)
-        install_mac macos-x64 "$MAC_X64_BASE" "$MAC_X64_FFMPEG_SHA" "$MAC_X64_FFPROBE_SHA"
-        install_mac macos-arm64 "$MAC_ARM_BASE" "$MAC_ARM_FFMPEG_SHA" "$MAC_ARM_FFPROBE_SHA"
+        install_mac macos-x64 "$MAC_X64_BASE" "$MAC_X64_FFMPEG_SHA" "$MAC_X64_FFPROBE_SHA" x86_64-apple-darwin "$OXIPNG_X64_SHA"
+        install_mac macos-arm64 "$MAC_ARM_BASE" "$MAC_ARM_FFMPEG_SHA" "$MAC_ARM_FFPROBE_SHA" aarch64-apple-darwin "$OXIPNG_ARM_SHA"
         install_windows ;;
     *) echo "Target sconosciuto: $TARGET (macos-x64|macos-arm64|windows-x64|all)" >&2; exit 2 ;;
 esac

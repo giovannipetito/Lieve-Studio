@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,7 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,8 +51,8 @@ import com.petito.lievestudio.ui.theme.LocalLieveColors
 // ------------------------------------------------------------------ Struttura comune dei tab
 
 /**
- * Struttura unica dei tre tab: riga dei controlli sempre alla stessa altezza (eventuale
- * testo di stato a sinistra, controlli a destra), contenuto, barra delle azioni fissa in basso
+ * Struttura unica dei tre tab: riga dei controlli sempre alla stessa altezza (controlli a
+ * sinistra, eventuale testo di stato o azione secondaria a destra), contenuto, barra delle azioni fissa in basso
  * (stato a sinistra, pulsanti a destra con il primario per ultimo).
  */
 @Composable
@@ -56,6 +62,8 @@ fun TabScaffold(
     toolbar: Boolean = true,
     leading: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
+    /** Avvisi nello spazio tra i controlli e la tabella: uno solo non la sposta. */
+    notices: @Composable ColumnScope.() -> Unit = {},
     status: @Composable RowScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -63,13 +71,18 @@ fun TabScaffold(
     Column(modifier.fillMaxSize().padding(horizontal = LieveDimens.screenPadding)) {
         if (toolbar) {
             Row(
-                Modifier.padding(top = LieveDimens.folderBarGap, bottom = LieveDimens.contentGap).fillMaxWidth().height(LieveDimens.controlHeight),
+                Modifier.padding(top = LieveDimens.folderBarGap).fillMaxWidth().height(LieveDimens.controlHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = leading)
                 Spacer(Modifier.width(LieveDimens.m))
                 Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
             }
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = LieveDimens.contentGap).heightIn(min = LieveDimens.addRowHeight),
+                verticalArrangement = Arrangement.Center,
+                content = notices,
+            )
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().padding(bottom = LieveDimens.actionBarGap),
@@ -212,7 +225,39 @@ fun TableFrame(
     }
 }
 
-/** Pannello con bordo per contenuti non tabellari (risultati, registro, scheda video). */
+/** Larghezza della colonna con la casella di selezione. */
+val CheckColumnWidth = 40.dp
+
+/** "Tutti i file": stessa casella in Date e orari e in Comprimi. */
+@Composable
+fun AllFilesCheckbox(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.height(LieveDimens.controlHeight).clip(LieveShapes.small)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.size(20.dp).scale(0.8f))
+        Spacer(Modifier.width(4.dp))
+        Text(Res.string.all_files.localized(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+    }
+}
+
+/** Casella di una riga: si può premere in tutta l'altezza della colonna. */
+@Composable
+fun FileCheckbox(fileName: String, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val description = Res.string.select_file.localized(fileName)
+    Box(
+        Modifier.width(CheckColumnWidth).fillMaxHeight()
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { onToggle() }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.size(20.dp).scale(0.8f))
+    }
+}
+
+/** Pannello con bordo per contenuti non tabellari (risultati, registro). */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -231,18 +276,3 @@ fun EmptyHint(text: String) {
 /** Invito iniziale senza cartella: al centro dell'area del tab, quindi nello stesso punto in ogni tab che lo mostra. */
 @Composable
 fun NoFolderHint() = EmptyHint(Res.string.folder_start_hint.localized())
-
-/** Etichetta di campo o di gruppo (es. "Avanzamento"). */
-@Composable
-fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-}
-
-/** Sottotitolo interno a un tab ("Anteprima", "Avanzamento", "Registro"): stesso stile ovunque. */
-@Composable
-fun Subheader(title: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().height(LieveDimens.controlHeight), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
-    }
-}

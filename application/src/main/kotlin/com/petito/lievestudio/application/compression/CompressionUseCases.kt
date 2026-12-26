@@ -1,6 +1,8 @@
 package com.petito.lievestudio.application.compression
 
 import com.petito.lievestudio.domain.text.Localized
+import com.petito.lievestudio.domain.text.localizedText
+import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.numbering.sameFile
 import com.petito.lievestudio.application.operation.OperationCoordinator
@@ -11,23 +13,23 @@ import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.EncodeRequest
 import com.petito.lievestudio.application.port.FileOperationException
 import com.petito.lievestudio.application.port.FileOperations
+import com.petito.lievestudio.application.port.MetadataWriter
 import com.petito.lievestudio.application.port.MonotonicClock
+import com.petito.lievestudio.application.port.PhotoCompressor
 import com.petito.lievestudio.application.port.VideoEncoder
 import com.petito.lievestudio.application.port.VideoProbePort
 import com.petito.lievestudio.application.port.VideoProbeResult
 import com.petito.lievestudio.domain.compression.CompressionPreset
 import com.petito.lievestudio.domain.compression.OutputNamePolicy
+import com.petito.lievestudio.domain.compression.CompressionRules
 import com.petito.lievestudio.domain.compression.ProcessedTimeTracker
 import com.petito.lievestudio.domain.compression.ProgressMath
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.model.MediaItem
+import com.petito.lievestudio.domain.model.MediaKind
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
@@ -39,167 +41,160 @@ class ProbeVideo(private val probe: VideoProbePort) {
     }
 }
 
-class RevealOutput(private val shell: DesktopShell) {
-    val label: Localized get() = shell.revealLabel
-    operator fun invoke(file: Path): Boolean = shell.reveal(file)
-}
-
-data class CompressionRequest(
-    val snapshot: FolderSnapshot,
-    val item: MediaItem,
-    val preset: CompressionPreset,
-    val durationSeconds: Double?,
-)
-
-/** Valori misurati e stimati per l'interfaccia (§6.4). */
-data class CompressionStats(
-    /** null = durata ignota, barra indeterminata. */
-    val fraction: Double?,
-    val elapsedSeconds: Double,
-    val remainingSeconds: Double?,
-    val remainingInputBytes: Long?,
-    val outputWrittenBytes: Long,
-    val finalizing: Boolean,
-) {
-    val completedPercent: Int? get() = fraction?.let { ProgressMath.completedPercent(it) }
-    val remainingPercent: Int? get() = fraction?.let { ProgressMath.remainingPercent(it) }
-}
-
 interface CompressionListener {
-    fun onStarted(commandLine: String, toolVersion: String?, destinationHint: String)
-    fun onStats(stats: CompressionStats)
-    fun onDiagnostic(line: String)
+    fun onFile(index: Int, item: MediaItem)
+
+    /** Avanzamento del video in corso; [remainingSeconds] null finché non è stimabile. */
+    fun onProgress(fraction: Double, remainingSeconds: Double?)
+    fun onLog(line: Localized)
+    fun onResult(item: MediaItem, outcome: CompressionOutcome)
 }
 
 sealed interface CompressionOutcome {
-    data class Success(val output: Path, val sourceBytes: Long, val outputBytes: Long, val elapsedSeconds: Double) :
-        CompressionOutcome {
-        val savingsPercent: Double? get() = ProgressMath.savingsPercent(sourceBytes, outputBytes)
+    data class Success(val sourceBytes: Long, val outputBytes: Long) : CompressionOutcome {
+        val savingsPercent: Double get() = ProgressMath.savingsPercent(sourceBytes, outputBytes) ?: 0.0
     }
 
-    data class Failed(val message: Localized, val toolLine: Localized?, val recoverableOutput: Path?) : CompressionOutcome
-    data class Stale(val message: Localized) : CompressionOutcome
+    /** Risparmio troppo piccolo: il file resta com'è. */
+    data object AlreadyOptimized : CompressionOutcome
+    data class Failed(val message: Localized, val detail: Localized? = null) : CompressionOutcome
 }
 
 /**
- * Codifica un solo video in una copia nuova, senza mai sovrascrivere l'originale né una copia
- * creata nel frattempo. L'annullamento ferma il processo, attende la chiusura e rimuove
- * soltanto i temporanei del lavoro.
+ * Comprime foto e video uno alla volta. Ogni file compresso sostituisce il suo originale, con lo stesso
+ * nome e gli stessi metadati, solo quando è completo. Un file non riuscito resta com'è e non ferma gli
+ * altri. L'annullamento ferma lo strumento in esecuzione e conserva i file già compressi.
  */
-class CompressVideo(
+class CompressFiles(
     private val session: FolderSession,
     private val files: FileOperations,
+    private val probe: ProbeVideo,
     private val encoder: VideoEncoder,
+    private val photos: PhotoCompressor,
+    private val metadata: MetadataWriter,
+    private val shell: DesktopShell,
     private val clock: MonotonicClock,
     private val coordinator: OperationCoordinator,
 ) {
-    suspend operator fun invoke(request: CompressionRequest, listener: CompressionListener): CompressionOutcome =
-        coordinator.runExclusive(OperationKind.COMPRESSION) { run(request, listener) }
+    suspend operator fun invoke(
+        snapshot: FolderSnapshot,
+        items: List<MediaItem>,
+        preset: CompressionPreset,
+        listener: CompressionListener,
+    ) = coordinator.runExclusive(OperationKind.COMPRESSION) {
+        try {
+            items.forEachIndexed { index, item ->
+                listener.onFile(index, item)
+                listener.onResult(item, compress(snapshot.folder, item, preset, listener))
+            }
+        } finally {
+            withContext(NonCancellable) { session.refresh() }
+        }
+    }
 
-    private suspend fun run(request: CompressionRequest, listener: CompressionListener): CompressionOutcome {
-        val folder = request.snapshot.folder
-        val item = request.item
+    private suspend fun compress(folder: Path, item: MediaItem, preset: CompressionPreset, listener: CompressionListener): CompressionOutcome {
         val source = folder.resolve(item.fileName)
+        val current = files.fingerprint(source) ?: return CompressionOutcome.Failed(Res.string.compress_error_missing.text())
+        if (!sameFile(current, item.fingerprint)) return CompressionOutcome.Failed(Res.string.compress_error_changed.text())
+        if (!files.isWritableDirectory(folder)) return CompressionOutcome.Failed(Res.string.error_folder_not_writable.text())
 
-        val current = files.fingerprint(source)
-            ?: return CompressionOutcome.Stale(Res.string.compress_error_video_missing.text())
-        if (!sameFile(current, item.fingerprint)) {
-            return CompressionOutcome.Stale(Res.string.compress_error_video_changed.text())
-        }
-        if (!files.isWritableDirectory(folder)) {
-            return CompressionOutcome.Failed(Res.string.error_folder_not_writable.text(), null, null)
-        }
-
-        val tempDir = try {
-            files.createPrivateDirectory(folder, ".lieve-compress-")
+        var tempDir: Path? = null
+        try {
+            val dir = files.createPrivateDirectory(folder, ".lieve-compress-").also { tempDir = it }
+            val output = dir.resolve("output.${item.extension?.lowercase()}")
+            val failure = when (item.kind) {
+                MediaKind.VIDEO -> encodeVideo(source, output, preset, listener)
+                MediaKind.PHOTO -> compressPhoto(source, output, listener)
+            }
+            if (failure != null) return failure
+            val written = files.size(output) ?: 0L
+            if (written <= 0L) return CompressionOutcome.Failed(Res.string.compress_error_no_valid_output.text())
+            val savings = ProgressMath.savingsPercent(item.sizeBytes, written) ?: 0.0
+            if (savings < CompressionRules.MIN_SAVINGS_PERCENT) return CompressionOutcome.AlreadyOptimized
+            // L'originale può essere cambiato durante la compressione: in quel caso non si tocca.
+            if (files.fingerprint(source)?.let { sameFile(it, item.fingerprint) } != true) {
+                return CompressionOutcome.Failed(Res.string.compress_error_changed.text())
+            }
+            return withContext(NonCancellable) { replace(source, output, folder) } ?: CompressionOutcome.Success(item.sizeBytes, written)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: FileOperationException) {
-            return CompressionOutcome.Failed(messageFor(e), e.text, null)
+            return CompressionOutcome.Failed(messageFor(e), e.text)
+        } catch (e: Exception) {
+            return CompressionOutcome.Failed(Res.string.compress_error_disk.text(), e.localizedText())
+        } finally {
+            withContext(NonCancellable) { tempDir?.let { files.deletePrivateDirectory(it) } }
         }
-        val ext = item.extension?.lowercase() ?: "mp4"
-        val tempOut = tempDir.resolve("output.$ext")
+    }
+
+    private suspend fun compressPhoto(source: Path, output: Path, listener: CompressionListener): CompressionOutcome.Failed? {
+        val result = photos.compress(source, output)
+        result.log.forEach { listener.onLog(raw(it)) }
+        return result.error?.let { CompressionOutcome.Failed(it) }
+    }
+
+    private suspend fun encodeVideo(
+        source: Path, output: Path, preset: CompressionPreset, listener: CompressionListener,
+    ): CompressionOutcome.Failed? {
+        val duration = when (val r = probe(source)) {
+            is VideoProbeResult.Ok -> r.probe.durationSeconds
+            is VideoProbeResult.Failed -> return CompressionOutcome.Failed(r.message, raw(r.raw.trim()).takeIf { it.isNotBlank() })
+        }
         val tracker = ProcessedTimeTracker()
         val start = clock.nanos()
-        var exitCode: Int? = null
-        var failure: EncodeFailure? = null
-        var failureLine: Localized? = null
-        var finalizing = false
-        val preview = OutputNamePolicy.firstFree(item.fileName) { request.snapshot.allNames.contains(it) }.first
-
-        fun stats(written: Long): CompressionStats {
-            val elapsed = (clock.nanos() - start) / 1e9
-            val r = ProgressMath.fraction(request.durationSeconds, tracker.maxSeconds)
-            return CompressionStats(
-                fraction = r,
-                elapsedSeconds = elapsed,
-                remainingSeconds = if (finalizing) null else r?.let { ProgressMath.remainingSeconds(elapsed, it) },
-                remainingInputBytes = r?.let { ProgressMath.remainingInputBytes(item.sizeBytes, it) },
-                outputWrittenBytes = written,
-                finalizing = finalizing,
-            )
-        }
-
-        try {
-            coroutineScope {
-                val poller = launch {
-                    while (isActive) {
-                        listener.onStats(stats(files.size(tempOut) ?: 0L))
-                        delay(400)
+        var finished: EncodeEvent.Finished? = null
+        encoder.encode(EncodeRequest(source, output, preset.toolValue)).collect { event ->
+            when (event) {
+                is EncodeEvent.Started -> {
+                    listener.onLog(raw("FFmpeg ") + (event.toolVersion?.let(::raw) ?: Res.string.compress_log_unknown_version.text()))
+                    listener.onLog(raw(event.commandLine))
+                }
+                is EncodeEvent.Progress -> {
+                    tracker.offer(event.outTimeSeconds)
+                    ProgressMath.fraction(duration, tracker.maxSeconds)?.let { fraction ->
+                        listener.onProgress(fraction, ProgressMath.remainingSeconds((clock.nanos() - start) / 1e9, fraction))
                     }
                 }
-                encoder.encode(EncodeRequest(source, tempOut, request.preset.toolValue)).collect { event ->
-                    when (event) {
-                        is EncodeEvent.Started -> listener.onStarted(event.commandLine, event.toolVersion, preview)
-                        is EncodeEvent.Progress -> {
-                            tracker.offer(event.outTimeSeconds)
-                            if (event.ended) finalizing = true
-                        }
-                        is EncodeEvent.Diagnostic -> listener.onDiagnostic(event.line)
-                        is EncodeEvent.Finished -> {
-                            exitCode = event.exitCode
-                            failure = event.failure
-                            failureLine = event.failureLine
-                        }
-                    }
-                }
-                poller.cancel()
+                is EncodeEvent.Diagnostic -> listener.onLog(raw(event.line))
+                is EncodeEvent.Finished -> finished = event
             }
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) { files.deletePrivateDirectory(tempDir) }
-            throw e
         }
+        // Serve il codice 0: `progress=end` da solo non basta.
+        val end = finished
+        if (end?.exitCode != 0) return CompressionOutcome.Failed(messageFor(end?.failure, end?.exitCode), end?.failureLine)
+        // FFmpeg non conserva data di ripresa, posizione e modello: senza l'originale andrebbero persi.
+        val copied = metadata.copyAll(source, output)
+        return copied.error?.let { CompressionOutcome.Failed(it, raw(copied.log)) }
+    }
 
-        // Finalizzazione: codice 0 e output non vuoto. `progress=end` da solo non basta.
-        finalizing = true
-        val written = files.size(tempOut) ?: 0L
-        listener.onStats(stats(written))
-        if (exitCode != 0 || written <= 0L) {
-            withContext(NonCancellable) { files.deletePrivateDirectory(tempDir) }
-            return CompressionOutcome.Failed(messageFor(failure, exitCode), failureLine, null)
+    /**
+     * "n_compressed" completo → "n" nel Cestino → rinomina in "n". In ogni istante sul disco c'è almeno un file
+     * completo: se un passaggio non riesce resta la copia "_compressed", indicata nel messaggio.
+     */
+    private suspend fun replace(source: Path, output: Path, folder: Path): CompressionOutcome.Failed? {
+        files.prepareReplacement(source, output)
+        val copy = publish(output, folder, source.fileName.toString())
+        // Senza Cestino (es. dischi di rete) l'originale resta al suo posto e la rinomina qui sotto non riesce.
+        shell.moveToTrash(source)
+        return try {
+            files.moveNoReplace(copy, source)
+            null
+        } catch (e: FileOperationException) {
+            CompressionOutcome.Failed(Res.string.compress_error_replace_failed.text(copy.fileName), e.text)
         }
+    }
 
-        // Pubblicazione: la destinazione si ricontrolla ora, anche se all'inizio era libera.
+    /** La destinazione si controlla solo ora: una copia creata nel frattempo non viene mai sovrascritta. */
+    private suspend fun publish(output: Path, folder: Path, sourceName: String): Path {
         var attempt = 1
         while (true) {
-            while (files.exists(folder.resolve(OutputNamePolicy.candidate(item.fileName, attempt)))) attempt++
-            val used = attempt
-            val destination = folder.resolve(OutputNamePolicy.candidate(item.fileName, used))
+            val destination = folder.resolve(OutputNamePolicy.candidate(sourceName, attempt++))
+            if (files.exists(destination)) continue
             try {
-                withContext(NonCancellable) { files.moveNoReplace(tempOut, destination) }
-                withContext(NonCancellable) { files.deletePrivateDirectory(tempDir) }
-                val finalSize = files.size(destination) ?: written
-                val elapsed = (clock.nanos() - start) / 1e9
-                session.refresh()
-                return CompressionOutcome.Success(destination, item.sizeBytes, finalSize, elapsed)
+                files.moveNoReplace(output, destination)
+                return destination
             } catch (e: FileOperationException) {
-                if (e.kind == FileOperationException.Kind.ALREADY_EXISTS) {
-                    attempt = used + 1
-                    continue
-                }
-                // Il file completo è recuperabile: si preserva e se ne indica il percorso.
-                return CompressionOutcome.Failed(
-                    Res.string.compress_error_move_failed.text(tempOut),
-                    e.text, tempOut,
-                )
+                if (e.kind != FileOperationException.Kind.ALREADY_EXISTS) throw e
             }
         }
     }

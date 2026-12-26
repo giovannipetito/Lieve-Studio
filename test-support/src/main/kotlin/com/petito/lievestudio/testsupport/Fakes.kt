@@ -36,6 +36,7 @@ class InMemoryFileOperations(initial: Map<Path, String> = emptyMap()) : FileOper
     override suspend fun size(path: Path) = files[path]?.length?.toLong()
     override suspend fun createPrivateDirectory(parent: Path, prefix: String): Path = parent.resolve("${prefix}test")
     override suspend fun deleteIfExists(path: Path) { files.remove(path) }
+    override suspend fun prepareReplacement(original: Path, replacement: Path) = Unit
     override suspend fun deletePrivateDirectory(dir: Path) { files.keys.removeIf { it.parent == dir } }
     override suspend fun usableSpace(path: Path): Long? = Long.MAX_VALUE
     override suspend fun isWritableDirectory(path: Path) = true

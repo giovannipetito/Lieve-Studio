@@ -9,9 +9,6 @@
     <string name="log_lines_omitted">… %1$s righe omesse …</string>
     <string name="error_file_exists">%1$s esiste già</string>
     <string name="choose_folder">Scegli una cartella</string>
-    <string name="show_in_finder">Mostra nel Finder</string>
-    <string name="show_in_explorer">Mostra in Esplora file</string>
-    <string name="show_in_folder">Mostra nella cartella</string>
     <string name="files_one">1 file</string>
     <string name="files_other">%1$s file</string>
     <string name="photos_one">1 foto</string>
@@ -21,7 +18,6 @@
     <string name="joined_with_and">%1$s e %2$s</string>
     <string name="error_operation_in_progress">Un'altra operazione è in corso.</string>
     <string name="cancelling">Annullamento…</string>
-    <string name="error_cannot_show_file">Impossibile mostrare il file.</string>
     <string name="log_copied">Registro copiato. Può contenere nomi di file e percorsi personali.</string>
     <string name="not_available">Non disponibile</string>
     <string name="thumbnail_unavailable">Anteprima non disponibile</string>
@@ -191,7 +187,7 @@
     <string name="dates_status_error">errore</string>
     <string name="dates_status_partial">parziale</string>
     <string name="dates_status_not_processed">non elaborato</string>
-    <string name="dates_all_files">Tutti i file</string>
+    <string name="all_files">Tutti i file</string>
     <string name="dates_stopping">Arresto dopo il file corrente… %1$s di %2$s</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
     <string name="dates_field_from">Da</string>
@@ -214,10 +210,10 @@
     <string name="dates_repeated_hour_second_description">Usa la seconda occorrenza, ora solare</string>
     <string name="dates_column_current">Data e ora attuali</string>
     <string name="dates_column_new">Nuova data e ora</string>
-    <string name="dates_select_file">Seleziona %1$s</string>
+    <string name="select_file">Seleziona %1$s</string>
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">Modifica file: %1$s</string>
-    <string name="dates_copy_log">Copia registro</string>
+    <string name="copy_log">Copia registro</string>
     <string name="dates_new_preview">Nuova anteprima</string>
     <string name="dates_result_all_updated">Tutti i file previsti sono stati aggiornati e verificati.</string>
     <string name="dates_confirm_title_one">Aggiornare 1 file originale?</string>
@@ -227,9 +223,9 @@
 
     <!-- Comprimi -->
     <string name="compress_error_no_video_track">Il file non contiene una traccia video reale.</string>
-    <string name="compress_error_video_missing">Il video non è più presente. Scegline un altro.</string>
-    <string name="compress_error_video_changed">Il video è stato modificato o sostituito. Selezionalo di nuovo.</string>
-    <string name="compress_error_move_failed">La copia compressa è completa ma non è stato possibile spostarla. È conservata qui: %1$s</string>
+    <string name="compress_error_missing">Il file non è più presente.</string>
+    <string name="compress_error_changed">Il file è stato modificato: selezionalo di nuovo.</string>
+    <string name="compress_error_replace_failed">Il file compresso è pronto ma non ha potuto sostituire l'originale. Si trova in %1$s.</string>
     <string name="compress_error_disk_full">Spazio esaurito. L'originale è stato conservato.</string>
     <string name="compress_error_disk">Operazione sul disco non riuscita.</string>
     <string name="compress_error_unreadable_format">Il file è incompleto o il formato non è riconosciuto.</string>
@@ -237,52 +233,19 @@
     <string name="compress_error_odd_dimensions">Il codificatore non accetta le dimensioni del video (lato dispari). L'algoritmo non è stato modificato.</string>
     <string name="compress_error_no_valid_output">FFmpeg ha terminato senza produrre un file valido.</string>
     <string name="compress_failed_exit_code">La compressione non è riuscita (codice di uscita %1$s).</string>
-    <string name="compress_progress_start">0%  ·  100% rimanente</string>
-    <string name="compress_tools_missing_one">%1$s non è disponibile in questa installazione.</string>
-    <string name="compress_tools_missing_other">%1$s non sono disponibili in questa installazione.</string>
-    <string name="compress_no_videos">Nessun video</string>
-    <string name="compress_videos_available_one">1 video disponibile</string>
-    <string name="compress_videos_available_other">%1$s video disponibili</string>
-    <string name="compress_no_compatible_videos">La cartella contiene solo foto o file non compatibili.</string>
-    <string name="compress_selected_video_missing">Il video selezionato non è più presente. Scegline un altro.</string>
-    <string name="compress_analyzing">Analisi del video…</string>
-    <string name="compress_already_compressed">%1$s è già una copia compressa: verrà creata una nuova copia.</string>
-    <string name="compress_unknown_duration">durata ignota</string>
-    <string name="compress_ready">Pronto</string>
-    <string name="compress_drop_choose_folder_first">Scegli prima una cartella con Sfoglia… o trascinandola sulla testata.</string>
-    <string name="compress_drop_other_folder">Questo video non appartiene alla cartella selezionata.</string>
-    <string name="compress_drop_not_a_video">Il file non è un video compatibile della cartella.</string>
-    <string name="compress_drop_one_at_a_time">Rilascia un solo video alla volta.</string>
-    <string name="compress_running">Compressione in corso…</string>
-    <string name="compress_log_source">Origine        %1$s/%2$s</string>
-    <string name="compress_log_destination">Destinazione   %1$s/%2$s</string>
+    <string name="compress_column_current">Dimensione attuale</string>
+    <string name="compress_column_new">Nuova dimensione</string>
+    <string name="compress_files">Comprimi %1$s</string>
+    <string name="compress_running">Compressione %1$s di %2$s  ·  %3$s</string>
+    <string name="compress_already_optimized">Già ottimizzato</string>
+    <string name="compress_cancelled">Compressione annullata</string>
+    <string name="compress_done_one">1 file compresso</string>
+    <string name="compress_done_other">%1$s file compressi</string>
+    <string name="compress_saved">Risparmiati %1$s</string>
+    <string name="compress_optimized_count">Già ottimizzati: %1$s</string>
+    <string name="compress_failed_count">Non riusciti: %1$s</string>
     <string name="compress_log_unknown_version">versione sconosciuta</string>
-    <string name="compress_log_command">Comando        %1$s</string>
-    <string name="compress_finalizing">Finalizzazione…</string>
-    <string name="compress_log_cancelled">Annullato dall'utente. Temporanei rimossi, nessun file finale creato.</string>
-    <string name="compress_cancelled">Compressione annullata. L'originale è intatto.</string>
-    <string name="compress_done">Copia creata: %1$s (%2$s).</string>
-    <string name="compress_done_saved">Copia creata: %1$s · %2$s · risparmio %3$s.</string>
-    <string name="compress_done_larger">Copia creata: %1$s · %2$s · file più grande del %3$s. Nessuna copia è stata eliminata.</string>
-    <string name="compress_log_exit_ok">Codice di uscita 0 · %1$s</string>
-    <string name="compress_completed">Compressione completata</string>
-    <string name="compress_progress_end">100%  ·  0% rimanente</string>
-    <string name="compress_log_error">Errore: %1$s</string>
-    <string name="compress_log_tool">Strumento: %1$s</string>
-    <string name="compress_progress_unknown">Avanzamento non stimabile</string>
-    <string name="compress_progress">%1$s%  ·  %2$s% rimanente</string>
-    <string name="compress_drop_video_here">Trascina qui un video\ndella cartella</string>
-    <string name="compress_videos_in_folder">Video in %1$s</string>
-    <string name="compress_choose_video">Scegli un video</string>
-    <string name="compress_selected_video">Video selezionato: %1$s</string>
-    <string name="compress_progress_title">Avanzamento</string>
-    <string name="compress_time_elapsed">Tempo trascorso</string>
-    <string name="compress_time_left">Tempo residuo</string>
-    <string name="compress_input_left">Input residuo</string>
-    <string name="compress_output_written">Output scritto</string>
-    <string name="compress_hint_choose_folder">Scegli una cartella con dei video.</string>
-    <string name="compress_hint_choose_video">Scegli un video.</string>
-    <string name="compress_copy_log">Copia registro di compressione</string>
+    <string name="compress_log_cancelled">Annullato dall'utente. File temporanei rimossi, file già compressi conservati.</string>
 
     <!-- Operazioni in corso e chiusura -->
     <string name="operation_rename">Rinomina in corso</string>
@@ -307,6 +270,7 @@
     <string name="recovery_later">Più tardi</string>
 
     <!-- Strumenti esterni -->
+    <string name="tool_missing">%1$s non è disponibile in questa installazione.</string>
     <string name="tool_ffmpeg_missing">FFmpeg non è disponibile in questa installazione.</string>
     <string name="tool_exiftool_not_responding">ExifTool non risponde</string>
     <string name="tool_exiftool_missing">ExifTool non è disponibile in questa installazione.</string>

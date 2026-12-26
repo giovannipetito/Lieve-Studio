@@ -1,242 +1,164 @@
 package com.petito.lievestudio.ui.compression
 
-import com.petito.lievestudio.strings.*
-import com.petito.lievestudio.ui.components.LocalLanguage
-import com.petito.lievestudio.ui.components.localized
 import androidx.compose.foundation.VerticalScrollbar
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.petito.lievestudio.domain.compression.CompressionPreset
-import com.petito.lievestudio.domain.model.MediaKind
-import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.compression.CompressController
-import com.petito.lievestudio.presentation.compression.CompressPhase
+import com.petito.lievestudio.presentation.compression.CompressResultUi
+import com.petito.lievestudio.presentation.compression.CompressRowUi
 import com.petito.lievestudio.presentation.compression.CompressUiState
-import com.petito.lievestudio.ui.components.FieldLabel
+import com.petito.lievestudio.strings.*
+import com.petito.lievestudio.ui.components.AllFilesCheckbox
+import com.petito.lievestudio.ui.components.ButtonGap
+import com.petito.lievestudio.ui.components.CheckColumnWidth
+import com.petito.lievestudio.ui.components.EmptyHint
+import com.petito.lievestudio.ui.components.FileCheckbox
+import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.MediaThumbnail
-import com.petito.lievestudio.ui.components.MenuItem
+import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.SecondaryButton
 import com.petito.lievestudio.ui.components.Segment
 import com.petito.lievestudio.ui.components.SegmentedControl
-import com.petito.lievestudio.ui.components.SelectField
 import com.petito.lievestudio.ui.components.StatusLine
-import com.petito.lievestudio.ui.components.Subheader
 import com.petito.lievestudio.ui.components.TabScaffold
-import com.petito.lievestudio.ui.components.fileDropTarget
+import com.petito.lievestudio.ui.components.TableFrame
+import com.petito.lievestudio.ui.components.TableHeaderCell
+import com.petito.lievestudio.ui.components.localized
 import com.petito.lievestudio.ui.theme.LieveDimens
-import com.petito.lievestudio.ui.theme.LieveShapes
-import com.petito.lievestudio.ui.theme.LieveTextStyles
-
-private val VideoThumbWidth = 128.dp
-private val VideoThumbHeight = 72.dp
+import com.petito.lievestudio.ui.theme.LocalLieveColors
 
 @Composable
 fun CompressScreen(controller: CompressController) {
     val state by controller.state.collectAsState()
+    val language = LocalLanguage.current
     TabScaffold(
-        trailing = {
-            Text(state.profileLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(LieveDimens.s))
-            // Medium a sinistra preselezionato, Slow a destra. Nessun campo CRF.
+        leading = {
+            // Vale solo per i video: senza video nella cartella è disattivato.
             SegmentedControl(
                 segments = CompressionPreset.entries.map { Segment(it, it.label, null, "Preset ${it.label}") },
                 selected = state.preset,
                 onSelect = controller::setPreset,
-                enabled = !state.presetLocked,
+                enabled = state.hasVideos && !state.running,
                 modifier = Modifier.width(150.dp),
             )
+            ButtonGap()
+            AllFilesCheckbox(state.allFiles, state.editable, controller::setAll)
+        },
+        trailing = {
+            if (state.hasLog) SecondaryButton(Res.string.copy_log.localized(), { controller.copyLog(language) })
         },
         status = { CompressStatus(state) },
-        actions = { CompressActions(state, controller) },
+        actions = {
+            if (state.running) {
+                SecondaryButton(Res.string.cancel.localized(), controller::cancel, enabled = !state.cancelling)
+            } else {
+                SecondaryButton(Res.string.discard_changes.localized(), controller::discardChanges, enabled = state.pending)
+                ButtonGap()
+                PrimaryButton(state.compressLabel.localized(), controller::start, enabled = state.canCompress)
+            }
+        },
     ) {
-        val scroll = rememberScrollState()
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 10.dp)) {
-                VideoCard(state, controller)
-                state.toolProblem?.let { StatusLine(it.localized(), MessageKind.ERROR, Modifier.padding(top = LieveDimens.s)) }
-                Spacer(Modifier.height(LieveDimens.m))
-                Progress(state)
-                Spacer(Modifier.height(LieveDimens.l))
-                ResultAndLog(state, controller)
-            }
-            VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+            if (state.hasFolder) CompressTable(state, controller) else NoFolderHint()
         }
-    }
-}
-
-@Composable
-private fun VideoCard(state: CompressUiState, controller: CompressController) {
-    var hovering by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
-    val shape = LieveShapes.panel
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape)
-            .background(if (hovering) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-            .border(if (hovering) 2.dp else 1.dp, if (hovering) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .fileDropTarget(onHover = { hovering = it }, onDrop = controller::dropVideo)
-            .padding(LieveDimens.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val path = state.selectedPath
-        val key = state.thumbnailKey
-        if (path != null && key != null) {
-            MediaThumbnail(key, path, MediaKind.VIDEO, Modifier.size(VideoThumbWidth, VideoThumbHeight), playSize = 24.dp)
-        } else {
-            Box(
-                Modifier.size(VideoThumbWidth, VideoThumbHeight).clip(LieveShapes.small).background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(Res.string.compress_drop_video_here.localized(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Spacer(Modifier.width(LieveDimens.l))
-        Column(Modifier.weight(1.2f)) {
-            FieldLabel(if (state.hasFolder) Res.string.compress_videos_in_folder.localized(state.folderName) else Res.string.folder_none.localized())
-            Spacer(Modifier.height(LieveDimens.xs))
-            Box {
-                SelectField(
-                    text = state.selectedName ?: state.emptyMessage?.localized() ?: Res.string.compress_choose_video.localized(),
-                    onClick = { expanded = true },
-                    accessibleLabel = Res.string.compress_selected_video.localized(state.selectedName ?: Res.string.none.text()),
-                    enabled = state.videos.isNotEmpty() && !state.busy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Il menu contiene esclusivamente video della cartella attiva.
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
-                    state.videos.forEach { v ->
-                        MenuItem(onClick = { expanded = false; controller.select(v.id) }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    v.name, style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (v.id == state.selectedId) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                                Spacer(Modifier.width(LieveDimens.m))
-                                Text(
-                                    v.detail.localized() + if (v.compressedCopy) " · " + Res.string.compressed_copy.localized() else "",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.width(LieveDimens.l))
-        VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.width(LieveDimens.l))
-        Column(Modifier.weight(1f)) {
-            val headline = listOf(state.sizeText.localized(), state.durationText.localized()).filter { it.isNotBlank() }.joinToString("  ·  ")
-            Text(headline.ifBlank { "—" }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(state.availableText.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun Progress(state: CompressUiState) {
-    val stats = state.stats
-    Subheader(Res.string.compress_progress_title.localized()) {
-        Text(stats.percentText.localized(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Spacer(Modifier.height(LieveDimens.xs))
-    val active = state.phase == CompressPhase.ENCODING || state.phase == CompressPhase.FINALIZING
-    val barModifier = Modifier.fillMaxWidth().height(6.dp).clip(LieveShapes.small)
-    if (active && stats.progress == null) {
-        LinearProgressIndicator(barModifier)
-    } else {
-        LinearProgressIndicator(progress = { stats.progress ?: 0f }, modifier = barModifier, drawStopIndicator = {})
-    }
-    Spacer(Modifier.height(LieveDimens.m))
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Stat(Res.string.compress_time_elapsed.localized(), stats.elapsed, Modifier.weight(1f))
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Res.string.compress_time_left.localized(), stats.remainingTime.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Res.string.compress_input_left.localized(), stats.remainingInput.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Stat(Res.string.compress_output_written.localized(), stats.outputWritten.localized(), Modifier.weight(1f).padding(start = LieveDimens.m))
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}) {
-        FieldLabel(label)
-        Text(value, style = LieveTextStyles.stat, maxLines = 1)
     }
 }
 
 @Composable
 private fun CompressStatus(state: CompressUiState) {
-    val status = state.statusText.localized().ifBlank {
-        if (!state.hasFolder) Res.string.compress_hint_choose_folder.localized() else if (state.selectedId == null) Res.string.compress_hint_choose_video.localized() else ""
-    }
-    Text(status, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-private fun CompressActions(state: CompressUiState, controller: CompressController) {
-    when {
-        state.canCancel || state.phase == CompressPhase.FINALIZING ->
-            SecondaryButton(Res.string.cancel.localized(), controller::cancel, enabled = state.canCancel)
-        state.canReveal ->
-            PrimaryButton(state.revealLabel.localized(), controller::reveal)
-        else ->
-            PrimaryButton(
-                Res.string.tab_compress.localized(), controller::start,
-                enabled = state.canStart || (state.phase == CompressPhase.CANCELLED && state.selectedId != null),
+    val progress = state.progress
+    if (progress != null) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                if (state.cancelling) Res.string.cancelling.localized() else progress.text.localized(),
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        }
+    } else {
+        state.summary?.let { StatusLine(it.text.localized(), it.kind) }
     }
 }
 
-/** Esito completo (anche su più righe) e copia del registro, che non è mostrato a schermo. */
 @Composable
-private fun ResultAndLog(state: CompressUiState, controller: CompressController) {
-    val language = LocalLanguage.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            state.resultText?.let { StatusLine(it.localized(), state.resultKind, maxLines = 6) }
+private fun CompressTable(state: CompressUiState, controller: CompressController) {
+    val listState = rememberLazyListState()
+    TableFrame(
+        modifier = Modifier.fillMaxSize(),
+        header = {
+            TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f))
+            TableHeaderCell(Res.string.compress_column_current.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.compress_column_new.localized(), Modifier.weight(1f))
+            Spacer(Modifier.width(CheckColumnWidth + 8.dp)) // casella e barra di scorrimento
+        },
+    ) {
+        if (state.rows.isEmpty()) {
+            EmptyHint(Res.string.no_media_in_folder.localized())
+            return@TableFrame
         }
-        Spacer(Modifier.width(LieveDimens.m))
-        SecondaryButton(
-            Res.string.compress_copy_log.localized(),
-            { controller.copyLog(language) },
-            enabled = state.log.isNotBlank(),
+        Box(Modifier.weight(1f)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(end = 8.dp)) {
+                items(state.rows, key = { it.id.value }) { row ->
+                    CompressRow(row) { controller.toggleFile(row.id) }
+                    HorizontalDivider(color = LocalLieveColors.current.rowDivider)
+                }
+            }
+            VerticalScrollbar(rememberScrollbarAdapter(listState), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun CompressRow(row: CompressRowUi, onToggle: () -> Unit) {
+    val c = LocalLieveColors.current
+    Row(
+        Modifier.fillMaxWidth().height(LieveDimens.rowHeight).padding(horizontal = LieveDimens.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1.1f), verticalAlignment = Alignment.CenterVertically) {
+            MediaThumbnail(row.thumbnailKey, row.path, row.kind, Modifier.size(LieveDimens.thumbWidth, LieveDimens.thumbHeight))
+            Spacer(Modifier.width(LieveDimens.m))
+            Text(row.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(row.size.localized(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        val done = row.result.kind == CompressResultUi.Kind.DONE
+        Text(
+            row.result.text.localized(), Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal),
+            color = when (row.result.kind) {
+                CompressResultUi.Kind.DONE -> c.newValue
+                CompressResultUi.Kind.FAILED -> c.danger
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = if (row.result.kind == CompressResultUi.Kind.FAILED) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
+        FileCheckbox(row.fileName, row.checked, row.checkable, onToggle)
     }
 }

@@ -70,27 +70,8 @@ class AwtFolderPicker(
     }
 }
 
-/** "Mostra nel Finder" / "Mostra in Esplora file" con selezione del file. Nessuna shell. */
+/** Finder o Esplora file: apertura della cartella e Cestino. Nessuna shell. */
 class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
-    override val revealLabel: Localized
-        get() = when (host.os) {
-            OsFamily.MAC -> Res.string.show_in_finder.text()
-            OsFamily.WINDOWS -> Res.string.show_in_explorer.text()
-            OsFamily.OTHER -> Res.string.show_in_folder.text()
-        }
-
-    override fun reveal(file: Path): Boolean {
-        if (!Files.exists(file)) return false
-        val command = when (host.os) {
-            OsFamily.MAC -> listOf("/usr/bin/open", "-R", file.toString())
-            OsFamily.WINDOWS -> listOf(
-                (System.getenv("SystemRoot") ?: "C:\\Windows") + "\\explorer.exe", "/select,", file.toString(),
-            )
-            OsFamily.OTHER -> listOf("xdg-open", file.parent.toString())
-        }
-        return start(command)
-    }
-
     override fun openFolder(folder: Path): Boolean {
         if (!Files.isDirectory(folder)) return false
         return when (host.os) {
@@ -100,6 +81,10 @@ class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
             OsFamily.WINDOWS -> runCatching { Desktop.getDesktop().open(folder.toFile()); true }.getOrDefault(false)
             OsFamily.OTHER -> start(listOf("xdg-open", folder.toString()))
         }
+    }
+
+    override suspend fun moveToTrash(file: Path): Boolean = withContext(Dispatchers.IO) {
+        runCatching { Desktop.getDesktop().moveToTrash(file.toFile()) }.getOrDefault(false)
     }
 
     private fun start(command: List<String>): Boolean = runCatching {

@@ -24,6 +24,14 @@ object CompressionProfile {
     const val AUDIO_CHANNELS: Int = 2
 }
 
+/** L'originale si sostituisce solo se il risparmio è reale. */
+object CompressionRules {
+    const val MIN_SAVINGS_PERCENT: Double = 10.0
+
+    /** HEIC è già compresso in modo efficiente: ricomprimerlo farebbe solo perdere qualità. */
+    fun alreadyEfficient(extension: String?): Boolean = extension.equals("heic", ignoreCase = true)
+}
+
 /**
  * Unica politica per i nomi di output: nome senza ultima estensione + `_compressed` +
  * estensione in minuscolo; se occupato `_compressed_2`, `_compressed_3`...

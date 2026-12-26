@@ -1,8 +1,10 @@
 # Strumenti inclusi nel pacchetto
 
 **Installazione automatica:** `tools/fetch-tools.sh` (oppure `tools/fetch-tools.sh macos-x64`)
-scarica FFmpeg/FFprobe 9.1 GPL con libx265 ed ExifTool 13.70, verifica gli SHA-256 fissati e li
-copia qui insieme alle licenze (`common/licenses`). Prova del pacchetto con i soli strumenti inclusi:
+scarica FFmpeg/FFprobe 9.1 GPL con libx265, ExifTool 13.70, oxipng 10.2.1 e, per Windows, jpegli
+(cjpegli/djpegli di libjxl 0.11.2); verifica gli SHA-256 fissati e li copia qui insieme alle licenze
+(`common/licenses`). Per macOS libjxl non pubblica binari: `tools/build-jpegli.sh` compila la stessa
+versione dai sorgenti ufficiali (servono git, cmake e ninja; circa 300 file per CPU). Prova del pacchetto con i soli strumenti inclusi:
 `./gradlew :desktopApp:test -Plieve.fixture=<cartella> -Plieve.resourcesDir="<app>/Contents/app/resources"`.
 
 Lieve Studio usa **solo** gli strumenti presenti nelle risorse dell'app, mai quelli del `PATH`
@@ -11,9 +13,12 @@ Lieve Studio usa **solo** gli strumenti presenti nelle risorse dell'app, mai que
 
 ```
 resources/
-  macos-x64/tools/      ffmpeg, ffprobe, exiftool/exiftool (+ exiftool/lib)   ← DMG Intel
-  macos-arm64/tools/    ffmpeg, ffprobe, exiftool/exiftool (+ exiftool/lib)   ← DMG Apple Silicon
-  windows-x64/tools/    ffmpeg.exe, ffprobe.exe, exiftool.exe (+ exiftool_files/) ← MSI
+  macos-x64/tools/      ffmpeg, ffprobe, exiftool/exiftool (+ exiftool/lib),
+                        cjpegli, djpegli, oxipng                            ← DMG Intel
+  macos-arm64/tools/    ffmpeg, ffprobe, exiftool/exiftool (+ exiftool/lib),
+                        cjpegli, djpegli, oxipng                            ← DMG Apple Silicon
+  windows-x64/tools/    ffmpeg.exe, ffprobe.exe, exiftool.exe (+ exiftool_files/),
+                        cjpegli.exe, djpegli.exe, oxipng.exe                ← MSI
 ```
 
 Requisiti per ogni build:

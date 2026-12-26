@@ -67,10 +67,8 @@ class StringsTest {
     }
 
     @Test
-    fun percentSpacesQuotesAndLinesAreKept() {
-        assertEquals("42%  ·  58% rimanente", Res.string.compress_progress.text(42, 58).it)
-        assertEquals("Trascina qui un video\ndella cartella", Res.string.compress_drop_video_here.text().it)
-        assertEquals("Origine        A/b.mov", Res.string.compress_log_source.text("A", "b.mov").it)
+    fun percentSpacesAndQuotesAreKept() {
+        assertEquals("Compressione 2 di 5  ·  100%.mov", Res.string.compress_running.text(2, 5, "100%.mov").it)
         assertEquals("    attributi filesystem: x", Res.string.dates_log_filesystem.text("x").it)
         assertEquals("Applicare l'ordine \"Manuale\"?", Res.string.rename_order_confirm_title.text(Res.string.order_manual.text()).it)
     }

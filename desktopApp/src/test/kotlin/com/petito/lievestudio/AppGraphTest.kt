@@ -51,12 +51,20 @@ internal class InMemoryPreferences : PreferencesStore {
     override fun writeLanguage(language: Language) = runCatching { savedLanguage = language }
 }
 
-/** Registra le cartelle aperte senza mostrare finestre del Finder durante i test. */
+/** Registra cartelle aperte e file cestinati: i test non aprono il Finder e non toccano il Cestino vero. */
 internal object RecordingShell : DesktopShell {
     val opened = java.util.concurrent.CopyOnWriteArrayList<Path>()
-    override val revealLabel = Res.string.show_in_finder.text()
-    override fun reveal(file: Path) = true
     override fun openFolder(folder: Path) = java.nio.file.Files.isDirectory(folder).also { if (it) opened.add(folder) }
+
+    /** Nome e contenuto dei file "cestinati". */
+    val trash = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    @Volatile var trashAvailable = true
+    override suspend fun moveToTrash(file: Path): Boolean {
+        if (!trashAvailable) return false
+        trash[file.fileName.toString()] = java.nio.file.Files.readAllBytes(file)
+        java.nio.file.Files.delete(file)
+        return true
+    }
 }
 
 /** Preferenze e registro di recupero separati da quelli dell'app installata sullo stesso computer. */
@@ -137,7 +145,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 229f + BAR_GAP // centro della prima riga, senza avvisi sopra la tabella
+            val first = 229f + BAR_GAP + ADD_ROW // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -201,7 +209,7 @@ class AppGraphTest {
                     LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Fascia centrale dell'area del tab, dove compare solo l'invito.
-                val middle = (176 + BAR_GAP.toInt() + height - 50) / 2
+                val middle = (176 + (BAR_GAP + ADD_ROW).toInt() + height - 50) / 2
                 fun hint(tab: Tab): List<Int> {
                     window.selectTab(tab); scene.settle(12)
                     val image = scene.render(System.nanoTime())
@@ -565,30 +573,37 @@ class AppGraphTest {
             assertEquals("12:00", dates.state.value.rows.single().input.timeText)
             waitUntil { !window.state.value.tabsLocked }
 
-            // 3. Comprimi: primo video, Medium, CRF 26.
-            window.selectTab(Tab.COMPRESS)
-            waitUntil(30_000) { compress.state.value.canStart }
-            compress.start()
-            waitUntil(300_000) {
-                compress.state.value.phase in setOf(
-                    com.petito.lievestudio.presentation.compression.CompressPhase.COMPLETED,
-                    com.petito.lievestudio.presentation.compression.CompressPhase.FAILED,
-                )
-            }
-            println("Compressione: ${compress.state.value.phase} · ${compress.state.value.resultText?.it} / ${compress.state.value.resultText?.en}")
-            println(compress.state.value.log.en.lines().take(12).joinToString("\n"))
-            assertEquals(com.petito.lievestudio.presentation.compression.CompressPhase.COMPLETED, compress.state.value.phase)
-            System.getProperty("lieve.screenshots")?.let(::File)?.let { shots ->
-                shots.mkdirs()
-                val scene = ImageComposeScene(760 * 2, 560 * 2, Density(2f)) {
-                    LieveTheme(false) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
+            fun compressShot(name: String, width: Int, height: Int, dark: Boolean) {
+                val shots = File(System.getProperty("lieve.screenshots") ?: return).apply { mkdirs() }
+                val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+                    LieveTheme(dark) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
                 }
                 scene.settle(20)
-                File(shots, "15-min-compressione-finita.png")
-                    .writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(shots, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
             }
-            val out = work.toFile().listFiles()!!.first { it.name.contains("_compressed") }
+
+            // 3. Comprimi: una foto e un video insieme, Medium, CRF 26.
+            window.selectTab(Tab.COMPRESS)
+            val rows = compress.state.value.rows
+            val video = rows.first { it.kind == com.petito.lievestudio.domain.model.MediaKind.VIDEO }
+            compress.toggleFile(rows.first { it.fileName.endsWith(".jpg", ignoreCase = true) }.id)
+            compress.toggleFile(video.id)
+            waitUntil { compress.state.value.canCompress && window.state.value.tabsLocked }
+            compressShot("17-compressione-selezione", 960, 760, dark = false)
+            compress.start()
+            waitUntil(60_000) { compress.state.value.progress?.text?.it?.contains("%") == true }
+            compressShot("18-min-compressione-in-corso", 760, 560, dark = false)
+            waitUntil(300_000) { compress.state.value.summary != null && !compress.state.value.running }
+            println("Compressione: ${compress.state.value.summary?.text?.it} / ${compress.state.value.summary?.text?.en}")
+            compress.state.value.rows.forEach { println("${it.fileName}: ${it.size.it} → ${it.result.text.it}") }
+            assertEquals(com.petito.lievestudio.presentation.compression.CompressResultUi.Kind.DONE,
+                compress.state.value.rows.first { it.fileName == video.fileName }.result.kind)
+            assertEquals(false, compress.state.value.pending)
+            compressShot("15-min-compressione-finita", 760, 560, dark = false)
+            compressShot("16-compressione-finita", 960, 760, dark = true)
+            val out = work.toFile().listFiles()!!.first { it.name == video.fileName }
+            kotlin.test.assertTrue(work.toFile().listFiles()!!.none { it.name.contains("_compressed") }, "l'originale è stato sostituito")
             val codec = ProcessBuilder("/usr/local/bin/ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                 "stream=codec_name,codec_tag_string", "-of", "csv=p=0", out.absolutePath).start()
                 .inputStream.bufferedReader().readText().trim()
@@ -620,6 +635,9 @@ internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render
 
 /** Distanza tra la zona di rilascio e i controlli: le posizioni dei clic la seguono se cambia nel tema. */
 internal val BAR_GAP = com.petito.lievestudio.ui.theme.LieveDimens.folderBarGap.value
+
+/** Spazio sopra le tabelle di Rinomina e Comprimi, pari alla riga del "+" di Date e orari. */
+internal val ADD_ROW = com.petito.lievestudio.ui.theme.LieveDimens.addRowHeight.value
 
 /** Clic del mouse in coordinate dp della finestra. */
 internal fun ImageComposeScene.click(at: Offset) {

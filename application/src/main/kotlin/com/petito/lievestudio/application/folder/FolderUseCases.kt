@@ -3,8 +3,6 @@ package com.petito.lievestudio.application.folder
 import com.petito.lievestudio.application.port.FolderPicker
 import com.petito.lievestudio.application.port.PathPolicy
 import com.petito.lievestudio.application.port.ThumbnailProvider
-import com.petito.lievestudio.domain.model.FolderSnapshot
-import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.model.MediaKind
 import java.nio.file.Path
 
@@ -14,26 +12,6 @@ class OpenFolder(private val session: FolderSession) {
 
 class PickFolder(private val picker: FolderPicker) {
     suspend operator fun invoke(initial: Path?): Path? = picker.pickFolder(initial)
-}
-
-/** Esito della verifica di un video trascinato nel terzo tab (§3.2). */
-sealed interface VideoDropResult {
-    data class Selected(val item: MediaItem) : VideoDropResult
-    data object NotInFolder : VideoDropResult
-    data object NotAVideo : VideoDropResult
-    data object Ambiguous : VideoDropResult
-}
-
-/** Un video estraneo non può cambiare implicitamente la cartella attiva. */
-class SelectFolderVideo(private val pathPolicy: PathPolicy) {
-    operator fun invoke(snapshot: FolderSnapshot, dropped: List<Path>): VideoDropResult {
-        if (dropped.size != 1) return VideoDropResult.Ambiguous
-        val file = dropped.single()
-        if (!pathPolicy.isDirectChild(snapshot.folder, file)) return VideoDropResult.NotInFolder
-        val name = file.fileName?.toString() ?: return VideoDropResult.NotInFolder
-        val item = snapshot.items.firstOrNull { it.fileName == name } ?: return VideoDropResult.NotAVideo
-        return if (item.kind == MediaKind.VIDEO) VideoDropResult.Selected(item) else VideoDropResult.NotAVideo
-    }
 }
 
 /** Esito di un rilascio sulla testata: una sola cartella cambia contesto. */

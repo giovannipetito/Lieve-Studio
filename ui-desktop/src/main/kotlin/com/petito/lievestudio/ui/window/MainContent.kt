@@ -116,8 +116,8 @@ fun MainContent(
                             Tab.COMPRESS -> CompressScreen(compress)
                             Tab.DATES -> DatesScreen(dates)
                         }
-                        // Avanzamento nello spazio sotto la zona di rilascio, senza spostare il contenuto.
-                        state.activeOperation?.localized()?.let { operation ->
+                        // Avanzamento nello spazio sotto la zona di rilascio, senza spostare il contenuto. Comprimi ha già il suo in basso.
+                        state.activeOperation?.takeIf { state.tab != Tab.COMPRESS }?.localized()?.let { operation ->
                             LinearProgressIndicator(Modifier.padding(top = 2.dp).fillMaxWidth().height(2.dp).semantics { contentDescription = operation })
                         }
                     }

@@ -94,7 +94,8 @@ private const val ROW_SHIFT_MS = 160
 fun NumberingScreen(controller: NumberingController) {
     val state by controller.state.collectAsState()
     TabScaffold(
-        leading = {
+        leading = { OrderControls(state, controller) },
+        trailing = {
             if (state.loadingOrder) {
                 Text(
                     Res.string.rename_reading_capture_dates.localized(),
@@ -104,7 +105,7 @@ fun NumberingScreen(controller: NumberingController) {
                 )
             }
         },
-        trailing = { OrderControls(state, controller) },
+        notices = { state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING) } },
         status = {
             if (state.hasFolder && (state.running || state.status.isNotBlank())) {
                 val kind = when (state.statusKind) {
@@ -122,7 +123,6 @@ fun NumberingScreen(controller: NumberingController) {
             PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
         },
     ) {
-        state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING) }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!state.hasFolder) {
                 NoFolderHint()

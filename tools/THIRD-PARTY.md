@@ -18,3 +18,15 @@ Lieve Studio esegue questi programmi come processi separati; non sono collegati 
 - Licenza: stessa di Perl (**Artistic License** o **GNU GPL**, a scelta).
 - macOS: distribuzione Perl (`exiftool` + `lib/`) eseguita con `/usr/bin/perl` di sistema.
 - Windows: build ufficiale `exiftool.exe` con `exiftool_files/` (include un runtime Perl).
+
+## jpegli 0.11.2 (cjpegli, djpegli)
+
+- Progetto: libjxl — https://github.com/libjxl/libjxl (versione v0.11.2, l'ultima che include cjpegli).
+- Licenza: **BSD a 3 clausole**. Testi, incluse le librerie collegate (brotli, highway, skcms, libjpeg-turbo,
+  libpng, zlib): cartella `jpegli/`.
+- Windows x64: binari ufficiali. macOS (x86_64, arm64): compilati dallo stesso sorgente con `tools/build-jpegli.sh`.
+
+## oxipng 10.2.1
+
+- Progetto: https://github.com/oxipng/oxipng — binari ufficiali per ogni sistema.
+- Licenza: **MIT**. Testo: cartella `oxipng/`.
