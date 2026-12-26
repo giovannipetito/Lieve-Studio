@@ -115,8 +115,8 @@ fun main(args: Array<String>) {
                 }
                 Menu(Res.string.menu_view.text()[lang], mnemonic = 'V') {
                     Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.NUMBERING)) { controller.selectTab(Tab.NUMBERING) }
-                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.DATES)) { controller.selectTab(Tab.DATES) }
-                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.COMPRESS)) { controller.selectTab(Tab.COMPRESS) }
+                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.COMPRESS)) { controller.selectTab(Tab.COMPRESS) }
+                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.DATES)) { controller.selectTab(Tab.DATES) }
                     Separator()
                     Item(Res.string.settings_theme_light.text()[lang]) { controller.setTheme(ThemePreference.LIGHT) }
                     Item(Res.string.settings_theme_dark.text()[lang]) { controller.setTheme(ThemePreference.DARK) }

@@ -113,8 +113,8 @@ fun MainContent(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (state.tab) {
                             Tab.NUMBERING -> NumberingScreen(numbering)
-                            Tab.DATES -> DatesScreen(dates)
                             Tab.COMPRESS -> CompressScreen(compress)
+                            Tab.DATES -> DatesScreen(dates)
                         }
                         // Avanzamento nello spazio sotto la zona di rilascio, senza spostare il contenuto.
                         state.activeOperation?.localized()?.let { operation ->

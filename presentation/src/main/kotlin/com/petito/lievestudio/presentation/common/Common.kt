@@ -24,8 +24,8 @@ import java.util.concurrent.atomic.AtomicLong
 /** I tre tab fissi, da sinistra (P03). */
 enum class Tab(val label: Localized) {
     NUMBERING(Res.string.tab_rename.text()),
-    DATES(Res.string.tab_dates.text()),
     COMPRESS(Res.string.tab_compress.text()),
+    DATES(Res.string.tab_dates.text()),
 }
 
 enum class MessageKind { INFO, SUCCESS, WARNING, ERROR }
@@ -92,19 +92,19 @@ class MediaDetailsCache(private val readDetails: ReadMediaDetails) {
 }
 
 /**
- * Formattazione con unità decimali coerenti in tutta l'app. Le date restano GG/MM/AAAA in ogni
+ * Formattazione con unità decimali coerenti in tutta l'app. Le date restano AAAA/MM/GG in ogni
  * lingua, perché sono anche il formato di inserimento; cambia solo il separatore decimale.
  */
 object Format {
     private val it = Locale.ITALY
-    val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu", it)
+    val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu/MM/dd", it)
     val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", it)
-    private val dateInput = DateTimeFormatter.ofPattern("d/M/uuuu", it).withResolverStyle(ResolverStyle.STRICT)
+    private val dateInput = DateTimeFormatter.ofPattern("uuuu/M/d", it).withResolverStyle(ResolverStyle.STRICT)
     private val timeInput = DateTimeFormatter.ofPattern("H:mm", it).withResolverStyle(ResolverStyle.STRICT)
 
     fun dateTime(value: LocalDateTime): String = "${value.format(DATE)}  ${value.format(TIME)}"
 
-    /** GG/MM/AAAA con validazione del calendario reale (29 febbraio incluso). */
+    /** AAAA/MM/GG con validazione del calendario reale (29 febbraio incluso). */
     fun parseDate(text: String): ParseResult<LocalDate> {
         val t = text.trim()
         if (t.isEmpty()) return ParseResult.Empty

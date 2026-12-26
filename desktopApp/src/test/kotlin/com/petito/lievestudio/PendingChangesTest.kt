@@ -266,6 +266,20 @@ class PendingChangesTest {
         locked(false)
     }
 
+    /** Date sempre AAAA/MM/GG: scritte, proposte e mostrate; il vecchio GG/MM/AAAA è un errore. */
+    @Test
+    fun datesUseYearMonthDay() = app("1.jpg") {
+        val today = java.time.LocalDate.now()
+        assertEquals("%d/%02d/%02d".format(today.year, today.monthValue, today.dayOfMonth), state.rows[0].input.dateText)
+        dates.setAll(true); dates.updateTime(id(0), "09:00")
+        dates.updateDate(id(0), "2026/2/5")
+        assertEquals("2026/02/05  09:01", state.preview.single().next.it)
+        for (wrong in listOf("05/02/2026", "2026/02/30", "2026/13/01")) {
+            dates.updateDate(id(0), wrong)
+            assertEquals(true, state.rows[0].dateError, wrong)
+        }
+    }
+
     @Test
     fun failedUpdateStillUnlocksTheTabs() = app("1.jpg", "2.jpg") {
         window.selectTab(Tab.DATES)
@@ -311,18 +325,18 @@ class PendingChangesTest {
             assertEquals("2" to "3", bounds.single())
             dates.addRow(); scene.settle()
             assertTrue(state.rows[1].active)
-            scene.click(Offset(480f, 162f)) // campo "Da" del primo intervallo, bloccato
+            scene.click(Offset(480f, 150f + BAR_GAP)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
-            scene.click(Offset(800f, 48f)) // tab Comprimi
+            scene.click(Offset(480f, 48f)) // tab Comprimi
             assertEquals(Tab.DATES, window.state.value.tab)
             // Solo passaggio del cursore: sotto il tab disattivato compare il suggerimento.
             fun below() = org.jetbrains.skia.Bitmap.makeFromImage(scene.render(System.nanoTime())).let { b ->
-                (72..90).flatMap { y -> (540..780 step 2).map { x -> b.getColor(x * 2, y * 2) } }
+                (72..90).flatMap { y -> (490..740 step 2).map { x -> b.getColor(x * 2, y * 2) } }
             }
             scene.sendPointerEvent(PointerEventType.Move, Offset(300f, 700f) * 2f); scene.settle()
             val before = below()
-            scene.sendPointerEvent(PointerEventType.Move, Offset(800f, 48f) * 2f)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(480f, 48f) * 2f)
             repeat(30) { scene.settle(1) }
             snap("28-tab-bloccato")
             assertTrue(before != below(), "suggerimento visibile")
@@ -330,7 +344,7 @@ class PendingChangesTest {
             waitUntil { !state.pending }
             assertEquals(listOf("" to ""), bounds)
             locked(false)
-            scene.settle(); scene.click(Offset(800f, 48f))
+            scene.settle(); scene.click(Offset(480f, 48f))
             waitUntil { window.state.value.tab == Tab.COMPRESS }
             assertEquals(Tab.COMPRESS, window.state.value.tab)
         } finally {
@@ -345,7 +359,7 @@ class PendingChangesTest {
     }
 
     private companion object {
-        val CHECK_FIRST = Offset(904f, 275f)
+        val CHECK_FIRST = Offset(904f, 263f + BAR_GAP)
         val DISCARD = Offset(752f, 736f)
         val OPEN_FOLDER get() = Offset(350f, 102f)
         const val ROW = 45f

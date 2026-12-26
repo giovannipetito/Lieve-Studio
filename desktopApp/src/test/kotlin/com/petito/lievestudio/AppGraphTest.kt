@@ -137,7 +137,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 241f // centro della prima riga, senza avvisi sopra la tabella
+            val first = 229f + BAR_GAP // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -201,7 +201,7 @@ class AppGraphTest {
                     LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Fascia centrale dell'area del tab, dove compare solo l'invito.
-                val middle = (188 + height - 50) / 2
+                val middle = (176 + BAR_GAP.toInt() + height - 50) / 2
                 fun hint(tab: Tab): List<Int> {
                     window.selectTab(tab); scene.settle(12)
                     val image = scene.render(System.nanoTime())
@@ -331,7 +331,7 @@ class AppGraphTest {
                 close()
             }
             scene(760, 560).apply {
-                settle(); click(Offset(185f, 162f)); snap("22-min-seleziona-ora")
+                settle(); click(Offset(185f, 150f + BAR_GAP)); snap("22-min-seleziona-ora")
                 close()
             }
         } finally {
@@ -488,11 +488,11 @@ class AppGraphTest {
         waitUntil { dates.state.value.editable && !dates.state.value.metadataLoading }
         val ranges = {
             val id = dates.state.value.rows.first().input.id
-            dates.updateDate(id, "20/08/2026"); dates.updateTime(id, "09:00")
+            dates.updateDate(id, "2026/08/20"); dates.updateTime(id, "09:00")
             dates.updateFrom(id, "1"); dates.updateTo(id, "3")
             dates.addRow()
             val id2 = dates.state.value.rows.last().input.id
-            dates.updateDate(id2, "21/08/2026"); dates.updateTime(id2, "10:00")
+            dates.updateDate(id2, "2026/08/21"); dates.updateTime(id2, "10:00")
             dates.updateTo(id2, "5")
         }
         shot("02-date-iniziale", false, Tab.DATES)
@@ -541,12 +541,12 @@ class AppGraphTest {
             kotlin.test.assertTrue("IMG_1482.AAE" in names)
             kotlin.test.assertTrue(names.none { it.startsWith(".lieve-") })
 
-            // 2. Date: ALL dal 20/08/2026 09:00, un minuto per numero.
+            // 2. Date: ALL dal 2026/08/20 09:00, un minuto per numero.
             window.selectTab(Tab.DATES)
             waitUntil { dates.state.value.hasFolder && !dates.state.value.metadataLoading }
             dates.setAll(true)
             val id = dates.state.value.rows.first().input.id
-            dates.updateDate(id, "20/08/2026"); dates.updateTime(id, "09:00")
+            dates.updateDate(id, "2026/08/20"); dates.updateTime(id, "09:00")
             waitUntil { dates.state.value.canApply }
             dates.requestApply(); dates.confirmApply()
             waitUntil(120_000) { dates.state.value.result != null }
@@ -612,11 +612,14 @@ class AppGraphTest {
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
         /** Icona dell'orologio nella prima riga di Date e orari. */
-        val CLOCK_ICON = Offset(235f, 162f)
+        val CLOCK_ICON = Offset(235f, 150f + BAR_GAP)
     }
 }
 
 internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render(System.nanoTime()); Thread.sleep(40) }
+
+/** Distanza tra la zona di rilascio e i controlli: le posizioni dei clic la seguono se cambia nel tema. */
+internal val BAR_GAP = com.petito.lievestudio.ui.theme.LieveDimens.folderBarGap.value
 
 /** Clic del mouse in coordinate dp della finestra. */
 internal fun ImageComposeScene.click(at: Offset) {

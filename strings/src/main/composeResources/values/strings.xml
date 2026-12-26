@@ -160,7 +160,7 @@
     <string name="dates_range_no_match">L'intervallo %1$s non corrisponde a nessun file.</string>
     <string name="dates_error_skipped_hour">Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario.</string>
     <string name="dates_error_repeated_hour">Un orario cade nell'ora ripetuta per il ritorno all'ora solare: scegli quale offset usare.</string>
-    <string name="dates_error_invalid_date">Data non valida: usa GG/MM/AAAA.</string>
+    <string name="dates_error_invalid_date">Data non valida: usa AAAA/MM/GG.</string>
     <string name="dates_error_invalid_time">Ora non valida: usa HH:mm (24 ore).</string>
     <string name="dates_error_invalid_bounds">Gli estremi devono essere numeri interi non negativi.</string>
     <string name="dates_error_bounds_order">Da deve essere minore o uguale ad A.</string>
@@ -200,7 +200,7 @@
     <string name="dates_range_activate">Modifica intervallo %1$s</string>
     <string name="dates_field_date_range">Data, intervallo %1$s</string>
     <string name="dates_pick_date">Seleziona data</string>
-    <string name="dates_date_placeholder">GG/MM/AAAA</string>
+    <string name="dates_date_placeholder">AAAA/MM/GG</string>
     <string name="dates_field_time_range">Ora, intervallo %1$s</string>
     <string name="dates_pick_time">Seleziona ora</string>
     <string name="dates_field_from_range">Da, intervallo %1$s</string>

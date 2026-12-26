@@ -160,7 +160,7 @@
     <string name="dates_range_no_match">Range %1$s does not match any file.</string>
     <string name="dates_error_skipped_hour">A time falls in the hour skipped when daylight saving time starts. Choose another time.</string>
     <string name="dates_error_repeated_hour">A time falls in the hour repeated when daylight saving time ends: choose which offset to use.</string>
-    <string name="dates_error_invalid_date">Invalid date: use DD/MM/YYYY.</string>
+    <string name="dates_error_invalid_date">Invalid date: use YYYY/MM/DD.</string>
     <string name="dates_error_invalid_time">Invalid time: use HH:mm (24-hour).</string>
     <string name="dates_error_invalid_bounds">Range limits must be non-negative whole numbers.</string>
     <string name="dates_error_bounds_order">From must be less than or equal to To.</string>
@@ -200,7 +200,7 @@
     <string name="dates_range_activate">Edit range %1$s</string>
     <string name="dates_field_date_range">Date, range %1$s</string>
     <string name="dates_pick_date">Select date</string>
-    <string name="dates_date_placeholder">DD/MM/YYYY</string>
+    <string name="dates_date_placeholder">YYYY/MM/DD</string>
     <string name="dates_field_time_range">Time, range %1$s</string>
     <string name="dates_pick_time">Select time</string>
     <string name="dates_field_from_range">From, range %1$s</string>
