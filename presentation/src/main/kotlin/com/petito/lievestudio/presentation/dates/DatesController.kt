@@ -33,10 +33,8 @@ import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
-import com.petito.lievestudio.presentation.common.Navigation
 import com.petito.lievestudio.presentation.common.ParseResult
 import com.petito.lievestudio.presentation.common.SafeCanceller
-import com.petito.lievestudio.presentation.common.Tab
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -152,7 +150,6 @@ class DatesController(
     private val details: MediaDetailsCache,
     private val coordinator: OperationCoordinator,
     private val clipboard: ClipboardPort,
-    private val navigation: Navigation,
     private val messages: MessageCenter,
     dispatchers: AppDispatchers,
     private val today: () -> LocalDate = { LocalDate.now() },
@@ -347,8 +344,6 @@ class DatesController(
         recompute()
     }
 
-    fun goToNumbering() = navigation.select(Tab.NUMBERING)
-
     private fun edit(id: Long, change: (DateRowInput) -> DateRowInput) {
         if (!editable || id != (if (allMode) rows.first().id else activeId)) return
         rows = rows.map { if (it.id == id) change(it) else it }
@@ -476,9 +471,9 @@ class DatesController(
                 currentSource = meta?.captureSource,
                 fileModified = meta?.fileModifyDate,
                 next = raw(a?.target?.let { Format.dateTime(it) } ?: "—"),
-                warning = a?.let(::warningOf) ?: rejected[item.id]?.let {
-                    if (it.reason == DateExclusionReason.NOT_NUMERIC) Res.string.dates_warning_non_numeric_name.text() else Res.string.dates_warning_number_out_of_range.text()
-                },
+                // I nomi non numerici sono già spiegati dall'avviso sopra la tabella.
+                warning = a?.let(::warningOf) ?: rejected[item.id]?.takeIf { it.reason != DateExclusionReason.NOT_NUMERIC }
+                    ?.let { Res.string.dates_warning_number_out_of_range.text() },
                 blocking = a?.blocking ?: (item.id in rejected),
                 // Conta solo l'intervallo: una data incompleta non toglie la selezione.
                 checked = number != null && (allMode || selected.any { number in it }),

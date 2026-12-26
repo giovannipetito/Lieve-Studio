@@ -74,7 +74,6 @@
     <string name="folder_description">Folder %1$s, %2$s</string>
     <string name="folder_open">Open folder</string>
     <string name="folder_open_error">Could not open the folder.</string>
-    <string name="folder_drop_here">Drop a folder here</string>
     <string name="folder_browse">Browse…</string>
 
     <!-- Rinominare: ordine di partenza -->
@@ -161,7 +160,6 @@
     <string name="dates_warning_offset_to_choose">to be chosen</string>
     <string name="dates_warning_repeated_hour">Repeated hour: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Duplicate number</string>
-    <string name="dates_warning_non_numeric_name">Non-numeric name</string>
     <string name="dates_warning_number_out_of_range">Number out of range</string>
     <string name="dates_preview_reading">Reading…</string>
     <string name="dates_confirm_all_files">All files · %1$s %2$s</string>
@@ -197,7 +195,6 @@
     <string name="dates_field_from_range">From, range %1$s</string>
     <string name="dates_field_to_range">To, range %1$s</string>
     <string name="dates_range_remove">Remove range %1$s</string>
-    <string name="dates_go_to_rename">Go to Rename</string>
     <string name="dates_repeated_hour">Repeated hour:</string>
     <string name="dates_repeated_hour_first">First (daylight time)</string>
     <string name="dates_repeated_hour_first_description">Use the first occurrence, daylight time</string>

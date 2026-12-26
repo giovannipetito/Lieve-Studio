@@ -74,7 +74,6 @@
     <string name="folder_description">Cartella %1$s, %2$s</string>
     <string name="folder_open">Apri cartella</string>
     <string name="folder_open_error">Impossibile aprire la cartella.</string>
-    <string name="folder_drop_here">Trascina qui una cartella</string>
     <string name="folder_browse">Sfoglia…</string>
 
     <!-- Rinominare: ordine di partenza -->
@@ -161,7 +160,6 @@
     <string name="dates_warning_offset_to_choose">da scegliere</string>
     <string name="dates_warning_repeated_hour">Ora ripetuta: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Numero duplicato</string>
-    <string name="dates_warning_non_numeric_name">Nome non numerico</string>
     <string name="dates_warning_number_out_of_range">Numero fuori dominio</string>
     <string name="dates_preview_reading">Lettura…</string>
     <string name="dates_confirm_all_files">Tutti i file · %1$s %2$s</string>
@@ -197,7 +195,6 @@
     <string name="dates_field_from_range">Da, intervallo %1$s</string>
     <string name="dates_field_to_range">A, intervallo %1$s</string>
     <string name="dates_range_remove">Rimuovi intervallo %1$s</string>
-    <string name="dates_go_to_rename">Vai a Rinominare</string>
     <string name="dates_repeated_hour">Ora ripetuta:</string>
     <string name="dates_repeated_hour_first">Prima (ora legale)</string>
     <string name="dates_repeated_hour_first_description">Usa la prima occorrenza, ora legale</string>

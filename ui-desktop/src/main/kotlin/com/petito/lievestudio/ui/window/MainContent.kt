@@ -244,13 +244,6 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
             Text(folder.summary.localized(), style = MaterialTheme.typography.bodySmall, color = summaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(LieveDimens.m))
-        Text(
-            Res.string.folder_drop_here.localized(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(LieveDimens.m))
         SecondaryButton(Res.string.folder_browse.localized(), onBrowse)
     }
 }

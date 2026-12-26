@@ -251,15 +251,7 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
 
 @Composable
 private fun Notices(state: DatesUiState, controller: DatesController) {
-    state.blockingText?.localized()?.let { text ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(text, MessageKind.ERROR, Modifier.weight(1f), maxLines = 3)
-            if (state.blocked) {
-                Spacer(Modifier.width(LieveDimens.m))
-                SecondaryButton(Res.string.dates_go_to_rename.localized(), controller::goToNumbering)
-            }
-        }
-    }
+    state.blockingText?.let { StatusLine(it.localized(), MessageKind.ERROR, maxLines = 3) }
     if (state.needsOverlapChoice) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Res.string.dates_repeated_hour.localized(), style = MaterialTheme.typography.bodyMedium)

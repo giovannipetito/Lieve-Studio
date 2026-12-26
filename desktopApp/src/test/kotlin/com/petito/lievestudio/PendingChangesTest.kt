@@ -199,7 +199,7 @@ class PendingChangesTest {
         assertFalse(state.pending || state.editable || state.canAddRange || state.canApply)
         assertEquals("1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.", state.blockingText?.it)
         assertEquals("3_compressed.mov", state.preview.last().fileName)
-        assertEquals("Nome non numerico", state.preview.last().warning?.it)
+        assertEquals(null, state.preview.last().warning)
         assertEquals(4, state.preview.size)
         assertTrue(state.preview.none { it.checkable || it.checked })
         dates.setAll(true); range(0, "1", "2"); click("1.jpg"); dates.stepDate(id(0), 1)
@@ -209,9 +209,6 @@ class PendingChangesTest {
         File(folder, "IMG_9.jpg").writeText("x")
         waitUntil { state.preview.size == 5 }
         assertTrue(state.blockingText!!.it.startsWith("2 file non hanno un nome numerico. Correggi i nomi"))
-        dates.goToNumbering()
-        waitUntil { window.state.value.tab == Tab.NUMBERING }
-        assertEquals(Tab.NUMBERING, window.state.value.tab)
     }
 
     @Test
