@@ -93,8 +93,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-/** Colonne del modulo: le etichette usano gli stessi pesi dei campi, quindi restano allineate. */
+/** Distanza tra i campi del modulo. */
 private val FieldGap = 8.dp
+
+/** Ora, Da e A. La data ha bisogno di più spazio per icona, valore completo e frecce. */
+private val FieldWidth = 100.dp
+private val DateFieldWidth = 140.dp
 /** Dopo "A": "Tutti i file" nella prima riga, "−" nelle altre. */
 private val EndColumn = 104.dp
 
@@ -126,7 +130,7 @@ fun DatesScreen(controller: DatesController) {
                     }
                 }
             }
-            // Fuori dalla colonna: centrato sulla stessa area di Rinomina, senza salti al cambio tab.
+            // Fuori dalla colonna: centrato sulla stessa area di Rinominare, senza salti al cambio tab.
             if (!state.hasFolder) {
                 Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.controlHeight + LieveDimens.addRowHeight + LieveDimens.contentGap)) { NoFolderHint() }
             }
@@ -172,7 +176,7 @@ private fun DatesStatus(state: DatesUiState) {
 
 @Composable
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
-    // 3 dp sono il margine interno per l'evidenziazione: i campi restano alla stessa altezza dei controlli di Rinomina.
+    // 3 dp sono il margine interno per l'evidenziazione: i campi restano alla stessa altezza dei controlli di Rinominare.
     Column(Modifier.padding(top = LieveDimens.folderBarGap - 3.dp)) {
         // Molti intervalli: scorrimento verticale.
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,69 +192,59 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
 private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     val id = row.input.id
     val n = row.index
-    Column {
-        val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.weight(1f).drawBehind {
-                    if (!highlighted) return@drawBehind
-                    val out = 3.dp.toPx()
-                    drawRoundRect(highlight, Offset(-out, -out), Size(size.width - FieldGap.toPx() + 2 * out, size.height + 2 * out), CornerRadius(LieveDimens.radius.toPx()))
-                },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StepperField(
-                        value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
-                        onStep = { controller.stepDate(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_date_range.localized(n), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Res.string.dates_pick_date.localized(),
-                        enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Res.string.dates_date_placeholder.localized(),
-                        modifier = Modifier.weight(1f).padding(end = FieldGap),
-                    )
-                    StepperField(
-                        value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
-                        onStep = { controller.stepTime(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
-                        enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
-                        modifier = Modifier.weight(1f).padding(end = FieldGap),
-                    )
-                    StepperField(
-                        value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
-                        onStep = { controller.stepFrom(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true, placeholder = Res.string.dates_field_from.localized(),
-                        enabled = row.boundsEnabled, isError = row.fromError,
-                        modifier = Modifier.weight(1f).padding(end = FieldGap),
-                    )
-                    StepperField(
-                        value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
-                        onStep = { controller.stepTo(id, it.toLong()) },
-                        accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true, placeholder = Res.string.dates_field_to.localized(),
-                        enabled = row.boundsEnabled, isError = row.toError,
-                        modifier = Modifier.weight(1f).padding(end = FieldGap),
-                    )
-                }
-                // I campi di un intervallo non attivo sono bloccati: un clic in qualsiasi punto lo rende attivo.
-                if (row.activatable) {
-                    Box(
-                        Modifier.matchParentSize().padding(end = FieldGap).clip(RoundedCornerShape(LieveDimens.radiusSmall))
-                            .clickable(onClickLabel = Res.string.dates_range_activate.localized(n), role = Role.Button) { controller.activateRow(id) },
-                    )
-                }
+    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.drawBehind {
+                if (!highlighted) return@drawBehind
+                val out = 3.dp.toPx()
+                drawRoundRect(highlight, Offset(-out, -out), Size(size.width - FieldGap.toPx() + 2 * out, size.height + 2 * out), CornerRadius(LieveDimens.radius.toPx()))
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepperField(
+                    value = row.input.dateText, onValueChange = { controller.updateDate(id, it) },
+                    onStep = { controller.stepDate(id, it.toLong()) },
+                    accessibleLabel = Res.string.dates_field_date_range.localized(n), leadingIcon = LieveIcons.Calendar, onLeadingClick = { onPickDate(id) }, leadingLabel = Res.string.dates_pick_date.localized(),
+                    enabled = row.dateTimeEnabled, isError = row.dateError, placeholder = Res.string.dates_date_placeholder.localized(),
+                    modifier = Modifier.padding(end = FieldGap).width(DateFieldWidth),
+                )
+                StepperField(
+                    value = row.input.timeText, onValueChange = { controller.updateTime(id, it) },
+                    onStep = { controller.stepTime(id, it.toLong()) },
+                    accessibleLabel = Res.string.dates_field_time_range.localized(n), leadingIcon = LieveIcons.Clock, onLeadingClick = { onPickTime(id) }, leadingLabel = Res.string.dates_pick_time.localized(),
+                    enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
+                    modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
+                )
+                StepperField(
+                    value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
+                    onStep = { controller.stepFrom(id, it.toLong()) },
+                    accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true, placeholder = Res.string.dates_field_from.localized(),
+                    enabled = row.boundsEnabled, isError = row.fromError,
+                    modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
+                )
+                StepperField(
+                    value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
+                    onStep = { controller.stepTo(id, it.toLong()) },
+                    accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true, placeholder = Res.string.dates_field_to.localized(),
+                    enabled = row.boundsEnabled, isError = row.toError,
+                    modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
+                )
             }
-            Box(Modifier.width(EndColumn)) {
-                if (row.index == 1) {
-                    AllFilesCheckbox(state.allMode, state.editable, controller::setAll)
-                } else {
-                    SquareIconButton(LieveIcons.Remove, Res.string.dates_range_remove.localized(n), enabled = row.removable) { controller.removeRow(id) }
-                }
+            // I campi di un intervallo non attivo sono bloccati: un clic in qualsiasi punto lo rende attivo.
+            if (row.activatable) {
+                Box(
+                    Modifier.matchParentSize().padding(end = FieldGap).clip(RoundedCornerShape(LieveDimens.radiusSmall))
+                        .clickable(onClickLabel = Res.string.dates_range_activate.localized(n), role = Role.Button) { controller.activateRow(id) },
+                )
             }
         }
-        if (row.messages.isNotEmpty()) {
-            Text(
-                row.messages.map { it.localized() }.joinToString("  ·  "),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp, start = 2.dp),
-            )
+        Box(Modifier.width(EndColumn)) {
+            if (row.index == 1) {
+                AllFilesCheckbox(state.allMode, state.editable, controller::setAll)
+            } else {
+                SquareIconButton(LieveIcons.Remove, Res.string.dates_range_remove.localized(n), enabled = row.removable) { controller.removeRow(id) }
+            }
         }
     }
 }

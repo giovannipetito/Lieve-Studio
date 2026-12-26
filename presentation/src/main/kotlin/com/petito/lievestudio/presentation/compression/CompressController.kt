@@ -82,7 +82,7 @@ data class CompressUiState(
 /** Esito legato al file che lo ha prodotto: se il file cambia, l'esito non vale più. */
 private data class FileResult(val ui: CompressResultUi, val originalBytes: Long, val currentBytes: Long)
 
-/** Comprimi: foto e video selezionati in tabella, uno alla volta; il file compresso sostituisce l'originale. */
+/** Comprimere: foto e video selezionati in tabella, uno alla volta; il file compresso sostituisce l'originale. */
 class CompressController(
     private val session: FolderSession,
     private val compressFiles: CompressFiles,

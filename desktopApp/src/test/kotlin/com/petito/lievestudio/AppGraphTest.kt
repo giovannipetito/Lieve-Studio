@@ -269,7 +269,7 @@ class AppGraphTest {
         }
     }
 
-    /** Cartella con soli file non compatibili: Date e orari lo distingue da un intervallo senza corrispondenze. */
+    /** Cartella con soli file non compatibili: Datare lo distingue da un intervallo senza corrispondenze. */
     @Test
     fun folderWithoutMedia() {
         val documents = java.nio.file.Files.createTempDirectory("lieve-documenti")
@@ -339,7 +339,16 @@ class AppGraphTest {
                 close()
             }
             scene(760, 560).apply {
-                settle(); click(Offset(185f, 150f + BAR_GAP)); snap("22-min-seleziona-ora")
+                settle(); click(CLOCK_ICON); snap("22-min-seleziona-ora")
+                close()
+            }
+            dates.updateDate(id, ""); dates.updateTime(id, "")
+            scene(760, 560).apply {
+                settle(); snap("23-min-campi-vuoti")
+                dates.updateDate(id, "2026/13/01"); dates.updateTime(id, "25:00"); dates.updateFrom(id, "5"); dates.updateTo(id, "2")
+                val row = dates.state.value.rows.first()
+                kotlin.test.assertTrue(row.dateError && row.timeError && row.fromError && row.toError)
+                settle(); snap("24-min-errori")
                 close()
             }
         } finally {
@@ -477,7 +486,7 @@ class AppGraphTest {
         // Dimensione minima della finestra (760 × 560): niente tagli né sovrapposizioni.
         shot("05-min-numera", false, Tab.NUMBERING, 760, 560)
         shot("07-min-comprimi", false, Tab.COMPRESS, 760, 560)
-        // I nomi della cartella di prova non sono numerici: Date e orari è bloccato.
+        // I nomi della cartella di prova non sono numerici: Datare è bloccato.
         shot("25-date-bloccate", false, Tab.DATES)
         assertTrue(dates.state.value.blocked)
         // Stesso stato in inglese: anche avvisi ed esiti già a schermo cambiano lingua.
@@ -519,7 +528,7 @@ class AppGraphTest {
     }
 
     /**
-     * Flusso completo su una copia sacrificabile: Rinomina → Date (ALL) → Comprimi, con strumenti reali.
+     * Flusso completo su una copia sacrificabile: Rinominare → Date (ALL) → Comprimere, con strumenti reali.
      * Attivo solo con -Plieve.fixture=<cartella media> e strumenti di sviluppo configurati.
      */
     @Test
@@ -540,7 +549,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(work))
             waitUntil { window.state.value.folder.status == FolderStatus.READY && numbering.state.value.canRename }
 
-            // 1. Rinomina: 10 media → 1..10, il file AAE resta intatto.
+            // 1. Rinominare: 10 media → 1..10, il file AAE resta intatto.
             numbering.requestRename(); numbering.confirmRename()
             waitUntil(30_000) { !numbering.state.value.running && numbering.state.value.canUndo }
             val names = java.nio.file.Files.list(work).use { s -> s.map { it.fileName.toString() }.toList() }.sorted()
@@ -558,7 +567,9 @@ class AppGraphTest {
             waitUntil { dates.state.value.canApply }
             dates.requestApply(); dates.confirmApply()
             waitUntil(120_000) { dates.state.value.result != null }
-            val result = dates.state.value.result!!
+            val result = dates.state.value.let { s ->
+                checkNotNull(s.result) { "date non aggiornate: running=${s.running} progress=${s.progress} canApply=${s.canApply} confirm=${s.confirm}" }
+            }
             println("Date: ${result.summary.it}\n${result.details.joinToString("\n") { it.it }}")
             val jpg = work.toFile().listFiles()!!.first { it.name.startsWith("3.") }
             val proc = ProcessBuilder("/usr/local/bin/exiftool", "-s3", "-DateTimeOriginal", jpg.absolutePath).start()
@@ -583,7 +594,7 @@ class AppGraphTest {
                 scene.close()
             }
 
-            // 3. Comprimi: una foto e un video insieme, Medium, CRF 26.
+            // 3. Comprimere: una foto e un video insieme, Medium, CRF 26.
             window.selectTab(Tab.COMPRESS)
             val rows = compress.state.value.rows
             val video = rows.first { it.kind == com.petito.lievestudio.domain.model.MediaKind.VIDEO }
@@ -626,8 +637,8 @@ class AppGraphTest {
         /** Centro del campo Lingua nel pannello Impostazioni, con finestra 960 × 760. */
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
-        /** Icona dell'orologio nella prima riga di Date e orari. */
-        val CLOCK_ICON = Offset(235f, 150f + BAR_GAP)
+        /** Icona dell'orologio nella prima riga di Datare. */
+        val CLOCK_ICON = Offset(179f, 150f + BAR_GAP)
     }
 }
 
@@ -636,7 +647,7 @@ internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render
 /** Distanza tra la zona di rilascio e i controlli: le posizioni dei clic la seguono se cambia nel tema. */
 internal val BAR_GAP = com.petito.lievestudio.ui.theme.LieveDimens.folderBarGap.value
 
-/** Spazio sopra le tabelle di Rinomina e Comprimi, pari alla riga del "+" di Date e orari. */
+/** Spazio sopra le tabelle di Rinominare e Comprimere, pari alla riga del "+" di Datare. */
 internal val ADD_ROW = com.petito.lievestudio.ui.theme.LieveDimens.addRowHeight.value
 
 /** Clic del mouse in coordinate dp della finestra. */

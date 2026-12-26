@@ -28,7 +28,7 @@
     <string name="compressed_copy">Compressed copy</string>
     <string name="cancel">Cancel</string>
     <string name="discard_changes">Discard changes</string>
-    <string name="update_files">Update %1$s</string>
+    <string name="update_files">Redate %1$s</string>
     <string name="file">File</string>
     <string name="ok">OK</string>
     <string name="message_close">Close message</string>
@@ -36,7 +36,7 @@
 
     <!-- Tab, menu e impostazioni -->
     <string name="tab_rename">Rename</string>
-    <string name="tab_dates">Dates and times</string>
+    <string name="tab_dates">Redate</string>
     <string name="tab_compress">Compress</string>
     <string name="settings_theme_not_saved">The theme could not be saved. Your choice applies to this session only.</string>
     <string name="settings_language_not_saved">The language could not be saved. Your choice applies to this session only.</string>
@@ -77,7 +77,7 @@
     <string name="folder_drop_here">Drop a folder here</string>
     <string name="folder_browse">Browse…</string>
 
-    <!-- Rinomina: ordine di partenza -->
+    <!-- Rinominare: ordine di partenza -->
     <string name="order_name">Name (A–Z)</string>
     <string name="order_creation_date">Creation date</string>
     <string name="order_modification_date">Modification date</string>
@@ -85,7 +85,7 @@
     <string name="order_manual">Manual</string>
     <string name="order_reverse">Reverse order</string>
 
-    <!-- Rinomina -->
+    <!-- Rinominare -->
     <string name="rename_error_plan_conflicts">The plan contains conflicts.</string>
     <string name="rename_error_file_changed">%1$s has changed. Check the new preview.</string>
     <string name="rename_error_temp_name_exists">The temporary name %1$s already exists.</string>
@@ -135,7 +135,7 @@
     <string name="rename_order_confirm_apply">Apply order</string>
     <string name="rename_order_confirm_keep">Keep my changes</string>
 
-    <!-- Date e orari -->
+    <!-- Datare -->
     <string name="dates_error_invalid_plan">The plan is not valid.</string>
     <string name="dates_file_cancelled">Cancelled before processing</string>
     <string name="dates_log_file_changed">[%1$s] %2$s: file changed after the preview, not processed</string>
@@ -156,11 +156,6 @@
     <string name="dates_range_no_match">Range %1$s does not match any file.</string>
     <string name="dates_error_skipped_hour">A time falls in the hour skipped when daylight saving time starts. Choose another time.</string>
     <string name="dates_error_repeated_hour">A time falls in the hour repeated when daylight saving time ends: choose which offset to use.</string>
-    <string name="dates_error_invalid_date">Invalid date: use YYYY/MM/DD.</string>
-    <string name="dates_error_invalid_time">Invalid time: use HH:mm (24-hour).</string>
-    <string name="dates_error_invalid_bounds">Range limits must be non-negative whole numbers.</string>
-    <string name="dates_error_bounds_order">From must be less than or equal to To.</string>
-    <string name="dates_error_overlapping_ranges">Number %1$s appears in ranges %2$s and %3$s.</string>
     <string name="dates_warning_out_of_range">Date outside the supported range</string>
     <string name="dates_warning_skipped_hour">Non-existent time (daylight saving)</string>
     <string name="dates_warning_offset_to_choose">to be chosen</string>
@@ -216,12 +211,12 @@
     <string name="copy_log">Copy log</string>
     <string name="dates_new_preview">New preview</string>
     <string name="dates_result_all_updated">All planned files were updated and verified.</string>
-    <string name="dates_confirm_title_one">Update 1 original file?</string>
-    <string name="dates_confirm_title_other">Update %1$s original files?</string>
+    <string name="dates_confirm_title_one">Redate 1 original file?</string>
+    <string name="dates_confirm_title_other">Redate %1$s original files?</string>
     <string name="dates_confirm_no_backup">Dates will be changed without making backup copies.</string>
     <string name="dates_confirm_excluded">Excluded: %1$s</string>
 
-    <!-- Comprimi -->
+    <!-- Comprimere -->
     <string name="compress_error_no_video_track">The file has no real video track.</string>
     <string name="compress_error_missing">The file is no longer there.</string>
     <string name="compress_error_changed">The file has changed: select it again.</string>

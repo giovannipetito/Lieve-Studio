@@ -35,9 +35,9 @@
     <string name="selected">Selezionata</string>
 
     <!-- Tab, menu e impostazioni -->
-    <string name="tab_rename">Rinomina</string>
-    <string name="tab_dates">Date e orari</string>
-    <string name="tab_compress">Comprimi</string>
+    <string name="tab_rename">Rinominare</string>
+    <string name="tab_dates">Datare</string>
+    <string name="tab_compress">Comprimere</string>
     <string name="settings_theme_not_saved">Non è stato possibile salvare il tema. La scelta vale per questa sessione.</string>
     <string name="settings_language_not_saved">Non è stato possibile salvare la lingua. La scelta vale per questa sessione.</string>
     <string name="tab_description">%1$s, scorciatoia %2$s</string>
@@ -77,7 +77,7 @@
     <string name="folder_drop_here">Trascina qui una cartella</string>
     <string name="folder_browse">Sfoglia…</string>
 
-    <!-- Rinomina: ordine di partenza -->
+    <!-- Rinominare: ordine di partenza -->
     <string name="order_name">Nome (A–Z)</string>
     <string name="order_creation_date">Data di creazione</string>
     <string name="order_modification_date">Data di modifica</string>
@@ -85,7 +85,7 @@
     <string name="order_manual">Manuale</string>
     <string name="order_reverse">Inverti ordine</string>
 
-    <!-- Rinomina -->
+    <!-- Rinominare -->
     <string name="rename_error_plan_conflicts">Il piano contiene conflitti.</string>
     <string name="rename_error_file_changed">%1$s è cambiato. Controlla la nuova anteprima.</string>
     <string name="rename_error_temp_name_exists">Il nome temporaneo %1$s è già presente.</string>
@@ -135,7 +135,7 @@
     <string name="rename_order_confirm_apply">Applica ordine</string>
     <string name="rename_order_confirm_keep">Mantieni correzioni</string>
 
-    <!-- Date e orari -->
+    <!-- Datare -->
     <string name="dates_error_invalid_plan">Il piano non è valido.</string>
     <string name="dates_file_cancelled">Annullato prima dell'elaborazione</string>
     <string name="dates_log_file_changed">[%1$s] %2$s: file cambiato dopo l'anteprima, non elaborato</string>
@@ -150,17 +150,12 @@
     <string name="dates_filesystem_reduced_precision">Il volume registra la data di modifica con precisione ridotta.</string>
     <string name="dates_filesystem_mismatch">La data di modifica letta non coincide (%1$s).</string>
     <string name="dates_filesystem_error">Impossibile impostare le date del file.</string>
-    <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinomina per modificare date e orari.</string>
-    <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico. Correggi i nomi in Rinomina per modificare date e orari.</string>
+    <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.</string>
+    <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico. Correggi i nomi in Rinominare per modificare date e orari.</string>
     <string name="dates_duplicate_numbers">Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante.</string>
     <string name="dates_range_no_match">L'intervallo %1$s non corrisponde a nessun file.</string>
     <string name="dates_error_skipped_hour">Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario.</string>
     <string name="dates_error_repeated_hour">Un orario cade nell'ora ripetuta per il ritorno all'ora solare: scegli quale offset usare.</string>
-    <string name="dates_error_invalid_date">Data non valida: usa AAAA/MM/GG.</string>
-    <string name="dates_error_invalid_time">Ora non valida: usa HH:mm (24 ore).</string>
-    <string name="dates_error_invalid_bounds">Gli estremi devono essere numeri interi non negativi.</string>
-    <string name="dates_error_bounds_order">Da deve essere minore o uguale ad A.</string>
-    <string name="dates_error_overlapping_ranges">Il numero %1$s appare negli intervalli %2$s e %3$s.</string>
     <string name="dates_warning_out_of_range">Data fuori dal dominio supportato</string>
     <string name="dates_warning_skipped_hour">Ora inesistente (ora legale)</string>
     <string name="dates_warning_offset_to_choose">da scegliere</string>
@@ -202,7 +197,7 @@
     <string name="dates_field_from_range">Da, intervallo %1$s</string>
     <string name="dates_field_to_range">A, intervallo %1$s</string>
     <string name="dates_range_remove">Rimuovi intervallo %1$s</string>
-    <string name="dates_go_to_rename">Vai a Rinomina</string>
+    <string name="dates_go_to_rename">Vai a Rinominare</string>
     <string name="dates_repeated_hour">Ora ripetuta:</string>
     <string name="dates_repeated_hour_first">Prima (ora legale)</string>
     <string name="dates_repeated_hour_first_description">Usa la prima occorrenza, ora legale</string>
@@ -221,7 +216,7 @@
     <string name="dates_confirm_no_backup">Le date verranno modificate senza creare copie di sicurezza.</string>
     <string name="dates_confirm_excluded">Esclusi: %1$s</string>
 
-    <!-- Comprimi -->
+    <!-- Comprimere -->
     <string name="compress_error_no_video_track">Il file non contiene una traccia video reale.</string>
     <string name="compress_error_missing">Il file non è più presente.</string>
     <string name="compress_error_changed">Il file è stato modificato: selezionalo di nuovo.</string>

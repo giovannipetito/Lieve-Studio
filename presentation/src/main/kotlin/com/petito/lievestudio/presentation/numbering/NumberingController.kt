@@ -92,7 +92,7 @@ data class NumberingUiState(
 }
 
 /**
- * Rinomina: sequenza unica 1..N di foto e video. Nessuna scrittura durante l'anteprima; il piano
+ * Rinominare: sequenza unica 1..N di foto e video. Nessuna scrittura durante l'anteprima; il piano
  * si ricalcola a ogni modifica e viene congelato solo alla conferma.
  */
 class NumberingController(

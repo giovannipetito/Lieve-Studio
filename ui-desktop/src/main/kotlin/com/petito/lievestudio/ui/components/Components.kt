@@ -349,7 +349,7 @@ fun StepperField(
                     },
             )
             if (value.isEmpty() && placeholder.isNotEmpty()) {
-                Text(placeholder, color = colors.onSurfaceVariant.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyLarge)
+                Text(placeholder, color = colors.onSurfaceVariant.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             }
         }
         Column(Modifier.width(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

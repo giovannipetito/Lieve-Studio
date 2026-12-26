@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Selezione dei file in Date e orari, blocco per nomi non numerici, blocco dei tab e annullamento. */
+/** Selezione dei file in Datare, blocco per nomi non numerici, blocco dei tab e annullamento. */
 class PendingChangesTest {
     private class App(val folder: File) {
         private val scope = startKoin {
@@ -160,7 +160,7 @@ class PendingChangesTest {
 
         // Sovrapposizione: avviso e conferma sospesa.
         dates.updateTo(id(0), "7")
-        assertTrue(state.rows.all { it.messages.isNotEmpty() })
+        assertTrue(state.rows.all { it.fromError && it.toError })
         assertFalse(state.canApply); assertFalse(state.canAddRange)
         dates.updateTo(id(0), "2")
 
@@ -197,7 +197,7 @@ class PendingChangesTest {
         waitUntil { state.blocked }
         assertEquals(listOf("" to ""), bounds)
         assertFalse(state.pending || state.editable || state.canAddRange || state.canApply)
-        assertEquals("1 file non ha un nome numerico. Correggi il nome in Rinomina per modificare date e orari.", state.blockingText?.it)
+        assertEquals("1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.", state.blockingText?.it)
         assertEquals("3_compressed.mov", state.preview.last().fileName)
         assertEquals("Nome non numerico", state.preview.last().warning?.it)
         assertEquals(4, state.preview.size)
@@ -252,7 +252,7 @@ class PendingChangesTest {
         assertEquals("1" to "2", bounds.single())
     }
 
-    /** "Annulla modifiche" in Rinomina azzera tutto: ordine non salvato e nomi già cambiati. */
+    /** "Annulla modifiche" in Rinominare azzera tutto: ordine non salvato e nomi già cambiati. */
     @Test
     fun discardRestoresNamesAndOrderTogether() = app("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg") {
         assertEquals("", numbering.state.value.status.it)
@@ -326,7 +326,7 @@ class PendingChangesTest {
             assertEquals("2" to "3", bounds.single())
             dates.addRow(); scene.settle()
             assertTrue(state.rows[1].active)
-            scene.click(Offset(480f, 150f + BAR_GAP)) // campo "Da" del primo intervallo, bloccato
+            scene.click(Offset(318f, 150f + BAR_GAP)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
             scene.click(Offset(480f, 48f)) // tab Comprimi

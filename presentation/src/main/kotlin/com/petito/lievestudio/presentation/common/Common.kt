@@ -61,7 +61,7 @@ fun interface SafeCanceller {
 
 /**
  * Metadati letti una volta per revisione della cartella e condivisi tra Rinomina (ordine per
- * data di acquisizione) e Date e orari (anteprima). Le richieste concorrenti attendono la stessa lettura.
+ * data di acquisizione) e Datare (anteprima). Le richieste concorrenti attendono la stessa lettura.
  */
 class MediaDetailsCache(private val readDetails: ReadMediaDetails) {
     private val mutex = Mutex()

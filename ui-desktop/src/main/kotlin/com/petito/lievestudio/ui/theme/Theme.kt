@@ -172,7 +172,7 @@ object LieveDimens {
     val iconStatus = 16.dp
 
     // Tabelle
-    /** Riga del pulsante "+" di Date e orari, con i suoi margini: negli altri tab resta vuota, così le tabelle partono alla stessa altezza. */
+    /** Riga del pulsante "+" di Datare, con i suoi margini: negli altri tab resta vuota, così le tabelle partono alla stessa altezza. */
     val addRowHeight = controlHeight + 6.dp
     val tableHeaderHeight = 30.dp
     val rowHeight = 44.dp

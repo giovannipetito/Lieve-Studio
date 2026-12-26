@@ -45,7 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Comprimi: selezione mista, errori, annullamento e, con gli strumenti reali, metadati e qualità dei pixel. */
+/** Comprimere: selezione mista, errori, annullamento e, con gli strumenti reali, metadati e qualità dei pixel. */
 class CompressTest {
     /** Strumenti finti: il nome del file decide l'esito. */
     private class FakeTools : PhotoCompressor, VideoEncoder, VideoProbePort, MetadataWriter {
@@ -237,7 +237,7 @@ class CompressTest {
         assertEquals(photoBefore, exiftool(*photoTags, jpg.path))
         assertEquals(videoBefore, exiftool(*videoTags, mov.path))
         assertEquals("YCbCr4:4:4 (1 1)", exiftool("-s3", "-YCbCrSubSampling", jpg.path).trim())
-        // Anche "Data di creazione" di Rinomina resta quella dell'originale.
+        // Anche "Data di creazione" di Rinominare resta quella dell'originale.
         val created = Files.readAttributes(jpg.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).creationTime().toMillis()
         assertTrue(created <= CREATED, "creazione: $created")
 

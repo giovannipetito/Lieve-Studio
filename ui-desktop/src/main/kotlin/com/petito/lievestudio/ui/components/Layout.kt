@@ -225,10 +225,10 @@ fun TableFrame(
     }
 }
 
-/** Larghezza dell'ultima colonna: casella di selezione o, in Rinomina, numero. */
+/** Larghezza dell'ultima colonna: casella di selezione o, in Rinominare, numero. */
 val CheckColumnWidth = 40.dp
 
-/** "Tutti i file": stessa casella in Date e orari e in Comprimi. */
+/** "Tutti i file": stessa casella in Datare e in Comprimere. */
 @Composable
 fun AllFilesCheckbox(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(

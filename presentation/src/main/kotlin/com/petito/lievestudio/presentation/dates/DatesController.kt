@@ -63,11 +63,11 @@ data class DateRowInput(
 data class DateRowUi(
     val input: DateRowInput,
     val index: Int,
+    /** Gli errori si vedono solo dal bordo rosso dei campi. */
     val dateError: Boolean,
     val timeError: Boolean,
     val fromError: Boolean,
     val toError: Boolean,
-    val messages: List<Localized>,
     /** Con ALL: solo data e ora della prima riga restano attive. */
     val dateTimeEnabled: Boolean,
     val boundsEnabled: Boolean,
@@ -119,7 +119,7 @@ data class DatesUiState(
     val allMode: Boolean = false,
     val preview: List<DatePreviewRow> = emptyList(),
     val selectedCount: Int = 0,
-    /** Almeno un file senza nome numerico: tutto disattivato finché non si corregge in Rinomina. */
+    /** Almeno un file senza nome numerico: tutto disattivato finché non si corregge in Rinominare. */
     val blocked: Boolean = false,
     /** Il modulo si può compilare: cartella con foto o video, nomi numerici, nessuna scrittura in corso. */
     val editable: Boolean = false,
@@ -142,7 +142,7 @@ data class DatesUiState(
 }
 
 /**
- * Date e orari: data della riga + ora + numero del file in minuti. Il modulo non scrive
+ * Datare: data della riga + ora + numero del file in minuti. Il modulo non scrive
  * file al cambio di un campo; gli stessi calcolatori alimentano anteprima ed esecuzione.
  */
 class DatesController(
@@ -387,7 +387,7 @@ class DatesController(
         if (snap == null) {
             plan = null
             _state.update {
-                it.copy(hasFolder = false, noMedia = false, rows = rowUi(rules, emptyList()), allMode = allMode, preview = emptyList(),
+                it.copy(hasFolder = false, noMedia = false, rows = rowUi(emptyList()), allMode = allMode, preview = emptyList(),
                     blocked = false, editable = false, canAddRange = false, pending = pending, selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null)
             }
             return
@@ -414,7 +414,7 @@ class DatesController(
             it.copy(
                 hasFolder = true,
                 noMedia = snap.items.isEmpty(),
-                rows = rowUi(rules, p.issues),
+                rows = rowUi(p.issues),
                 allMode = allMode,
                 preview = previewRows,
                 selectedCount = previewRows.count { r -> r.checked },
@@ -431,21 +431,12 @@ class DatesController(
         }
     }
 
-    private fun rowUi(rules: List<DateRuleInput>, issues: List<RuleIssue>): List<DateRowUi> {
-        val indexOf = rules.mapIndexed { i, r -> r.id to i + 1 }.toMap()
+    private fun rowUi(issues: List<RuleIssue>): List<DateRowUi> {
         return rows.mapIndexed { i, input ->
             val id = RuleId(input.id)
             val mine = issues.filter { it.ruleId == id }
             fun bad(field: RuleField) = mine.any { (it is RuleIssue.Invalid && it.field == field) }
-            val overlaps = mine.filterIsInstance<RuleIssue.Overlap>()
-            val inverted = mine.any { it is RuleIssue.Inverted }
-            val messages = buildList {
-                if (bad(RuleField.DATE)) add(Res.string.dates_error_invalid_date.text())
-                if (bad(RuleField.TIME)) add(Res.string.dates_error_invalid_time.text())
-                if (bad(RuleField.FROM) || bad(RuleField.TO)) add(Res.string.dates_error_invalid_bounds.text())
-                if (inverted) add(Res.string.dates_error_bounds_order.text())
-                overlaps.forEach { add(Res.string.dates_error_overlapping_ranges.text(it.number, indexOf[it.ruleId], indexOf[it.otherRuleId])) }
-            }
+            val conflict = mine.any { it is RuleIssue.Inverted || it is RuleIssue.Overlap }
             val first = i == 0
             val active = if (allMode) first else input.id == activeId
             DateRowUi(
@@ -453,9 +444,8 @@ class DatesController(
                 index = i + 1,
                 dateError = bad(RuleField.DATE),
                 timeError = bad(RuleField.TIME),
-                fromError = !allMode && (bad(RuleField.FROM) || inverted || overlaps.isNotEmpty()),
-                toError = !allMode && (bad(RuleField.TO) || inverted || overlaps.isNotEmpty()),
-                messages = if (allMode && !first) emptyList() else messages,
+                fromError = !allMode && (bad(RuleField.FROM) || conflict),
+                toError = !allMode && (bad(RuleField.TO) || conflict),
                 dateTimeEnabled = editable && active,
                 boundsEnabled = editable && active && !allMode,
                 removable = editable && !allMode && !first,

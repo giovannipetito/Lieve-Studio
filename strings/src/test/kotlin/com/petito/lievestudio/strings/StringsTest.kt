@@ -61,7 +61,7 @@ class StringsTest {
     @Test
     fun valuesUseTheLanguageOfTheTextAndAreInsertedLiterally() {
         val update = Res.string.update_files.text(Res.string.files_other.text(3))
-        assertEquals("Aggiorna 3 file" to "Update 3 files", update.it to update.en)
+        assertEquals("Aggiorna 3 file" to "Redate 3 files", update.it to update.en)
         // Un nome di file può contenere caratteri speciali o somigliare a un segnaposto.
         assertEquals("Cartella: 100% \$1 %2\$s", Res.string.folder_named.text("100% \$1 %2\$s").it)
     }

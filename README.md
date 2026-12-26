@@ -35,7 +35,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 ## Requisiti
 
 - JDK 17 o successivo (Gradle scarica il toolchain se manca).
-- Per usare Rinomina non serve altro; Date e Comprimi richiedono gli strumenti esterni (sotto).
+- Per usare Rinominare non serve altro; Datare e Comprimere richiedono gli strumenti esterni (sotto).
 
 ## Strumenti esterni (FFmpeg, FFprobe, ExifTool, jpegli, oxipng)
 
