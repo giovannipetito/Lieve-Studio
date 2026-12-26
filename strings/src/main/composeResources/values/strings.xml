@@ -116,13 +116,13 @@
     <string name="rename_reading_capture_dates">Lettura delle date di acquisizione…</string>
     <string name="rename_running">Rinomina in corso…</string>
     <string name="rename_column_number">N.</string>
-    <string name="rename_column_current">Nome attuale</string>
     <string name="rename_column_new">Nuovo nome</string>
     <string name="rename_move_up">Sposta su</string>
     <string name="rename_move_down">Sposta giù</string>
     <string name="rename_row_description">Sposta %1$s: usa le frecce su e giù</string>
     <string name="rename_missing_date">Data mancante</string>
     <string name="rename_name_conflict">Conflitto di nome</string>
+    <string name="rename_files">Rinomina %1$s</string>
     <string name="rename_confirm_title">Rinominare %1$s?</string>
     <string name="rename_confirm_order">Ordine: %1$s</string>
     <string name="rename_confirm_counts">File modificati: %1$s · invariati: %2$s</string>

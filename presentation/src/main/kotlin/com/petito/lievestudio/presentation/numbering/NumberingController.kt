@@ -88,7 +88,7 @@ data class NumberingUiState(
     val undoConfirm: Int? = null,
     val pendingOrder: StartOrder? = null,
 ) {
-    val renameLabel: Localized get() = Res.string.update_files.text(Format.files(changedCount))
+    val renameLabel: Localized get() = Res.string.rename_files.text(Format.files(changedCount))
 }
 
 /**

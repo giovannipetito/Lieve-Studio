@@ -225,7 +225,7 @@ fun TableFrame(
     }
 }
 
-/** Larghezza della colonna con la casella di selezione. */
+/** Larghezza dell'ultima colonna: casella di selezione o, in Rinomina, numero. */
 val CheckColumnWidth = 40.dp
 
 /** "Tutti i file": stessa casella in Date e orari e in Comprimi. */

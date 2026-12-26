@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -68,6 +69,7 @@ import com.petito.lievestudio.presentation.numbering.NumberingUiState
 import com.petito.lievestudio.presentation.numbering.StatusKind
 import com.petito.lievestudio.presentation.numbering.label
 import com.petito.lievestudio.ui.components.ButtonGap
+import com.petito.lievestudio.ui.components.CheckColumnWidth
 import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
@@ -83,9 +85,10 @@ import com.petito.lievestudio.ui.components.TableHeaderCell
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LocalLieveColors
 
-/** Colonne della tabella: numero, nome attuale (con miniatura), nuovo nome. */
-private val NumberWidth = 40.dp
 private val ScrollbarSpace = 8.dp
+
+/** Le prime due colonne delle altre tabelle (1.1 + 1): così "Nuovo nome" è allineato alla loro ultima colonna. */
+private const val FILE_WEIGHT = 2.1f
 
 /** Durata dello spostamento delle righe che fanno posto a quella trascinata. */
 private const val ROW_SHIFT_MS = 160
@@ -177,9 +180,9 @@ private fun NumberingTable(state: NumberingUiState, controller: NumberingControl
     TableFrame(
         modifier = Modifier.fillMaxSize(),
         header = {
-            TableHeaderCell(Res.string.rename_column_number.localized(), Modifier.width(NumberWidth))
-            TableHeaderCell(Res.string.rename_column_current.localized(), Modifier.weight(1.3f))
+            TableHeaderCell(Res.string.file.localized(), Modifier.weight(FILE_WEIGHT))
             TableHeaderCell(Res.string.rename_column_new.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.rename_column_number.localized(), Modifier.width(CheckColumnWidth).wrapContentWidth())
             Spacer(Modifier.width(ScrollbarSpace))
         },
     ) {
@@ -273,11 +276,7 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
             .padding(horizontal = LieveDimens.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            row.position.toString(), Modifier.width(NumberWidth),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-        )
-        Row(Modifier.weight(1.3f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(FILE_WEIGHT), verticalAlignment = Alignment.CenterVertically) {
             MediaThumbnail(row.thumbnailKey, row.path, row.kind, Modifier.size(LieveDimens.thumbWidth, LieveDimens.thumbHeight))
             Spacer(Modifier.width(LieveDimens.m))
             Column(Modifier.weight(1f)) {
@@ -305,6 +304,10 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
             )
             if (row.conflict) Icon(LieveIcons.Error, Res.string.rename_name_conflict.localized(), tint = c.danger, modifier = Modifier.size(LieveDimens.iconSmall))
         }
+        Text(
+            row.position.toString(), Modifier.width(CheckColumnWidth).wrapContentWidth(),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        )
     }
 }
 
@@ -325,7 +328,7 @@ private fun Dialogs(state: NumberingUiState, controller: NumberingController) {
                     )
                 }
             },
-            confirmButton = { PrimaryButton(Res.string.update_files.localized(Format.files(c.changed)), controller::confirmRename) },
+            confirmButton = { PrimaryButton(Res.string.rename_files.localized(Format.files(c.changed)), controller::confirmRename) },
             dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialogs) },
         )
     }

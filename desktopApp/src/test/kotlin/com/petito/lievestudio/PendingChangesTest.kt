@@ -256,7 +256,7 @@ class PendingChangesTest {
     @Test
     fun discardRestoresNamesAndOrderTogether() = app("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg") {
         assertEquals("", numbering.state.value.status.it)
-        assertEquals("Aggiorna 3 file", numbering.state.value.renameLabel.it)
+        assertEquals("Rinomina 3 file", numbering.state.value.renameLabel.it)
         numbering.invert(); numbering.requestRename(); numbering.confirmRename()
         waitUntil { numbering.state.value.status.it.startsWith("Rinominati") && !numbering.state.value.running }
         numbering.invert(); locked(true)

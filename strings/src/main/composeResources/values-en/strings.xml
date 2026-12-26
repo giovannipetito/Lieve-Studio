@@ -116,13 +116,13 @@
     <string name="rename_reading_capture_dates">Reading capture dates…</string>
     <string name="rename_running">Renaming…</string>
     <string name="rename_column_number">No.</string>
-    <string name="rename_column_current">Current name</string>
     <string name="rename_column_new">New name</string>
     <string name="rename_move_up">Move up</string>
     <string name="rename_move_down">Move down</string>
     <string name="rename_row_description">Move %1$s: use the up and down arrows</string>
     <string name="rename_missing_date">Missing date</string>
     <string name="rename_name_conflict">Name conflict</string>
+    <string name="rename_files">Rename %1$s</string>
     <string name="rename_confirm_title">Rename %1$s?</string>
     <string name="rename_confirm_order">Order: %1$s</string>
     <string name="rename_confirm_counts">Files changed: %1$s · unchanged: %2$s</string>
