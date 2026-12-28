@@ -275,7 +275,3 @@ fun EmptyHint(text: String) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
-/** Invito iniziale senza cartella: al centro dell'area del tab, quindi nello stesso punto in ogni tab che lo mostra. */
-@Composable
-fun NoFolderHint() = EmptyHint(Res.string.folder_start_hint.localized())

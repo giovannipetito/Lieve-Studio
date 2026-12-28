@@ -11,7 +11,6 @@ import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.AllFilesCheckbox
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.MediaTable
-import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.OperationStatus
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.SecondaryButton
@@ -37,8 +36,6 @@ fun ConvertScreen(controller: ConvertController) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (state.hasFolder) {
                 MediaTable(state.rows, Res.string.convert_column_current.localized(), Res.string.convert_column_new.localized(), controller::toggleFile)
-            } else {
-                NoFolderHint()
             }
         }
     }

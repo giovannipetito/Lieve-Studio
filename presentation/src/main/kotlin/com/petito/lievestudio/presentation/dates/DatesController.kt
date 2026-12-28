@@ -95,13 +95,7 @@ data class DatePreviewRow(
     val checkable: Boolean,
 )
 
-data class DatesConfirmUi(
-    val folderName: String,
-    val count: Int,
-    val ranges: List<Localized>,
-    val excluded: Int,
-    val revision: Long,
-)
+data class DatesConfirmUi(val count: Int, val revision: Long)
 
 
 data class DatesResultUi(
@@ -297,10 +291,9 @@ class DatesController(
     }
 
     /**
-     * Clic sulla casella di un file: agisce sugli estremi dell'intervallo attivo. Senza selezione parte
-     * da quel numero; poi un numero maggiore di Da sposta A e uno minore sposta Da. L'ultimo file
-     * selezionato si spegne (A passa al file precedente); il numero di Da riduce la selezione a quel
-     * solo file, e un altro clic la svuota.
+     * Clic sulla casella di un file: cambia sempre quella casella, spostando gli estremi dell'intervallo attivo.
+     * Accesa, si spegne: la prima sposta Da al file seguente, le altre spostano A al file precedente (un
+     * intervallo non ha buchi, quindi si spengono anche le successive). Spenta, l'intervallo si allarga fino a lei.
      */
     fun toggleFile(fileId: MediaId) {
         val snap = snapshot ?: return
@@ -313,8 +306,8 @@ class DatesController(
         val (from, to) = when {
             range == null || selected.isEmpty() -> number to number
             selected.size == 1 && number == selected.single() -> null to null
-            number == selected.last() -> range.first to selected[selected.size - 2]
-            number == range.first -> number to number
+            number == selected.first() -> selected[1] to range.last
+            number in range -> range.first to selected.last { it < number }
             number > range.first -> range.first to number
             else -> number to range.last
         }
@@ -505,17 +498,7 @@ class DatesController(
         val p = plan ?: return
         val snap = snapshot ?: return
         if (!editable || !p.canApply) return
-        val ranges = if (allMode) {
-            val r = rows.first()
-            listOf(Res.string.dates_confirm_all_files.text(r.dateText, r.timeText))
-        } else {
-            rows.mapIndexed { i, r -> Res.string.dates_confirm_range.text(i + 1, r.fromText, r.toText, r.dateText, r.timeText) }
-        }
-        _state.update {
-            it.copy(
-                confirm = DatesConfirmUi(snap.folderName, p.assignments.size, ranges, p.exclusions.size, snap.revision),
-            )
-        }
+        _state.update { it.copy(confirm = DatesConfirmUi(p.assignments.size, snap.revision)) }
     }
 
     fun cancelDialog() = _state.update { it.copy(confirm = null) }

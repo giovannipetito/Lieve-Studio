@@ -152,7 +152,8 @@ class CompressController(
             state.copy(
                 hasFolder = snap != null,
                 rows = snap?.items.orEmpty().map { item ->
-                    val result = result(item)
+                    // Durante il lavoro la cartella non è ancora stata riletta: la riga ha la dimensione originale.
+                    val result = result(item) ?: results[item.fileName]?.takeIf { state.running && it.originalBytes == item.sizeBytes }
                     MediaRowUi(
                         id = item.id,
                         fileName = item.fileName.asShown(),

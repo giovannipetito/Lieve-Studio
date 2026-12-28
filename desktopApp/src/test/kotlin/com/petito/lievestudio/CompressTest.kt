@@ -176,6 +176,9 @@ class CompressTest {
         compress.start()
         waitUntil { result("a.jpg") == RowResultUi.Kind.DONE && names.any { it.startsWith(".lieve-") } }
         assertTrue(state.running)
+        // Il risultato di ogni file si vede subito, senza aspettare la fine degli altri.
+        assertEquals("400 B  −60%", row("a.jpg").result.text.it)
+        assertEquals("1 kB", row("a.jpg").current.it)
         compress.toggleFile(row("z.jpg").id) // durante il lavoro la selezione è bloccata
         assertEquals(3, state.selectedCount)
         compress.cancel()
@@ -186,6 +189,10 @@ class CompressTest {
     }
 
     @Test fun discardResetsChoicesAndUnlocksTabs() = app("a.jpg", "clip.mov", override = fake(FakeTools())) {
+        // Ogni clic cambia solo la casella cliccata.
+        toggle("a.jpg", "clip.mov", "a.jpg")
+        assertFalse(row("a.jpg").checked); assertTrue(row("clip.mov").checked)
+        toggle("clip.mov"); assertEquals(0, state.selectedCount)
         assertFalse(state.pending); assertFalse(state.canCompress)
         toggle("a.jpg")
         assertTrue(state.pending); assertFalse(state.allFiles)

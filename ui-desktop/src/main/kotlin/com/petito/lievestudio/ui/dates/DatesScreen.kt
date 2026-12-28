@@ -74,7 +74,6 @@ import com.petito.lievestudio.ui.components.EmptyHint
 import com.petito.lievestudio.ui.components.FileCheckbox
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
-import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.Panel
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.QuietButton
@@ -121,19 +120,11 @@ fun DatesScreen(controller: DatesController) {
             }
         },
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(LieveDimens.contentGap)) {
-                RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
-                Notices(state, controller)
-                if (state.hasFolder) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        if (state.result != null) ResultPanel(state, controller) else PreviewTable(state, controller)
-                    }
-                }
-            }
-            // Fuori dalla colonna: centrato sulla stessa area di Rinominare, senza salti al cambio tab.
-            if (!state.hasFolder) {
-                Box(Modifier.padding(top = LieveDimens.folderBarGap + LieveDimens.controlHeight + LieveDimens.addRowHeight + LieveDimens.contentGap)) { NoFolderHint() }
+        RulesForm(state, controller, onPickDate = { pickerFor = it }, onPickTime = { timePickerFor = it })
+        Notices(state, controller)
+        if (state.hasFolder) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (state.result != null) ResultPanel(state, controller) else PreviewTable(state, controller)
             }
         }
     }
@@ -355,15 +346,8 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
         AlertDialog(
             onDismissRequest = controller::cancelDialog,
             title = { Text(if (c.count == 1) Res.string.dates_confirm_title_one.localized() else Res.string.dates_confirm_title_other.localized(c.count)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Res.string.dates_confirm_no_backup.localized())
-                    Text(Res.string.folder_named.localized(c.folderName))
-                    c.ranges.forEach { Text("• " + it.localized()) }
-                    if (c.excluded > 0) Text(Res.string.dates_confirm_excluded.localized(c.excluded))
-                }
-            },
-            confirmButton = { PrimaryButton(Res.string.update_files.localized(Format.files(c.count)), controller::confirmApply) },
+            text = { Text(Res.string.dates_confirm_no_backup.localized()) },
+            confirmButton = { PrimaryButton(Res.string.dates_confirm_button.localized(), controller::confirmApply) },
             dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialog) },
         )
     }
@@ -384,7 +368,8 @@ private fun DatePickerFor(current: String, onDismiss: () -> Unit, onPicked: (Loc
         },
         dismissButton = { QuietButton(Res.string.cancel.localized(), onDismiss) },
     ) {
-        DatePicker(state = pickerState)
+        // Solo calendario: la data si scrive già nel campo.
+        DatePicker(state = pickerState, showModeToggle = false)
     }
 }
 

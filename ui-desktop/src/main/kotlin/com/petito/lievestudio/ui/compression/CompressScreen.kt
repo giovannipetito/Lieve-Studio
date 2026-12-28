@@ -16,7 +16,6 @@ import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.AllFilesCheckbox
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.LocalLanguage
-import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.SecondaryButton
 import com.petito.lievestudio.ui.components.Segment
@@ -58,8 +57,6 @@ fun CompressScreen(controller: CompressController) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (state.hasFolder) {
                 MediaTable(state.rows, Res.string.compress_column_current.localized(), Res.string.compress_column_new.localized(), controller::toggleFile)
-            } else {
-                NoFolderHint()
             }
         }
     }

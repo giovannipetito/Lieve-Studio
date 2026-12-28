@@ -145,7 +145,7 @@ class AppGraphTest {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 229f + BAR_GAP + ADD_ROW // centro della prima riga, senza avvisi sopra la tabella
+            val first = 213f + BAR_GAP * 2 + ADD_ROW // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -196,7 +196,7 @@ class AppGraphTest {
         }
     }
 
-    /** Senza cartella "Annulla modifiche" è disattivo e muto; l'invito iniziale è nello stesso punto nei due tab. */
+    /** Senza cartella "Annulla modifiche" è disattivo e muto; sotto i controlli ogni tab resta vuoto. */
     @Test
     fun noFolderState() {
         val scope = startTestKoin().createScope<MainWindowScope>("empty")
@@ -208,9 +208,9 @@ class AppGraphTest {
                 val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
                     LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
                 }
-                // Fascia centrale dell'area del tab, dove compare solo l'invito.
-                val middle = (176 + (BAR_GAP + ADD_ROW).toInt() + height - 50) / 2
-                fun hint(tab: Tab): List<Int> {
+                // Dal bordo superiore delle tabelle alla barra dei pulsanti.
+                val area = (160 + BAR_GAP * 2 + ADD_ROW).toInt() * 2 until (height - 50) * 2
+                fun content(tab: Tab): List<Int> {
                     window.selectTab(tab); scene.settle(12)
                     val image = scene.render(System.nanoTime())
                     System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
@@ -218,15 +218,13 @@ class AppGraphTest {
                         File(out, "23-vuoto-$width-$tab.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
                     }
                     val bitmap = org.jetbrains.skia.Bitmap.makeFromImage(image)
-                    return (middle * 2 - 24..middle * 2 + 24).flatMap { y -> (80 until width * 2 - 80).map { x -> bitmap.getColor(x, y) } }
+                    return area.flatMap { y -> (0 until width * 2).map { x -> bitmap.getColor(x, y) } }
                 }
-                val inNumbering = hint(Tab.NUMBERING)
-                assertTrue(inNumbering.distinct().size > 1, "invito visibile")
-                assertEquals(inNumbering, hint(Tab.DATES), "stessa posizione a $width × $height")
+                for (tab in Tab.entries) assertEquals(1, content(tab).distinct().size, "$tab vuoto a $width × $height")
                 scene.close()
             }
             assertEquals(false, numbering.state.value.canUndo)
-            numbering.requestUndo()
+            numbering.undo()
             assertEquals(null, window.state.value.message)
         } finally {
             numbering.close(); dates.close(); window.close()
@@ -248,7 +246,7 @@ class AppGraphTest {
         try {
             window.dropOnHeader(listOf(first))
             waitUntil { names().size == 3 }
-            numbering.requestRename(); numbering.confirmRename()
+            numbering.rename()
             waitUntil { names() == listOf("1.jpg", "2.jpg", "3.jpg") && numbering.state.value.canUndo }
             numbering.move(numbering.state.value.rows[0].id, 2)
             dates.setAll(true)
@@ -259,8 +257,8 @@ class AppGraphTest {
             assertEquals(listOf("IMG_01.jpg", "IMG_02.jpg", "IMG_03.jpg"), names())
             assertEquals(false, numbering.state.value.manualEdits)
             assertEquals(false, dates.state.value.allMode)
-            numbering.requestUndo()
-            assertEquals(null, numbering.state.value.undoConfirm, "nessuna rinomina da annullare nella nuova cartella")
+            numbering.undo()
+            assertEquals(false, numbering.state.value.running, "nessuna rinomina da annullare nella nuova cartella")
             assertTrue(File(first.toFile(), "1.jpg").exists())
         } finally {
             numbering.close(); dates.close(); window.close()
@@ -342,6 +340,10 @@ class AppGraphTest {
                 settle(); click(CLOCK_ICON); snap("22-min-seleziona-ora")
                 close()
             }
+            for ((width, height) in listOf(WIDTH to HEIGHT, 760 to 560)) scene(width, height).apply {
+                settle(); click(CALENDAR_ICON); snap("22-seleziona-data-$width")
+                close()
+            }
             dates.updateDate(id, ""); dates.updateTime(id, "")
             scene(760, 560).apply {
                 settle(); snap("23-min-campi-vuoti")
@@ -376,7 +378,7 @@ class AppGraphTest {
         fun order() = numbering.state.value.rows.map { it.currentName }
         fun onDisk() = folder.toFile().listFiles()!!.associate { it.name to it.readText().take(10) }
         fun idle() { waitUntil { !numbering.state.value.running && window.state.value.activeOperation == null }; Thread.sleep(1_200); scene.settle() }
-        fun rename() { numbering.requestRename(); numbering.confirmRename(); idle() }
+        fun rename() { numbering.rename(); idle() }
         try {
             window.dropOnHeader(listOf(folder))
             waitUntil { order() == names }
@@ -402,8 +404,7 @@ class AppGraphTest {
             assertEquals("IMG_05.jpg", onDisk()["3.jpg"])
             File(folder.toFile(), "3.jpg").appendText(" modificato"); idle()
             scene.click(undoButton)
-            assertEquals(5, numbering.state.value.undoConfirm)
-            numbering.confirmUndo(); idle()
+            idle()
             assertEquals(names.associateWith { it }, onDisk())
             assertEquals(names, order())
             assertEquals(false, numbering.state.value.canUndo)
@@ -411,7 +412,7 @@ class AppGraphTest {
             // Un file eliminato nel frattempo non blocca il ripristino degli altri.
             rename()
             File(folder.toFile(), "2.jpg").delete(); idle()
-            numbering.requestUndo(); numbering.confirmUndo(); idle()
+            numbering.undo(); idle()
             assertEquals((names - "IMG_02.jpg").associateWith { it }, onDisk())
             assertEquals(StatusKind.WARNING, numbering.state.value.statusKind)
 
@@ -419,7 +420,7 @@ class AppGraphTest {
             rename()
             File(folder.toFile(), "IMG_01.jpg").writeText("estraneo"); idle()
             val before = onDisk()
-            numbering.requestUndo(); numbering.confirmUndo(); idle()
+            numbering.undo(); idle()
             assertEquals(before, onDisk())
             assertEquals(StatusKind.ERROR, numbering.state.value.statusKind)
         } finally {
@@ -551,7 +552,7 @@ class AppGraphTest {
             waitUntil { window.state.value.folder.status == FolderStatus.READY && numbering.state.value.canRename }
 
             // 1. Rinominare: 10 media → 1..10, il file AAE resta intatto.
-            numbering.requestRename(); numbering.confirmRename()
+            numbering.rename()
             waitUntil(30_000) { !numbering.state.value.running && numbering.state.value.canUndo }
             val names = java.nio.file.Files.list(work).use { s -> s.map { it.fileName.toString() }.toList() }.sorted()
             println("Dopo Rinomina: $names")
@@ -638,14 +639,16 @@ class AppGraphTest {
         /** Centro del campo Lingua nel pannello Impostazioni, con finestra 960 × 760. */
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
+        val CALENDAR_ICON = Offset(32f, 134f + BAR_GAP * 2)
+
         /** Icona dell'orologio nella prima riga di Datare. */
-        val CLOCK_ICON = Offset(179f, 150f + BAR_GAP)
+        val CLOCK_ICON = Offset(179f, 134f + BAR_GAP * 2)
     }
 }
 
 internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render(System.nanoTime()); Thread.sleep(40) }
 
-/** Distanza tra la zona di rilascio e i controlli: le posizioni dei clic la seguono se cambia nel tema. */
+/** Distanza della zona di rilascio dai tab e dai controlli: le posizioni dei clic la seguono se cambia nel tema. */
 internal val BAR_GAP = com.petito.lievestudio.ui.theme.LieveDimens.folderBarGap.value
 
 /** Spazio sopra le tabelle di Rinominare e Comprimere, pari alla riga del "+" di Datare. */

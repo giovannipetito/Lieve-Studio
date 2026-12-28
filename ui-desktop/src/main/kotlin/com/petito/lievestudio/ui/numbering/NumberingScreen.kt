@@ -1,7 +1,6 @@
 package com.petito.lievestudio.ui.numbering
 
 import com.petito.lievestudio.ui.components.OperationStatus
-import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.animation.core.tween
@@ -72,7 +71,6 @@ import com.petito.lievestudio.presentation.numbering.label
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.CheckColumnWidth
 import com.petito.lievestudio.ui.components.ScrollbarSpace
-import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
 import com.petito.lievestudio.ui.components.MenuItem
@@ -123,17 +121,13 @@ fun NumberingScreen(controller: NumberingController) {
             }
         },
         actions = {
-            SecondaryButton(Res.string.discard_changes.localized(), controller::requestUndo, enabled = state.canUndo && !state.running)
+            SecondaryButton(Res.string.discard_changes.localized(), controller::undo, enabled = state.canUndo && !state.running)
             ButtonGap()
-            PrimaryButton(state.renameLabel.localized(), controller::requestRename, enabled = state.canRename && !state.running)
+            PrimaryButton(state.renameLabel.localized(), controller::rename, enabled = state.canRename && !state.running)
         },
     ) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!state.hasFolder) {
-                NoFolderHint()
-            } else {
-                NumberingTable(state, controller)
-            }
+            if (state.hasFolder) NumberingTable(state, controller)
         }
     }
     Dialogs(state, controller)
@@ -315,36 +309,6 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Dialogs(state: NumberingUiState, controller: NumberingController) {
-    state.confirm?.let { c ->
-        AlertDialog(
-            onDismissRequest = controller::cancelDialogs,
-            title = { Text(Res.string.rename_confirm_title.localized(Format.files(c.changed))) },
-            text = {
-                Column {
-                    Text(Res.string.folder_named.localized(c.folderName))
-                    Text(Res.string.rename_confirm_order.localized(c.orderLabel))
-                    Text(Res.string.rename_confirm_counts.localized(c.changed, c.unchanged))
-                    Spacer(Modifier.height(LieveDimens.s))
-                    Text(
-                        Res.string.rename_confirm_text.localized(),
-                    )
-                }
-            },
-            confirmButton = { PrimaryButton(Res.string.rename_files.localized(Format.files(c.changed)), controller::confirmRename) },
-            dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialogs) },
-        )
-    }
-    state.undoConfirm?.let { n ->
-        AlertDialog(
-            onDismissRequest = controller::cancelDialogs,
-            title = { Text(Res.string.rename_undo_confirm_title.localized()) },
-            text = { Text(
-                    Res.string.rename_undo_confirm_text.localized(Format.files(n)),
-                ) },
-            confirmButton = { PrimaryButton(Res.string.rename_undo_confirm_button.localized(), controller::confirmUndo) },
-            dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialogs) },
-        )
-    }
     state.pendingOrder?.let { order ->
         AlertDialog(
             onDismissRequest = controller::cancelOrderChange,

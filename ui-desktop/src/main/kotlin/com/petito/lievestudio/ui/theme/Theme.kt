@@ -155,7 +155,7 @@ object LieveDimens {
     val tabBarHeight = 36.dp
     val settingsMenuWidth = 264.dp
     val folderBarMinHeight = 52.dp
-    /** Distanza tra la zona di rilascio e i controlli del tab. */
+    /** Distanza della zona di rilascio dai tab sopra e dai controlli sotto. */
     val folderBarGap = 24.dp
     val controlHeight = 28.dp
     val actionBarHeight = 48.dp

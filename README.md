@@ -86,7 +86,7 @@ Tutti i testi per l'utente sono in due file, con le stesse chiavi:
 
 Sono le risorse ufficiali di Compose Multiplatform: l'app legge i testi da questi file e il codice contiene solo
 i riferimenti alle chiavi, quindi in Android Studio funzionano "Find Usages" e "Rename". Nelle schermate si scrive
-`Res.string.cancel.localized()`; altrove `Res.string.folder_named.text(nome)`, che resta un riferimento e si
+`Res.string.cancel.localized()`; altrove `Res.string.compress_files.text(file)`, che resta un riferimento e si
 traduce solo quando viene mostrato. Un valore per `%1$s` si passa come argomento. I test verificano che le due
 lingue abbiano le stesse chiavi e gli stessi parametri.
 

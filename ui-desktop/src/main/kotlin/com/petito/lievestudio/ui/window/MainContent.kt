@@ -206,7 +206,7 @@ private fun FolderBar(folder: FolderUi, hovering: Boolean, onBrowse: () -> Unit,
     val borderColor = if (hovering) MaterialTheme.colorScheme.primary else c.dropZoneBorder
     Row(
         Modifier
-            .padding(start = LieveDimens.screenPadding, end = LieveDimens.screenPadding, top = LieveDimens.l)
+            .padding(start = LieveDimens.screenPadding, end = LieveDimens.screenPadding, top = LieveDimens.folderBarGap)
             .fillMaxWidth()
             .heightIn(min = LieveDimens.folderBarMinHeight)
             .clip(LieveShapes.panel)

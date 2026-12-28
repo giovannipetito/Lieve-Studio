@@ -173,7 +173,7 @@ val presentationModule = module {
         scoped { RecoverInterruptedRename(get(), get(), get()) }
         scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
         scoped { CompressFiles(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-        scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+        scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { ConvertController(get(), get(), get()) }
         scoped { CompressController(get(), get(), get(), get(), get()) }

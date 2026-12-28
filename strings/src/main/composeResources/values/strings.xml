@@ -69,9 +69,7 @@
     <string name="folder_error_missing">La cartella non esiste più.</string>
     <string name="folder_error_not_a_folder">Il percorso non è una cartella.</string>
     <string name="folder_error_unreadable">Cartella non leggibile</string>
-    <string name="folder_start_hint">Trascina una cartella sulla testata o usa Sfoglia… per iniziare.</string>
     <string name="folder_none">Nessuna cartella</string>
-    <string name="folder_named">Cartella: %1$s</string>
     <string name="folder_description">Cartella %1$s, %2$s</string>
     <string name="folder_open">Apri cartella</string>
     <string name="folder_open_error">Impossibile aprire la cartella.</string>
@@ -82,7 +80,6 @@
     <string name="order_creation_date">Data di creazione</string>
     <string name="order_modification_date">Data di modifica</string>
     <string name="order_capture_date">Data di acquisizione</string>
-    <string name="order_manual">Manuale</string>
     <string name="order_reverse">Inverti ordine</string>
 
     <!-- Rinominare -->
@@ -123,13 +120,6 @@
     <string name="rename_missing_date">Data mancante</string>
     <string name="rename_name_conflict">Conflitto di nome</string>
     <string name="rename_files">Rinomina %1$s</string>
-    <string name="rename_confirm_title">Rinominare %1$s?</string>
-    <string name="rename_confirm_order">Ordine: %1$s</string>
-    <string name="rename_confirm_counts">File modificati: %1$s · invariati: %2$s</string>
-    <string name="rename_confirm_text">I contenuti e le estensioni non cambiano. Potrai ripristinare i nomi originali finché non cambi cartella o chiudi l'app.</string>
-    <string name="rename_undo_confirm_title">Annullare la rinomina?</string>
-    <string name="rename_undo_confirm_text">I nomi originali di %1$s verranno ripristinati, insieme all'ordine iniziale. Date, conversioni e compressioni non vengono annullate.</string>
-    <string name="rename_undo_confirm_button">Ripristina nomi</string>
     <string name="rename_order_confirm_title">Applicare l'ordine "%1$s"?</string>
     <string name="rename_order_confirm_text">Le correzioni manuali dell'ordine andranno perse.</string>
     <string name="rename_order_confirm_apply">Applica ordine</string>
@@ -163,8 +153,6 @@
     <string name="dates_warning_duplicate_number">Numero duplicato</string>
     <string name="dates_warning_number_out_of_range">Numero fuori dominio</string>
     <string name="dates_preview_reading">Lettura…</string>
-    <string name="dates_confirm_all_files">Tutti i file · %1$s %2$s</string>
-    <string name="dates_confirm_range">Intervallo %1$s: %2$s–%3$s · %4$s %5$s</string>
     <string name="dates_result_updated_one">1 aggiornato</string>
     <string name="dates_result_updated_other">%1$s aggiornati</string>
     <string name="dates_result_already_correct_one">1 già corretto</string>
@@ -211,7 +199,7 @@
     <string name="dates_confirm_title_one">Aggiornare 1 file originale?</string>
     <string name="dates_confirm_title_other">Aggiornare %1$s file originali?</string>
     <string name="dates_confirm_no_backup">Le date verranno modificate senza creare copie di sicurezza.</string>
-    <string name="dates_confirm_excluded">Esclusi: %1$s</string>
+    <string name="dates_confirm_button">Aggiorna</string>
 
     <!-- Convertire -->
     <string name="convert_column_current">Formato attuale</string>

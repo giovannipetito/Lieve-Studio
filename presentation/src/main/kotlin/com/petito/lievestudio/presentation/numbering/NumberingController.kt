@@ -24,8 +24,6 @@ import com.petito.lievestudio.domain.numbering.RenamePlan
 import com.petito.lievestudio.domain.numbering.StartOrder
 import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
-import com.petito.lievestudio.presentation.common.MessageCenter
-import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,14 +60,6 @@ data class NumberingRowUi(
     val missingSortKey: Boolean,
 )
 
-data class RenameConfirmUi(
-    val folderName: String,
-    val orderLabel: Localized,
-    val changed: Int,
-    val unchanged: Int,
-    val revision: Long,
-)
-
 enum class StatusKind { OK, WARNING, ERROR, INFO }
 
 data class NumberingUiState(
@@ -88,8 +78,6 @@ data class NumberingUiState(
     val canUndo: Boolean = false,
     val running: Boolean = false,
     val progress: ProgressUi? = null,
-    val confirm: RenameConfirmUi? = null,
-    val undoConfirm: Int? = null,
     val pendingOrder: StartOrder? = null,
 ) {
     val renameLabel: Localized get() = Res.string.rename_files.text(Format.files(changedCount))
@@ -97,7 +85,7 @@ data class NumberingUiState(
 
 /**
  * Rinominare: sequenza unica 1..N di foto e video. Nessuna scrittura durante l'anteprima; il piano
- * si ricalcola a ogni modifica e viene congelato solo alla conferma.
+ * si ricalcola a ogni modifica e viene congelato solo all'avvio della rinomina.
  */
 class NumberingController(
     private val session: FolderSession,
@@ -107,7 +95,6 @@ class NumberingController(
     private val history: RenameHistory,
     private val details: MediaDetailsCache,
     private val coordinator: OperationCoordinator,
-    private val messages: MessageCenter,
     dispatchers: AppDispatchers,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
@@ -149,7 +136,7 @@ class NumberingController(
         if (!sameSession) {
             captureDates = emptyMap()
             lastResult = null
-            _state.update { it.copy(order = StartOrder.NAME, manualEdits = false, confirm = null, undoConfirm = null, pendingOrder = null) }
+            _state.update { it.copy(order = StartOrder.NAME, manualEdits = false, pendingOrder = null) }
             ordered = MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
         } else if (resortAfterRename || !_state.value.manualEdits) {
             resortAfterRename = false
@@ -162,12 +149,6 @@ class NumberingController(
             val kept = ordered.filter { it in present }
             val added = MediaOrdering.sort(snap.items.filter { it.id !in kept.toSet() }, _state.value.order, captureDates).map { it.id }
             ordered = kept + added
-        }
-        // Un'anteprima confermata su una revisione superata non è più valida.
-        val confirm = _state.value.confirm
-        if (confirm != null && confirm.revision != snap.revision) {
-            _state.update { it.copy(confirm = null) }
-            messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
         }
         rebuild()
     }
@@ -347,26 +328,11 @@ class NumberingController(
 
     // ------------------------------------------------------------ Rinomina
 
-    fun requestRename() {
+    /** Parte subito, senza conferma: "Annulla modifiche" ripristina i nomi originali. */
+    fun rename() {
         val p = plan ?: return
-        val snap = snapshot ?: return
-        if (!p.canApply) return
-        _state.update {
-            it.copy(confirm = RenameConfirmUi(snap.folderName, if (it.manualEdits) Res.string.order_manual.text() else it.order.label, p.changedCount, p.unchangedCount, snap.revision))
-        }
-    }
-
-    fun cancelDialogs() = _state.update { it.copy(confirm = null, undoConfirm = null, pendingOrder = null) }
-
-    fun confirmRename() {
-        val p = plan ?: return
-        val confirm = _state.value.confirm ?: return
-        if (confirm.revision != p.revision) {
-            _state.update { it.copy(confirm = null) }
-            messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
-            return
-        }
-        _state.update { it.copy(confirm = null, running = true, canRename = false, canUndo = false) }
+        if (!p.canApply || _state.value.running) return
+        _state.update { it.copy(running = true, canRename = false, canUndo = false) }
         scope.launch {
             val outcome = try {
                 resortAfterRename = true
@@ -379,14 +345,13 @@ class NumberingController(
         }
     }
 
-    /** Con file già rinominati chiede conferma; altrimenti ripristina subito l'ordine iniziale. */
-    fun requestUndo() {
-        if (snapshot == null) return
+    /** "Annulla modifiche": con file già rinominati ripristina i nomi originali, altrimenti solo l'ordine iniziale. */
+    fun undo() {
+        if (snapshot == null || _state.value.running) return
         val last = history.last.value
         when {
-            last != null -> _state.update { it.copy(undoConfirm = last.moves.size) }
-            else -> {
-                if (!_pending.value) return
+            last != null -> undoRename(last.moves.size)
+            _pending.value -> {
                 resetOrder()
                 lastResult = Res.string.rename_reset_done.text() to StatusKind.OK
                 rebuild()
@@ -402,12 +367,12 @@ class NumberingController(
         ordered = MediaOrdering.sort(snap.items, StartOrder.NAME).map { it.id }
     }
 
-    fun confirmUndo() {
-        _state.update { it.copy(undoConfirm = null, running = true, canRename = false, canUndo = false) }
+    private fun undoRename(files: Int) {
+        _state.update { it.copy(running = true, canRename = false, canUndo = false) }
         scope.launch {
             val outcome = try {
                 resortAfterRename = true
-                undoRenames(progress(history.last.value?.moves?.size ?: 0))
+                undoRenames(progress(files))
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
                 RenameOutcome.Blocked(Res.string.error_operation_in_progress.text())

@@ -108,8 +108,9 @@ class PendingChangesTest {
     @Test
     fun fieldsFollowTheCheckboxes() = app(*numbers(1..20)) {
         for ((file, expected) in listOf(
-            "2.jpg" to ("2" to "2"), "13.jpg" to ("2" to "13"), "20.jpg" to ("2" to "20"), "7.jpg" to ("2" to "7"),
-            "20.jpg" to ("2" to "20"), "1.jpg" to ("1" to "20"), "1.jpg" to ("1" to "1"), "1.jpg" to ("" to ""),
+            "2.jpg" to ("2" to "2"), "13.jpg" to ("2" to "13"), "20.jpg" to ("2" to "20"), "7.jpg" to ("2" to "6"),
+            "20.jpg" to ("2" to "20"), "1.jpg" to ("1" to "20"), "1.jpg" to ("2" to "20"),
+            "3.jpg" to ("2" to "2"), "2.jpg" to ("" to ""),
         )) {
             click(file)
             assertEquals(expected, bounds.single(), "dopo il clic su $file")
@@ -122,6 +123,19 @@ class PendingChangesTest {
         click("4.jpg"); assertEquals("1" to "3", bounds.single())
         range(0, "1", "2"); click("2.jpg"); assertEquals("1" to "1", bounds.single())
         range(0, "1", "50"); click("20.jpg"); assertEquals("1" to "19", bounds.single())
+    }
+
+    /** Ogni clic cambia proprio la casella cliccata, in qualsiasi intervallo e anche con numeri mancanti. */
+    @Test
+    fun clickAlwaysChangesTheClickedFile() = app("2.jpg", "3.jpg", "5.jpg", "6.jpg") {
+        click("2.jpg"); click("3.jpg"); click("2.jpg")
+        assertEquals(listOf("3.jpg"), checked)
+        for (from in 1..7) for (to in from..7) for (name in listOf("2.jpg", "3.jpg", "5.jpg", "6.jpg")) {
+            range(0, "$from", "$to")
+            val before = name in checked
+            click(name)
+            assertEquals(!before, name in checked, "$name con Da $from e A $to")
+        }
     }
 
     @Test
@@ -154,7 +168,7 @@ class PendingChangesTest {
 
         dates.activateRow(id(0))
         assertEquals(listOf(true, false), state.rows.map { it.active })
-        click("2.jpg")
+        click("3.jpg")
         assertEquals("1" to "2", bounds[0])
         assertFalse(state.preview.first { it.fileName == "7.jpg" }.checkable)
 
@@ -222,7 +236,7 @@ class PendingChangesTest {
         numbering.selectOrder(StartOrder.MODIFICATION_DATE); locked(true)
         numbering.selectOrder(StartOrder.NAME); locked(false)
         numbering.move(numbering.state.value.rows[0].id, 2); locked(true)
-        numbering.requestRename(); numbering.confirmRename()
+        numbering.rename()
         waitUntil { order == listOf("1.jpg", "2.jpg", "3.jpg") && !numbering.state.value.running }
         locked(false)
 
@@ -254,10 +268,10 @@ class PendingChangesTest {
     fun discardRestoresNamesAndOrderTogether() = app("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg") {
         assertEquals("", numbering.state.value.status.it)
         assertEquals("Rinomina 3 file", numbering.state.value.renameLabel.it)
-        numbering.invert(); numbering.requestRename(); numbering.confirmRename()
+        numbering.invert(); numbering.rename()
         waitUntil { numbering.state.value.status.it.startsWith("Rinominati") && !numbering.state.value.running }
         numbering.invert(); locked(true)
-        numbering.requestUndo(); numbering.confirmUndo()
+        numbering.undo()
         waitUntil { order.first() == "IMG_1.jpg" && !numbering.state.value.running }
         assertEquals(listOf("IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg"), order)
         assertEquals("IMG_1.jpg", File(folder, "IMG_1.jpg").readText())
@@ -282,7 +296,13 @@ class PendingChangesTest {
     fun failedUpdateStillUnlocksTheTabs() = app("1.jpg", "2.jpg") {
         window.selectTab(Tab.DATES)
         dates.setAll(true); locked(true)
-        dates.requestApply(); dates.confirmApply()
+        dates.requestApply()
+        System.getProperty("lieve.screenshots")?.let { out ->
+            val scene = scene(); scene.settle()
+            File(out, "41-datare-conferma.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            scene.close()
+        }
+        dates.confirmApply()
         assertTrue(state.running)
         assertFalse(state.editable || state.canAddRange || state.canApply)
         assertTrue(state.rows.none { it.dateTimeEnabled || it.boundsEnabled || it.activatable || it.removable } && state.preview.none { it.checkable })
@@ -338,7 +358,7 @@ class PendingChangesTest {
             assertEquals("2" to "3", bounds.single())
             dates.addRow(); scene.settle()
             assertTrue(state.rows[1].active)
-            scene.click(Offset(318f, 150f + BAR_GAP)) // campo "Da" del primo intervallo, bloccato
+            scene.click(Offset(318f, 134f + BAR_GAP * 2)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
             scene.click(Offset(600f, 48f)) // tab Comprimi
@@ -372,9 +392,9 @@ class PendingChangesTest {
     }
 
     private companion object {
-        val CHECK_FIRST = Offset(904f, 263f + BAR_GAP)
+        val CHECK_FIRST = Offset(904f, 247f + BAR_GAP * 2)
         val DISCARD = Offset(752f, 736f)
-        val OPEN_FOLDER get() = Offset(142f, 102f)
+        val OPEN_FOLDER get() = Offset(142f, 86f + BAR_GAP)
         const val ROW = 45f
     }
 }

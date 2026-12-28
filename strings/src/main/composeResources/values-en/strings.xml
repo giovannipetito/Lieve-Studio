@@ -69,9 +69,7 @@
     <string name="folder_error_missing">The folder no longer exists.</string>
     <string name="folder_error_not_a_folder">The path is not a folder.</string>
     <string name="folder_error_unreadable">Cannot read the folder</string>
-    <string name="folder_start_hint">Drop a folder on the header or use Browse… to start.</string>
     <string name="folder_none">No folder</string>
-    <string name="folder_named">Folder: %1$s</string>
     <string name="folder_description">Folder %1$s, %2$s</string>
     <string name="folder_open">Open folder</string>
     <string name="folder_open_error">Could not open the folder.</string>
@@ -82,7 +80,6 @@
     <string name="order_creation_date">Creation date</string>
     <string name="order_modification_date">Modification date</string>
     <string name="order_capture_date">Capture date</string>
-    <string name="order_manual">Manual</string>
     <string name="order_reverse">Reverse order</string>
 
     <!-- Rinominare -->
@@ -123,13 +120,6 @@
     <string name="rename_missing_date">Missing date</string>
     <string name="rename_name_conflict">Name conflict</string>
     <string name="rename_files">Rename %1$s</string>
-    <string name="rename_confirm_title">Rename %1$s?</string>
-    <string name="rename_confirm_order">Order: %1$s</string>
-    <string name="rename_confirm_counts">Files changed: %1$s · unchanged: %2$s</string>
-    <string name="rename_confirm_text">Contents and extensions do not change. You can restore the original names until you change folder or quit the app.</string>
-    <string name="rename_undo_confirm_title">Undo the rename?</string>
-    <string name="rename_undo_confirm_text">The original names of %1$s will be restored, along with the initial order. Dates, conversions and compressions are not undone.</string>
-    <string name="rename_undo_confirm_button">Restore names</string>
     <string name="rename_order_confirm_title">Apply the order "%1$s"?</string>
     <string name="rename_order_confirm_text">Your manual changes to the order will be lost.</string>
     <string name="rename_order_confirm_apply">Apply order</string>
@@ -163,8 +153,6 @@
     <string name="dates_warning_duplicate_number">Duplicate number</string>
     <string name="dates_warning_number_out_of_range">Number out of range</string>
     <string name="dates_preview_reading">Reading…</string>
-    <string name="dates_confirm_all_files">All files · %1$s %2$s</string>
-    <string name="dates_confirm_range">Range %1$s: %2$s–%3$s · %4$s %5$s</string>
     <string name="dates_result_updated_one">1 updated</string>
     <string name="dates_result_updated_other">%1$s updated</string>
     <string name="dates_result_already_correct_one">1 already correct</string>
@@ -211,7 +199,7 @@
     <string name="dates_confirm_title_one">Redate 1 original file?</string>
     <string name="dates_confirm_title_other">Redate %1$s original files?</string>
     <string name="dates_confirm_no_backup">Dates will be changed without making backup copies.</string>
-    <string name="dates_confirm_excluded">Excluded: %1$s</string>
+    <string name="dates_confirm_button">Redate</string>
 
     <!-- Convertire -->
     <string name="convert_column_current">Current format</string>

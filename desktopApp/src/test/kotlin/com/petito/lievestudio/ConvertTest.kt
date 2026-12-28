@@ -124,6 +124,10 @@ class ConvertTest {
         }
 
     @Test fun onlySelectedFilesAndNameAlreadyTaken() = app("a.heic" to "a", "a.jpg" to "x", "b.heic" to "b", "c.heic" to "c") {
+        // Ogni clic cambia solo la casella cliccata.
+        toggle("a.heic", "b.heic", "a.heic")
+        assertFalse(row("a.heic").checked); assertTrue(row("b.heic").checked)
+        toggle("b.heic"); assertEquals(0, state.selectedCount)
         toggle("a.heic", "b.heic")
         assertFalse(state.allFiles)
         run()
@@ -139,6 +143,8 @@ class ConvertTest {
         assertEquals(0.5f, state.progress!!.fraction)
         snap("30-min-convertire-in-corso")
         toggle("3.heic"); assertEquals(3, state.selectedCount)
+        assertTrue(state.running)
+        assertEquals(RowResultUi.Kind.DONE, state.rows.first { it.fileName == "1.heic" }.result.kind)
         convert.cancel(); idle()
         assertEquals(mapOf("1.jpg" to "jpg di a", "2.mov" to "lento", "3.heic" to "c"), contents)
         assertEquals("Conversione annullata  ·  1 file convertito", state.summary!!.text.it)
@@ -159,20 +165,20 @@ class ConvertTest {
 
     /** Rinominare → Convertire → "Annulla modifiche" in Rinominare: tornano i nomi, con la nuova estensione e senza doppioni. */
     @Test fun undoRenameAfterConversion() = app("a.heic" to "a", "b.mov" to "b", "c.jpg" to "c", "3.png" to "p") {
-        fun rename() { numbering.requestRename(); numbering.confirmRename(); idle() }
+        fun rename() { numbering.rename(); idle() }
         rename()
         assertEquals(mapOf("1.png" to "p", "2.heic" to "a", "3.mov" to "b", "4.jpg" to "c"), contents)
         assertEquals("Rinominati 4 file.", numbering.state.value.status.it); assertEquals(null, numbering.state.value.progress)
         convert.setAll(true); run()
-        numbering.requestUndo(); numbering.confirmUndo(); idle()
+        numbering.undo(); idle()
         assertEquals(mapOf("3.jpg" to "jpg di p", "a.jpg" to "jpg di a", "b.mp4" to "mp4 di b", "c.jpg" to "c"), contents)
     }
 
     @Test fun undoRenameNeverCollides() = app("1.jpg" to "u", "2.jpg" to "d", "3.heic" to "h", "3.jpg" to "j") {
-        numbering.requestRename(); numbering.confirmRename(); idle()
+        numbering.rename(); idle()
         convert.setAll(true); run()
         assertEquals(setOf("1.jpg", "2.jpg", "3.jpg", "4.jpg"), contents.keys)
-        numbering.requestUndo(); numbering.confirmUndo(); idle()
+        numbering.undo(); idle()
         assertEquals(mapOf("1.jpg" to "u", "2.jpg" to "d", "3.jpg" to "j", "3_2.jpg" to "jpg di h"), contents)
     }
 

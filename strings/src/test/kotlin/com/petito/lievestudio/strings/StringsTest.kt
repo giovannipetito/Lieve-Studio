@@ -63,13 +63,13 @@ class StringsTest {
         val update = Res.string.update_files.text(Res.string.files_other.text(3))
         assertEquals("Aggiorna 3 file" to "Redate 3 files", update.it to update.en)
         // Un nome di file può contenere caratteri speciali o somigliare a un segnaposto.
-        assertEquals("Cartella: 100% \$1 %2\$s", Res.string.folder_named.text("100% \$1 %2\$s").it)
+        assertEquals("Comprimi 100% \$1 %2\$s", Res.string.compress_files.text("100% \$1 %2\$s").it)
     }
 
     @Test
     fun percentSpacesAndQuotesAreKept() {
         assertEquals("Compressione 2 di 5  ·  100%.mov", Res.string.compress_running.text(2, 5, "100%.mov").it)
         assertEquals("    attributi filesystem: x", Res.string.dates_log_filesystem.text("x").it)
-        assertEquals("Applicare l'ordine \"Manuale\"?", Res.string.rename_order_confirm_title.text(Res.string.order_manual.text()).it)
+        assertEquals("Applicare l'ordine \"Nome (A–Z)\"?", Res.string.rename_order_confirm_title.text(Res.string.order_name.text()).it)
     }
 }
