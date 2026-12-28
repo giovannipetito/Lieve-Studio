@@ -32,4 +32,4 @@ Requisiti per ogni build:
   `common/licenses/`.
 
 Le build DMG/MSI vanno fatte sul sistema e sulla CPU di destinazione (Compose non fa cross-build).
-Per lo sviluppo, `lieve.devTools=/percorso` in `local.properties` vale solo per `./gradlew :desktopApp:run`.
+Per lo sviluppo, `lieve.devTools=/percorso` in `local.properties` serve solo per gli strumenti che mancano in queste cartelle.

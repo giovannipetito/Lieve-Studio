@@ -1,5 +1,8 @@
 package com.petito.lievestudio.presentation.dates
 
+import com.petito.lievestudio.application.dates.DatesProgress
+import com.petito.lievestudio.presentation.common.ProgressUi
+import com.petito.lievestudio.domain.model.asShown
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.joinLocalized
 import com.petito.lievestudio.domain.text.Localized
@@ -100,7 +103,6 @@ data class DatesConfirmUi(
     val revision: Long,
 )
 
-data class DatesProgressUi(val done: Int, val total: Int, val current: String?)
 
 data class DatesResultUi(
     val summary: Localized,
@@ -133,7 +135,7 @@ data class DatesUiState(
     val confirm: DatesConfirmUi? = null,
     val running: Boolean = false,
     val cancelling: Boolean = false,
-    val progress: DatesProgressUi? = null,
+    val progress: ProgressUi? = null,
     val result: DatesResultUi? = null,
 ) {
     val applyLabel: Localized get() = Res.string.update_files.text(Format.files(selectedCount))
@@ -463,7 +465,7 @@ class DatesController(
             val meta = metadata[snap.pathOf(item)]
             DatePreviewRow(
                 id = item.id,
-                fileName = item.fileName,
+                fileName = item.fileName.asShown(),
                 path = snap.pathOf(item),
                 kind = item.kind,
                 thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
@@ -528,12 +530,12 @@ class DatesController(
             return
         }
         cancelFlag.set(false)
-        _state.update { it.copy(confirm = null, running = true, cancelling = false, result = null, progress = DatesProgressUi(0, p.assignments.size, null)) }
+        _state.update { it.copy(confirm = null, running = true, cancelling = false, result = null, progress = progress(DatesProgress(0, p.assignments.size, null))) }
         recompute() // tutti i controlli si disattivano subito
         runJob = scope.launch {
             val outcome = try {
                 applyDates(p, snap, metadata, cancelFlag) { pr ->
-                    _state.update { it.copy(progress = DatesProgressUi(pr.done, pr.total, pr.currentFile)) }
+                    _state.update { it.copy(progress = progress(pr)) }
                 }
             } catch (e: OperationBusyException) {
                 DatesOutcome(emptyList(), false, Res.string.error_operation_in_progress.text(), Localized.EMPTY)
@@ -543,6 +545,12 @@ class DatesController(
             _state.update { it.copy(running = false, cancelling = false, progress = null, result = resultUi(outcome)) }
             recompute()
         }
+    }
+
+    private fun progress(p: DatesProgress): ProgressUi {
+        val text = Res.string.dates_updating.text((p.done + 1).coerceAtMost(p.total), p.total)
+        val file = p.currentFile?.let { raw("  ·  " + it.asShown()) } ?: Localized.EMPTY
+        return ProgressUi(text + file, if (p.total == 0) 0f else p.done.toFloat() / p.total)
     }
 
     /** Annullamento cooperativo: si conclude il file in corso, poi ci si ferma. */
@@ -587,7 +595,7 @@ class DatesController(
                     DateFileStatus.PARTIAL -> Res.string.dates_status_partial.text()
                     DateFileStatus.NOT_PROCESSED -> Res.string.dates_status_not_processed.text()
                 }
-                raw("${r.fileName}: ") + label + (r.message?.let { raw(" — ") + it } ?: Localized.EMPTY)
+                raw("${r.fileName.asShown()}: ") + label + (r.message?.let { raw(" — ") + it } ?: Localized.EMPTY)
             }
         val kind = when {
             errors > 0 || partial > 0 -> MessageKind.ERROR

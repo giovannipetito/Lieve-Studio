@@ -7,9 +7,11 @@ su una cartella di foto e video:
 
 - **Rinomina** i file con numeri progressivi nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
   con riordino manuale e ripristino dei nomi e dell'ordine originali;
+- **Converte** in JPG le foto HEIC, HEIF e PNG e in MP4 i video MOV e M4V scelti in tabella (originali nel Cestino): i video
+  H.264 e HEVC cambiano contenitore senza ricodificare le immagini;
 - **Comprime** foto e video scelti in tabella: il file compresso prende il nome dell'originale, che va nel Cestino:
   JPEG con jpegli (4:4:4, stessa risoluzione), PNG senza perdita con oxipng, video in HEVC (CRF 26,
-  preset Medium o Slow). Data, posizione e gli altri metadati restano; HEIC e file con un risparmio sotto il 10% non cambiano;
+  preset Medium o Slow). Data, posizione e gli altri metadati restano; HEIC, HEIF e file con un risparmio sotto il 10% non cambiano;
 - **imposta Date e orari** nei metadati (data + ora + numero del file in minuti,
   per intervalli o per tutti i file).
 
@@ -27,7 +29,7 @@ Kotlin/JVM, Compose Multiplatform Desktop, Material 3, Koin, Clean Architecture.
 | `:application` | Porte, casi d'uso, coordinatore delle operazioni, rinomina a due fasi con registro di ripristino |
 | `:infrastructure` | File system NIO, ExifTool, FFmpeg/FFprobe, jpegli/oxipng, registro su disco, miniature, preferenze |
 | `:platform-desktop` | Selettore cartelle, Finder/Esplora file, appunti, cartelle dell'app |
-| `:presentation` | Controller e stato immutabile della finestra e dei tre tab |
+| `:presentation` | Controller e stato immutabile della finestra e dei quattro tab |
 | `:ui-desktop` | Composable, tema chiaro/scuro, token di design (`Theme.kt`), icone e logo |
 | `:desktopApp` | Avvio, grafo Koin, finestra, pacchetti DMG/MSI |
 | `:test-support` | Fake per i test (file system in memoria con errori iniettabili) |
@@ -64,7 +66,7 @@ Dettagli in `desktopApp/resources/README.md`; licenze di terze parti in `tools/T
 
 Avviata dai sorgenti (anche con Compose Hot Reload da Android Studio), l'app trova da sola gli
 strumenti in `desktopApp/resources/<sistema-cpu>/tools`. In alternativa si può indicare una
-cartella in `local.properties` con `lieve.devTools=/percorso` (vale solo per lo sviluppo).
+cartella in `local.properties` con `lieve.devTools=/percorso` (solo in sviluppo, per gli strumenti che mancano nel progetto).
 
 Test end-to-end su una **copia** di una cartella di prova e rendering delle schermate:
 

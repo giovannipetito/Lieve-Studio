@@ -1,5 +1,6 @@
 package com.petito.lievestudio
 
+import com.petito.lievestudio.presentation.conversion.ConvertController
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,13 +66,14 @@ fun main(args: Array<String>) {
     val controller = windowScope.get<WindowController>()
     val numbering = windowScope.get<NumberingController>()
     val dates = windowScope.get<DatesController>()
+    val convert = windowScope.get<ConvertController>()
     val compress = windowScope.get<CompressController>()
     val frameHolder = koin.get<WindowFrameHolder>()
     val loadThumbnail = koin.get<LoadThumbnail>()
     val thumbnails = ThumbnailCache({ path, kind -> loadThumbnail(path, kind, 240) })
 
     fun shutdown() {
-        numbering.close(); dates.close(); compress.close(); controller.close()
+        numbering.close(); dates.close(); convert.close(); compress.close(); controller.close()
         windowScope.close()
         stopKoin()
     }
@@ -114,9 +116,9 @@ fun main(args: Array<String>) {
                     Item(Res.string.menu_open_folder.text()[lang], shortcut = KeyShortcut(Key.O, meta = primary, ctrl = !primary), onClick = controller::browse)
                 }
                 Menu(Res.string.menu_view.text()[lang], mnemonic = 'V') {
-                    Item(Tab.NUMBERING.label[lang], shortcut = KeyShortcut(Key.One, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.NUMBERING)) { controller.selectTab(Tab.NUMBERING) }
-                    Item(Tab.COMPRESS.label[lang], shortcut = KeyShortcut(Key.Two, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.COMPRESS)) { controller.selectTab(Tab.COMPRESS) }
-                    Item(Tab.DATES.label[lang], shortcut = KeyShortcut(Key.Three, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(Tab.DATES)) { controller.selectTab(Tab.DATES) }
+                    Tab.entries.zip(listOf(Key.One, Key.Two, Key.Three, Key.Four)).forEach { (tab, key) ->
+                        Item(tab.label[lang], shortcut = KeyShortcut(key, meta = primary, ctrl = !primary), enabled = ui.tabEnabled(tab)) { controller.selectTab(tab) }
+                    }
                     Separator()
                     Item(Res.string.settings_theme_light.text()[lang]) { controller.setTheme(ThemePreference.LIGHT) }
                     Item(Res.string.settings_theme_dark.text()[lang]) { controller.setTheme(ThemePreference.DARK) }
@@ -133,7 +135,7 @@ fun main(args: Array<String>) {
                 CompositionLocalProvider(LocalThumbnails provides thumbnails) {
                     MainContent(
                         window = controller,
-                        numbering = numbering,
+                        numbering = numbering, convert = convert,
                         dates = dates,
                         compress = compress,
                         leadingInset = 0.dp,

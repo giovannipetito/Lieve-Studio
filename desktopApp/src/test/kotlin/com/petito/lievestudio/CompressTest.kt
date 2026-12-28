@@ -20,7 +20,7 @@ import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.infrastructure.tools.ToolLocator
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.compression.CompressController
-import com.petito.lievestudio.presentation.compression.CompressResultUi
+import com.petito.lievestudio.presentation.common.RowResultUi
 import com.petito.lievestudio.presentation.window.WindowController
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +61,7 @@ class CompressTest {
 
         override suspend fun writeDates(file: Path, value: LocalDateTime) = MetadataWriteResult(0, emptyList(), null, "")
 
-        override suspend fun copyAll(source: Path, target: Path) =
+        override suspend fun copyAll(source: Path, target: Path, upright: Boolean) =
             MetadataWriteResult(0, emptyList(), if (source.fileName.toString().startsWith("senzadati")) raw("metadati non copiati") else null, "")
 
         override suspend fun probe(file: Path) = VideoProbeResult.Ok(VideoProbe(10.0, 1, 1, 0, ""))
@@ -138,14 +138,14 @@ class CompressTest {
             assertEquals(mapOf("a.jpg" to 400L, "b.png" to 400L, "clip.MOV" to 500L), sizes.filterValues { it != 1000L })
             // Nel Cestino solo gli originali sostituiti, interi.
             assertEquals(mapOf("a.jpg" to 1000, "b.png" to 1000, "clip.MOV" to 1000), RecordingShell.trash.mapValues { it.value.size })
-            assertEquals("1 kB", row("a.jpg").size.it) // la dimensione prima della compressione
+            assertEquals("1 kB", row("a.jpg").current.it) // la dimensione prima della compressione
             assertEquals("400 B  −60%", row("a.jpg").result.text.it)
-            assertEquals(CompressResultUi.Kind.DONE, result("clip.MOV"))
+            assertEquals(RowResultUi.Kind.DONE, result("clip.MOV"))
             assertEquals("Già ottimizzato", row("piccola.jpg").result.text.it)
             assertEquals("foto illeggibile", row("rotta.jpg").result.text.it)
             assertEquals("Già ottimizzato", row("piccolo.mp4").result.text.it)
             assertEquals("metadati non copiati", row("senzadati.mov").result.text.it)
-            assertEquals(CompressResultUi.Kind.FAILED, result("rotto.mp4"))
+            assertEquals(RowResultUi.Kind.FAILED, result("rotto.mp4"))
             assertEquals(MessageKind.ERROR, state.summary!!.kind)
             assertEquals("3 file compressi  ·  Risparmiati 1 kB  ·  Già ottimizzati: 2 file  ·  Non riusciti: 3 file", state.summary!!.text.it)
             assertTrue(state.hasLog)
@@ -168,13 +168,13 @@ class CompressTest {
             RecordingShell.trashAvailable = true
         }
         assertEquals(listOf("a.jpg" to 1000L, "a_compressed.jpg" to 400L), names.map { it to File(folder, it).length() })
-        assertEquals(CompressResultUi.Kind.FAILED, result("a.jpg"))
+        assertEquals(RowResultUi.Kind.FAILED, result("a.jpg"))
     }
 
     @Test fun cancelKeepsCompressedFiles() = app("a.jpg", "lenta.jpg", "z.jpg", override = fake(FakeTools())) {
         compress.setAll(true)
         compress.start()
-        waitUntil { result("a.jpg") == CompressResultUi.Kind.DONE && names.any { it.startsWith(".lieve-") } }
+        waitUntil { result("a.jpg") == RowResultUi.Kind.DONE && names.any { it.startsWith(".lieve-") } }
         assertTrue(state.running)
         compress.toggleFile(row("z.jpg").id) // durante il lavoro la selezione è bloccata
         assertEquals(3, state.selectedCount)
@@ -182,7 +182,7 @@ class CompressTest {
         waitUntil { !state.running }
         assertEquals(listOf("a.jpg" to 400L, "lenta.jpg" to 1000L, "z.jpg" to 1000L), names.map { it to File(folder, it).length() })
         assertEquals("Compressione annullata  ·  1 file compresso  ·  Risparmiati 600 B", state.summary!!.text.it)
-        assertEquals(CompressResultUi.Kind.NONE, result("z.jpg"))
+        assertEquals(RowResultUi.Kind.NONE, result("z.jpg"))
     }
 
     @Test fun discardResetsChoicesAndUnlocksTabs() = app("a.jpg", "clip.mov", override = fake(FakeTools())) {
@@ -244,7 +244,7 @@ class CompressTest {
         val after = ImageIO.read(png)
         for (y in 0 until pixels.height) for (x in 0 until pixels.width) assertEquals(pixels.getRGB(x, y), after.getRGB(x, y))
         assertEquals("non è una foto", File(folder, "finta.jpg").readText())
-        assertEquals(CompressResultUi.Kind.FAILED, result("finta.jpg"))
+        assertEquals(RowResultUi.Kind.FAILED, result("finta.jpg"))
         assertTrue(names.none { it.startsWith(".lieve-") })
     }
 

@@ -1,5 +1,6 @@
 package com.petito.lievestudio.presentation.window
 
+import com.petito.lievestudio.domain.model.shownName
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
@@ -57,7 +58,7 @@ data class FolderUi(
 ) {
     val summary: Localized
         get() = when (status) {
-            FolderStatus.NONE -> Res.string.folder_none_selected.text()
+            FolderStatus.NONE -> Res.string.folder_drop_here.text()
             FolderStatus.SCANNING -> Res.string.folder_scanning.text()
             FolderStatus.EMPTY -> Res.string.folder_empty.text()
             FolderStatus.NO_MEDIA -> Res.string.folder_no_media.text() +
@@ -218,7 +219,7 @@ class WindowController(
     /** true se la finestra può chiudersi subito. */
     fun requestClose(): Boolean {
         val op = coordinator.active.value ?: return true
-        val cancellable = op.kind.name == "COMPRESSION" || op.kind.name == "DATES"
+        val cancellable = op.kind.name in setOf("COMPRESSION", "CONVERSION", "DATES")
         _state.update { it.copy(closeRequest = CloseRequest(op.kind.label, cancellable)) }
         return false
     }
@@ -276,10 +277,10 @@ class WindowController(
     private fun folderUi(state: FolderState): FolderUi = when (state) {
         FolderState.None -> FolderUi()
         is FolderState.Scanning -> state.previous?.let { snapshotUi(it).copy(status = FolderStatus.SCANNING) }
-            ?: FolderUi(FolderStatus.SCANNING, state.folder.fileName?.toString(), state.folder.toString())
+            ?: FolderUi(FolderStatus.SCANNING, state.folder.shownName, state.folder.toString())
         is FolderState.Failed -> FolderUi(
             status = FolderStatus.FAILED,
-            name = state.folder.fileName?.toString(),
+            name = state.folder.shownName,
             path = state.folder.toString(),
             problem = when (state.problem) {
                 FolderProblem.PERMISSION_DENIED -> Res.string.folder_error_permission.text()

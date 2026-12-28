@@ -37,6 +37,7 @@
     <!-- Tab, menu e impostazioni -->
     <string name="tab_rename">Rinominare</string>
     <string name="tab_dates">Datare</string>
+    <string name="tab_convert">Convertire</string>
     <string name="tab_compress">Comprimere</string>
     <string name="settings_theme_not_saved">Non è stato possibile salvare il tema. La scelta vale per questa sessione.</string>
     <string name="settings_language_not_saved">Non è stato possibile salvare la lingua. La scelta vale per questa sessione.</string>
@@ -52,7 +53,7 @@
 
     <!-- Cartella -->
     <string name="folder_changed_check_preview">La cartella è cambiata. Controlla la nuova anteprima.</string>
-    <string name="folder_none_selected">Nessuna cartella selezionata</string>
+    <string name="folder_drop_here">Trascina qui una cartella</string>
     <string name="folder_scanning">Analisi della cartella…</string>
     <string name="folder_empty">La cartella è vuota</string>
     <string name="folder_no_media">Nessun formato riconosciuto</string>
@@ -113,7 +114,7 @@
     <string name="rename_done_unchanged_other">%1$s erano già corretti.</string>
     <string name="rename_failed_restored">Rinomina non riuscita (%1$s). Tutti i nomi di partenza sono stati ripristinati.</string>
     <string name="rename_reading_capture_dates">Lettura delle date di acquisizione…</string>
-    <string name="rename_running">Rinomina in corso…</string>
+    <string name="rename_running">Rinomina %1$s di %2$s  ·  %3$s</string>
     <string name="rename_column_number">N.</string>
     <string name="rename_column_new">Nuovo nome</string>
     <string name="rename_move_up">Sposta su</string>
@@ -127,7 +128,7 @@
     <string name="rename_confirm_counts">File modificati: %1$s · invariati: %2$s</string>
     <string name="rename_confirm_text">I contenuti e le estensioni non cambiano. Potrai ripristinare i nomi originali finché non cambi cartella o chiudi l'app.</string>
     <string name="rename_undo_confirm_title">Annullare la rinomina?</string>
-    <string name="rename_undo_confirm_text">I nomi originali di %1$s verranno ripristinati, insieme all'ordine iniziale. Date e compressioni non vengono annullate.</string>
+    <string name="rename_undo_confirm_text">I nomi originali di %1$s verranno ripristinati, insieme all'ordine iniziale. Date, conversioni e compressioni non vengono annullate.</string>
     <string name="rename_undo_confirm_button">Ripristina nomi</string>
     <string name="rename_order_confirm_title">Applicare l'ordine "%1$s"?</string>
     <string name="rename_order_confirm_text">Le correzioni manuali dell'ordine andranno perse.</string>
@@ -181,7 +182,6 @@
     <string name="dates_status_partial">parziale</string>
     <string name="dates_status_not_processed">non elaborato</string>
     <string name="all_files">Tutti i file</string>
-    <string name="dates_stopping">Arresto dopo il file corrente… %1$s di %2$s</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
     <string name="dates_field_from">Da</string>
     <string name="dates_field_to">A</string>
@@ -212,6 +212,17 @@
     <string name="dates_confirm_title_other">Aggiornare %1$s file originali?</string>
     <string name="dates_confirm_no_backup">Le date verranno modificate senza creare copie di sicurezza.</string>
     <string name="dates_confirm_excluded">Esclusi: %1$s</string>
+
+    <!-- Convertire -->
+    <string name="convert_column_current">Formato attuale</string>
+    <string name="convert_column_new">Nuovo formato</string>
+    <string name="convert_not_needed">Già corretto</string>
+    <string name="convert_files">Converti %1$s</string>
+    <string name="convert_running">Conversione %1$s di %2$s  ·  %3$s</string>
+    <string name="convert_cancelled">Conversione annullata</string>
+    <string name="convert_done_one">1 file convertito</string>
+    <string name="convert_done_other">%1$s file convertiti</string>
+    <string name="convert_error_no_trash">Non è possibile spostare l'originale nel Cestino: il file non è cambiato.</string>
 
     <!-- Comprimere -->
     <string name="compress_error_no_video_track">Il file non contiene una traccia video reale.</string>
@@ -244,6 +255,7 @@
     <string name="operation_rename_undo">Annullamento rinomina in corso</string>
     <string name="operation_rename_recovery">Recupero rinomina in corso</string>
     <string name="operation_dates">Aggiornamento date in corso</string>
+    <string name="operation_convert">Conversione in corso</string>
     <string name="operation_compress">Compressione in corso</string>
     <string name="close_title">Operazione in corso</string>
     <string name="close_waiting">Chiusura in attesa del termine sicuro: %1$s…</string>

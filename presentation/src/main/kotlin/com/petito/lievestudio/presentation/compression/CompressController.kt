@@ -1,5 +1,6 @@
 package com.petito.lievestudio.presentation.compression
 
+import com.petito.lievestudio.domain.model.asShown
 import com.petito.lievestudio.application.compression.CompressFiles
 import com.petito.lievestudio.application.compression.CompressionListener
 import com.petito.lievestudio.application.compression.CompressionOutcome
@@ -19,9 +20,13 @@ import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.joinLocalized
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.presentation.common.Format
+import com.petito.lievestudio.presentation.common.MediaRowUi
 import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
+import com.petito.lievestudio.presentation.common.ProgressUi
+import com.petito.lievestudio.presentation.common.RowResultUi
 import com.petito.lievestudio.presentation.common.SafeCanceller
+import com.petito.lievestudio.presentation.common.SummaryUi
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,36 +38,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.nio.file.Path
-
-/** Contenuto della colonna "Nuova dimensione": mai una stima. */
-data class CompressResultUi(val text: Localized, val kind: Kind) {
-    enum class Kind { NONE, NOTE, DONE, FAILED }
-
-    companion object {
-        val NONE = CompressResultUi(raw("—"), Kind.NONE)
-    }
-}
-
-data class CompressRowUi(
-    val id: MediaId,
-    val fileName: String,
-    val path: Path,
-    val kind: MediaKind,
-    val thumbnailKey: String,
-    val size: Localized,
-    val result: CompressResultUi,
-    val checked: Boolean,
-    val checkable: Boolean,
-)
-
-data class CompressProgressUi(val text: Localized, val fraction: Float)
-
-data class CompressSummaryUi(val text: Localized, val kind: MessageKind)
 
 data class CompressUiState(
     val hasFolder: Boolean = false,
-    val rows: List<CompressRowUi> = emptyList(),
+    val rows: List<MediaRowUi> = emptyList(),
     val allFiles: Boolean = false,
     val editable: Boolean = false,
     val preset: CompressionPreset = CompressionPreset.DEFAULT,
@@ -71,8 +50,8 @@ data class CompressUiState(
     val selectedCount: Int = 0,
     val running: Boolean = false,
     val cancelling: Boolean = false,
-    val progress: CompressProgressUi? = null,
-    val summary: CompressSummaryUi? = null,
+    val progress: ProgressUi? = null,
+    val summary: SummaryUi? = null,
     val hasLog: Boolean = false,
 ) {
     val canCompress: Boolean get() = selectedCount > 0 && !running
@@ -80,7 +59,7 @@ data class CompressUiState(
 }
 
 /** Esito legato al file che lo ha prodotto: se il file cambia, l'esito non vale più. */
-private data class FileResult(val ui: CompressResultUi, val originalBytes: Long, val currentBytes: Long)
+private data class FileResult(val ui: RowResultUi, val originalBytes: Long, val currentBytes: Long)
 
 /** Comprimere: foto e video selezionati in tabella, uno alla volta; il file compresso sostituisce l'originale. */
 class CompressController(
@@ -159,7 +138,7 @@ class CompressController(
     private fun result(item: MediaItem): FileResult? = results[item.fileName]?.takeIf { it.currentBytes == item.sizeBytes }
 
     /** Un file appena compresso non si seleziona di nuovo: ogni passaggio in più toglierebbe qualità. */
-    private fun canCompress(item: MediaItem): Boolean = note(item) == null && result(item)?.ui?.kind != CompressResultUi.Kind.DONE
+    private fun canCompress(item: MediaItem): Boolean = note(item) == null && result(item)?.ui?.kind != RowResultUi.Kind.DONE
 
     private fun compressible(): List<MediaItem> = snapshot?.items.orEmpty().filter(::canCompress)
 
@@ -174,14 +153,14 @@ class CompressController(
                 hasFolder = snap != null,
                 rows = snap?.items.orEmpty().map { item ->
                     val result = result(item)
-                    CompressRowUi(
+                    MediaRowUi(
                         id = item.id,
-                        fileName = item.fileName,
+                        fileName = item.fileName.asShown(),
                         path = snap!!.pathOf(item),
                         kind = item.kind,
                         thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
-                        size = Format.bytes(result?.originalBytes ?: item.sizeBytes),
-                        result = note(item)?.let { CompressResultUi(it, CompressResultUi.Kind.NOTE) } ?: result?.ui ?: CompressResultUi.NONE,
+                        current = Format.bytes(result?.originalBytes ?: item.sizeBytes),
+                        result = note(item)?.let { RowResultUi(it, RowResultUi.Kind.NOTE) } ?: result?.ui ?: RowResultUi.NONE,
                         checked = item.id in selected,
                         checkable = canCompress(item) && !state.running,
                     )
@@ -212,9 +191,9 @@ class CompressController(
             private var title: Localized = Localized.EMPTY
 
             override fun onFile(index: Int, item: MediaItem) {
-                title = Res.string.compress_running.text(index + 1, items.size, item.fileName)
+                title = Res.string.compress_running.text(index + 1, items.size, item.fileName.asShown())
                 if (index > 0) log.append("")
-                log.append("[${index + 1}/${items.size}] ${snap.folderName}/${item.fileName}")
+                log.append("[${index + 1}/${items.size}] ${snap.folderName}/${item.fileName.asShown()}")
                 show(0.0, title)
             }
 
@@ -224,7 +203,7 @@ class CompressController(
             }
 
             private fun show(fraction: Double, text: Localized) =
-                _state.update { it.copy(progress = CompressProgressUi(text, ((outcomes.size + fraction) / items.size).toFloat())) }
+                _state.update { it.copy(progress = ProgressUi(text, ((outcomes.size + fraction) / items.size).toFloat())) }
 
             override fun onLog(line: Localized) = log.append(line)
 
@@ -249,8 +228,10 @@ class CompressController(
             } catch (e: OperationBusyException) {
                 busy = true
             }
+            // La cartella è già stata riletta: l'esito si mostra subito sui file nuovi, senza attendere la notifica.
+            session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
             if (snapshot?.sessionId == snap.sessionId) {
-                val summary = if (busy) CompressSummaryUi(Res.string.error_operation_in_progress.text(), MessageKind.WARNING) else summary(outcomes, cancelled)
+                val summary = if (busy) SummaryUi(Res.string.error_operation_in_progress.text(), MessageKind.WARNING) else summary(outcomes, cancelled)
                 _state.update { it.copy(summary = summary, hasLog = !busy) }
             }
             _state.update { it.copy(running = false, cancelling = false, progress = null) }
@@ -259,18 +240,18 @@ class CompressController(
         }
     }
 
-    private fun resultUi(outcome: CompressionOutcome): CompressResultUi = when (outcome) {
-        is CompressionOutcome.Success -> CompressResultUi(
-            Format.bytes(outcome.outputBytes) + "  ${change(outcome.savingsPercent)}", CompressResultUi.Kind.DONE,
+    private fun resultUi(outcome: CompressionOutcome): RowResultUi = when (outcome) {
+        is CompressionOutcome.Success -> RowResultUi(
+            Format.bytes(outcome.outputBytes) + "  ${change(outcome.savingsPercent)}", RowResultUi.Kind.DONE,
         )
-        CompressionOutcome.AlreadyOptimized -> CompressResultUi(Res.string.compress_already_optimized.text(), CompressResultUi.Kind.NOTE)
-        is CompressionOutcome.Failed -> CompressResultUi(outcome.message, CompressResultUi.Kind.FAILED)
+        CompressionOutcome.AlreadyOptimized -> RowResultUi(Res.string.compress_already_optimized.text(), RowResultUi.Kind.NOTE)
+        is CompressionOutcome.Failed -> RowResultUi(outcome.message, RowResultUi.Kind.FAILED)
     }
 
     /** "−63%" quando il file è più piccolo, "+5%" quando è più grande. */
     private fun change(savings: Double): String = if (savings >= 0) "−${Format.percent(savings)}" else "+${Format.percent(-savings)}"
 
-    private fun summary(outcomes: List<CompressionOutcome>, cancelled: Boolean): CompressSummaryUi {
+    private fun summary(outcomes: List<CompressionOutcome>, cancelled: Boolean): SummaryUi {
         val done = outcomes.filterIsInstance<CompressionOutcome.Success>()
         val optimized = outcomes.count { it is CompressionOutcome.AlreadyOptimized }
         val failed = outcomes.count { it is CompressionOutcome.Failed }
@@ -288,7 +269,7 @@ class CompressController(
             cancelled || done.isEmpty() -> MessageKind.INFO
             else -> MessageKind.SUCCESS
         }
-        return CompressSummaryUi(parts.joinLocalized("  ·  "), kind)
+        return SummaryUi(parts.joinLocalized("  ·  "), kind)
     }
 
     fun cancel() {

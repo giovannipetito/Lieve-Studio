@@ -37,6 +37,7 @@
     <!-- Tab, menu e impostazioni -->
     <string name="tab_rename">Rename</string>
     <string name="tab_dates">Redate</string>
+    <string name="tab_convert">Convert</string>
     <string name="tab_compress">Compress</string>
     <string name="settings_theme_not_saved">The theme could not be saved. Your choice applies to this session only.</string>
     <string name="settings_language_not_saved">The language could not be saved. Your choice applies to this session only.</string>
@@ -52,7 +53,7 @@
 
     <!-- Cartella -->
     <string name="folder_changed_check_preview">The folder has changed. Check the new preview.</string>
-    <string name="folder_none_selected">No folder selected</string>
+    <string name="folder_drop_here">Drop a folder here</string>
     <string name="folder_scanning">Scanning folder…</string>
     <string name="folder_empty">The folder is empty</string>
     <string name="folder_no_media">No recognized format</string>
@@ -113,7 +114,7 @@
     <string name="rename_done_unchanged_other">%1$s were already correct.</string>
     <string name="rename_failed_restored">Rename failed (%1$s). All starting names were restored.</string>
     <string name="rename_reading_capture_dates">Reading capture dates…</string>
-    <string name="rename_running">Renaming…</string>
+    <string name="rename_running">Renaming %1$s of %2$s  ·  %3$s</string>
     <string name="rename_column_number">No.</string>
     <string name="rename_column_new">New name</string>
     <string name="rename_move_up">Move up</string>
@@ -127,7 +128,7 @@
     <string name="rename_confirm_counts">Files changed: %1$s · unchanged: %2$s</string>
     <string name="rename_confirm_text">Contents and extensions do not change. You can restore the original names until you change folder or quit the app.</string>
     <string name="rename_undo_confirm_title">Undo the rename?</string>
-    <string name="rename_undo_confirm_text">The original names of %1$s will be restored, along with the initial order. Dates and compressions are not undone.</string>
+    <string name="rename_undo_confirm_text">The original names of %1$s will be restored, along with the initial order. Dates, conversions and compressions are not undone.</string>
     <string name="rename_undo_confirm_button">Restore names</string>
     <string name="rename_order_confirm_title">Apply the order "%1$s"?</string>
     <string name="rename_order_confirm_text">Your manual changes to the order will be lost.</string>
@@ -181,7 +182,6 @@
     <string name="dates_status_partial">partial</string>
     <string name="dates_status_not_processed">not processed</string>
     <string name="all_files">All files</string>
-    <string name="dates_stopping">Stopping after the current file… %1$s of %2$s</string>
     <string name="dates_updating">Updating %1$s of %2$s</string>
     <string name="dates_field_from">From</string>
     <string name="dates_field_to">To</string>
@@ -212,6 +212,17 @@
     <string name="dates_confirm_title_other">Redate %1$s original files?</string>
     <string name="dates_confirm_no_backup">Dates will be changed without making backup copies.</string>
     <string name="dates_confirm_excluded">Excluded: %1$s</string>
+
+    <!-- Convertire -->
+    <string name="convert_column_current">Current format</string>
+    <string name="convert_column_new">New format</string>
+    <string name="convert_not_needed">Already correct</string>
+    <string name="convert_files">Convert %1$s</string>
+    <string name="convert_running">Converting %1$s of %2$s  ·  %3$s</string>
+    <string name="convert_cancelled">Conversion cancelled</string>
+    <string name="convert_done_one">1 file converted</string>
+    <string name="convert_done_other">%1$s files converted</string>
+    <string name="convert_error_no_trash">The original can't be moved to the Trash: the file hasn't changed.</string>
 
     <!-- Comprimere -->
     <string name="compress_error_no_video_track">The file has no real video track.</string>
@@ -244,6 +255,7 @@
     <string name="operation_rename_undo">Undoing rename</string>
     <string name="operation_rename_recovery">Recovering rename</string>
     <string name="operation_dates">Updating dates</string>
+    <string name="operation_convert">Conversion in progress</string>
     <string name="operation_compress">Compression in progress</string>
     <string name="close_title">Operation in progress</string>
     <string name="close_waiting">Waiting to close safely: %1$s…</string>

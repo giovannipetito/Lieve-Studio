@@ -1,5 +1,6 @@
 package com.petito.lievestudio.domain
 
+import com.petito.lievestudio.domain.model.asShown
 import com.petito.lievestudio.domain.compression.CompressionPreset
 import com.petito.lievestudio.domain.compression.CompressionProfile
 import com.petito.lievestudio.domain.compression.OutputNamePolicy
@@ -15,6 +16,7 @@ import com.petito.lievestudio.domain.dates.RuleIssue
 import com.petito.lievestudio.domain.model.MediaId
 import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.model.MediaKind
+import com.petito.lievestudio.domain.model.shownName
 import com.petito.lievestudio.domain.naming.NaturalOrderComparator
 import com.petito.lievestudio.domain.naming.NumericName
 import com.petito.lievestudio.domain.numbering.MediaOrdering
@@ -218,5 +220,10 @@ class CompressionTest {
         val t = ProcessedTimeTracker()
         assertTrue(t.offer(5.0)); assertFalse(t.offer(3.0)); assertFalse(t.offer(Double.NaN)); assertFalse(t.offer(null))
         assertEquals(5.0, t.maxSeconds)
+    }
+
+    @Test fun namesAreShownLikeInFinder() {
+        assertEquals("2025/04/15 Mare", Path.of("/Foto", "2025:04:15 Mare").shownName)
+        assertEquals("15/04 Mare.jpg", "15:04 Mare.jpg".asShown())
     }
 }

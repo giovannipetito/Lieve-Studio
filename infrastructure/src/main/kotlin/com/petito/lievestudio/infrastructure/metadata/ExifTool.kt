@@ -52,12 +52,11 @@ internal object ExifToolArgs {
         )
 
     /** `-unsafe` e `-icc_profile`: orientamento e profilo colore non sono inclusi in `-all:all`. */
-    fun copyAll(source: Path, target: Path): List<String> =
+    fun copyAll(source: Path, target: Path, upright: Boolean): List<String> =
         listOf("-overwrite_original") + common + listOf(
             "-tagsFromFile", source.toAbsolutePath().toString(),
             "-all:all", "-unsafe", "-icc_profile", "-FileModifyDate",
-            target.toAbsolutePath().toString(),
-        )
+        ) + (if (upright) listOf("-Orientation#=1") else emptyList()) + target.toAbsolutePath().toString()
 }
 
 private suspend fun runExifTool(
@@ -166,7 +165,8 @@ class ExifToolMetadataWriter(
     override suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult =
         write(ExifToolArgs.writeDates(file, value.format(DateRules.EXIF_FORMAT)))
 
-    override suspend fun copyAll(source: Path, target: Path): MetadataWriteResult = write(ExifToolArgs.copyAll(source, target))
+    override suspend fun copyAll(source: Path, target: Path, upright: Boolean): MetadataWriteResult =
+        write(ExifToolArgs.copyAll(source, target, upright))
 
     private suspend fun write(args: List<String>): MetadataWriteResult {
         val res = try {

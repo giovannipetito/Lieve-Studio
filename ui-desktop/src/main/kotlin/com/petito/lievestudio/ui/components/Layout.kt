@@ -225,10 +225,13 @@ fun TableFrame(
     }
 }
 
+/** Spazio a destra per la barra di scorrimento: sta dentro le righe, che arrivano fino al bordo della tabella. */
+val ScrollbarSpace = 8.dp
+
 /** Larghezza dell'ultima colonna: casella di selezione o, in Rinominare, numero. */
 val CheckColumnWidth = 40.dp
 
-/** "Tutti i file": stessa casella in Datare e in Comprimere. */
+/** "Tutti i file": stessa casella in Convertire, Comprimere e Datare. */
 @Composable
 fun AllFilesCheckbox(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(

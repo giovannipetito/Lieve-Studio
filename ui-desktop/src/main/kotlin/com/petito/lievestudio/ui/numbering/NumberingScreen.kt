@@ -1,5 +1,6 @@
 package com.petito.lievestudio.ui.numbering
 
+import com.petito.lievestudio.ui.components.OperationStatus
 import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.localized
@@ -70,6 +71,7 @@ import com.petito.lievestudio.presentation.numbering.StatusKind
 import com.petito.lievestudio.presentation.numbering.label
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.CheckColumnWidth
+import com.petito.lievestudio.ui.components.ScrollbarSpace
 import com.petito.lievestudio.ui.components.NoFolderHint
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
@@ -84,8 +86,6 @@ import com.petito.lievestudio.ui.components.TableFrame
 import com.petito.lievestudio.ui.components.TableHeaderCell
 import com.petito.lievestudio.ui.theme.LieveDimens
 import com.petito.lievestudio.ui.theme.LocalLieveColors
-
-private val ScrollbarSpace = 8.dp
 
 /** Le prime due colonne delle altre tabelle (1.1 + 1): così "Nuovo nome" è allineato alla loro ultima colonna. */
 private const val FILE_WEIGHT = 2.1f
@@ -110,14 +110,16 @@ fun NumberingScreen(controller: NumberingController) {
         },
         notices = { state.warnings.forEach { w -> StatusLine(w.localized(), MessageKind.WARNING) } },
         status = {
-            if (state.hasFolder && (state.running || state.status.isNotBlank())) {
+            if (state.progress != null) {
+                OperationStatus(state.progress, cancelling = false, summary = null)
+            } else if (state.hasFolder && state.status.isNotBlank()) {
                 val kind = when (state.statusKind) {
                     StatusKind.OK -> MessageKind.SUCCESS
                     StatusKind.WARNING -> MessageKind.WARNING
                     StatusKind.ERROR -> MessageKind.ERROR
                     StatusKind.INFO -> MessageKind.INFO
                 }
-                StatusLine(if (state.running) Res.string.rename_running.localized() else state.status.localized(), kind)
+                StatusLine(state.status.localized(), kind)
             }
         },
         actions = {
@@ -180,14 +182,14 @@ private fun NumberingTable(state: NumberingUiState, controller: NumberingControl
     TableFrame(
         modifier = Modifier.fillMaxSize(),
         header = {
-            TableHeaderCell(Res.string.file.localized(), Modifier.weight(FILE_WEIGHT))
+            TableHeaderCell(Res.string.file.localized(), Modifier.weight(FILE_WEIGHT).padding(end = LieveDimens.columnGap))
             TableHeaderCell(Res.string.rename_column_new.localized(), Modifier.weight(1f))
             TableHeaderCell(Res.string.rename_column_number.localized(), Modifier.width(CheckColumnWidth).wrapContentWidth())
             Spacer(Modifier.width(ScrollbarSpace))
         },
     ) {
         Box(Modifier.weight(1f)) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(end = ScrollbarSpace).reorderRows(reorder, !state.running)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().reorderRows(reorder, !state.running)) {
                 items(state.rows, key = { it.id.value }) { row ->
                     val lifted = reorder.liftedId == row.id
                     NumberingRow(
@@ -209,7 +211,7 @@ private fun NumberingTable(state: NumberingUiState, controller: NumberingControl
             // La riga presa sta sempre sopra le altre e segue il cursore.
             state.rows.firstOrNull { it.id == reorder.liftedId }?.let { row ->
                 Column(
-                    Modifier.padding(end = ScrollbarSpace)
+                    Modifier
                         .graphicsLayer { translationY = reorder.top; shadowElevation = 8.dp.toPx() }
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 ) {
@@ -273,10 +275,10 @@ private fun RowContent(row: NumberingRowUi, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().height(LieveDimens.rowHeight)
             .background(if (row.conflict) c.danger.copy(alpha = 0.10f) else Color.Transparent)
-            .padding(horizontal = LieveDimens.m),
+            .padding(start = LieveDimens.m, end = LieveDimens.m + ScrollbarSpace),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(FILE_WEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(FILE_WEIGHT).padding(end = LieveDimens.columnGap), verticalAlignment = Alignment.CenterVertically) {
             MediaThumbnail(row.thumbnailKey, row.path, row.kind, Modifier.size(LieveDimens.thumbWidth, LieveDimens.thumbHeight))
             Spacer(Modifier.width(LieveDimens.m))
             Column(Modifier.weight(1f)) {

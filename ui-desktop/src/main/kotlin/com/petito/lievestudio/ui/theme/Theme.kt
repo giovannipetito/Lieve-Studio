@@ -176,6 +176,7 @@ object LieveDimens {
     val addRowHeight = controlHeight + 6.dp
     val tableHeaderHeight = 30.dp
     val rowHeight = 44.dp
+    val columnGap = 12.dp
     val thumbWidth = 56.dp
     val thumbHeight = 36.dp
 

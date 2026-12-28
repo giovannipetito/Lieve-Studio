@@ -16,10 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Ordine di ricerca:
  * 1. `<compose.application.resources.dir>/tools` — risorse del pacchetto per sistema e CPU;
- * 2. `-Dlieve.devTools` — solo per il task `run` in sviluppo (vedi local.properties);
- * 3. solo se l'app gira dai sorgenti (nessuna cartella risorse di Compose, es. Hot Reload
- *    dall'IDE): gli stessi strumenti del progetto in `desktopApp/resources/<sistema-cpu>/tools`.
- *    Un'app installata ha sempre la cartella risorse e non arriva mai a questo passo.
+ * 2. solo se l'app gira dai sorgenti (nessuna cartella risorse di Compose, es. Hot Reload
+ *    dall'IDE): gli stessi strumenti del progetto in `desktopApp/resources/<sistema-cpu>/tools`;
+ * 3. `-Dlieve.devTools` — in sviluppo, per gli strumenti che mancano nel progetto (vedi local.properties).
  */
 class ToolLocator(
     private val host: HostPlatform,
@@ -30,7 +29,7 @@ class ToolLocator(
     private val exe = if (host.os == OsFamily.WINDOWS) ".exe" else ""
 
     fun searchRoots(): List<Path> =
-        listOfNotNull(resourcesDir?.resolve("tools"), devToolsDir) + sourceCheckoutTools()
+        listOfNotNull(resourcesDir?.resolve("tools")) + sourceCheckoutTools() + listOfNotNull(devToolsDir)
 
     private fun sourceCheckoutTools(): List<Path> {
         if (resourcesDir != null) return emptyList()

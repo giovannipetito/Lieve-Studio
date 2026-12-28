@@ -25,6 +25,11 @@ sealed interface RenameExecution {
     data class PartiallyRestored(val cause: Localized, val residual: List<ResidualFile>) : RenameExecution
 }
 
+/** [step] spostamenti già fatti su 2 per file; [name] file in corso, con il nome di partenza. */
+fun interface RenameProgress {
+    fun onMove(step: Int, name: String)
+}
+
 data class ResidualFile(val currentName: String, val originalName: String)
 
 data class RestoreResult(val residual: List<ResidualFile>) {
@@ -41,17 +46,21 @@ class TwoPhaseRenamer(
     private val journal: RenameJournal,
     private val clock: () -> Instant = Instant::now,
 ) {
-    suspend fun execute(folder: Path, token: String, entries: List<JournalEntry>): RenameExecution =
+    suspend fun execute(
+        folder: Path, token: String, entries: List<JournalEntry>, progress: RenameProgress = RenameProgress { _, _ -> },
+    ): RenameExecution =
         withContext(NonCancellable) {
             val locations = Array(entries.size) { EntryLocation.ORIGINAL }
             journal.begin(RenameJournalRecord(token, folder.toString(), clock(), entries))
             try {
                 entries.forEachIndexed { i, e ->
+                    progress.onMove(i, e.originalName)
                     files.moveNoReplace(folder.resolve(e.originalName), folder.resolve(e.tempName))
                     locations[i] = EntryLocation.TEMP
                     journal.markMoved(token, i, EntryLocation.TEMP)
                 }
                 entries.forEachIndexed { i, e ->
+                    progress.onMove(entries.size + i, e.originalName)
                     files.moveNoReplace(folder.resolve(e.tempName), folder.resolve(e.targetName))
                     locations[i] = EntryLocation.TARGET
                     journal.markMoved(token, i, EntryLocation.TARGET)

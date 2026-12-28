@@ -1,5 +1,9 @@
 package com.petito.lievestudio.di
 
+import com.petito.lievestudio.application.conversion.ConvertFiles
+import com.petito.lievestudio.application.port.MediaConverter
+import com.petito.lievestudio.infrastructure.conversion.ToolMediaConverter
+import com.petito.lievestudio.presentation.conversion.ConvertController
 import com.petito.lievestudio.application.compression.CompressFiles
 import com.petito.lievestudio.application.compression.ProbeVideo
 import com.petito.lievestudio.application.dates.ApplyDates
@@ -121,6 +125,7 @@ val mediaToolsModule = module {
     single<VideoProbePort> { FfprobeVideoProbe(get(), get()) }
     single<VideoEncoder> { FfmpegVideoEncoder(get(), get(), get()) }
     single<PhotoCompressor> { ToolPhotoCompressor(get(), get(), get(), get<AppDispatchers>().io) }
+    single<MediaConverter> { ToolMediaConverter(get(), get(), get(), get<AppDispatchers>().io) }
     single<ThumbnailProvider> { CompositeThumbnailProvider(get(), get(), get(), get<AppDispatchers>().io) }
 }
 
@@ -152,7 +157,7 @@ val useCasesModule = module {
     factory { TwoPhaseRenamer(get(), get()) }
 }
 
-/** Durata finestra: coordinatore, sessione di cartella, storico, controller dei tre tab. */
+/** Durata finestra: coordinatore, sessione di cartella, storico, controller dei quattro tab. */
 val presentationModule = module {
     scope<MainWindowScope> {
         scoped(WINDOW_SCOPE) { CoroutineScope(SupervisorJob() + get<AppDispatchers>().main) }
@@ -163,12 +168,14 @@ val presentationModule = module {
         scoped { FolderSession(get(), get(), get(), get(), get(), get(WINDOW_SCOPE)) }
         scoped { MediaDetailsCache(get()) }
         scoped { ApplyRenamePlan(get(), get(), get(), get(), get()) }
+        scoped { ConvertFiles(get(), get(), get(), get(), get(), get()) }
         scoped { UndoRenames(get(), get(), get(), get(), get()) }
         scoped { RecoverInterruptedRename(get(), get(), get()) }
         scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
         scoped { CompressFiles(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get()) }
+        scoped { ConvertController(get(), get(), get()) }
         scoped { CompressController(get(), get(), get(), get(), get()) }
         scoped {
             WindowController(
@@ -184,9 +191,10 @@ val presentationModule = module {
                 tools = get(),
                 navigation = get(),
                 messages = get(),
-                cancellers = listOf(get<CompressController>(), get<DatesController>()),
+                cancellers = listOf(get<ConvertController>(), get<CompressController>(), get<DatesController>()),
                 pendingChanges = mapOf(
                     Tab.NUMBERING to get<NumberingController>().pending,
+                    Tab.CONVERT to get<ConvertController>().pending,
                     Tab.COMPRESS to get<CompressController>().pending,
                     Tab.DATES to get<DatesController>().pending,
                 ),

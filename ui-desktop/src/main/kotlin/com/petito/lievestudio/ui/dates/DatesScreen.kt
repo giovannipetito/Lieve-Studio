@@ -1,5 +1,6 @@
 package com.petito.lievestudio.ui.dates
 
+import com.petito.lievestudio.ui.components.OperationStatus
 import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
@@ -33,7 +34,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +69,7 @@ import com.petito.lievestudio.presentation.dates.DatesUiState
 import com.petito.lievestudio.ui.components.AllFilesCheckbox
 import com.petito.lievestudio.ui.components.ButtonGap
 import com.petito.lievestudio.ui.components.CheckColumnWidth
+import com.petito.lievestudio.ui.components.ScrollbarSpace
 import com.petito.lievestudio.ui.components.EmptyHint
 import com.petito.lievestudio.ui.components.FileCheckbox
 import com.petito.lievestudio.ui.components.LieveIcons
@@ -109,7 +110,7 @@ fun DatesScreen(controller: DatesController) {
     var timePickerFor by remember { mutableStateOf<Long?>(null) }
     TabScaffold(
         toolbar = false,
-        status = { DatesStatus(state) },
+        status = { OperationStatus(state.progress, state.cancelling, summary = null) },
         actions = {
             if (state.running && state.progress != null) {
                 SecondaryButton(Res.string.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
@@ -154,27 +155,6 @@ fun DatesScreen(controller: DatesController) {
 }
 
 @Composable
-private fun DatesStatus(state: DatesUiState) {
-    val progress = state.progress
-    if (state.running && progress != null) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                (if (state.cancelling) {
-                    Res.string.dates_stopping.localized(progress.done, progress.total)
-                } else {
-                    Res.string.dates_updating.localized(progress.done, progress.total)
-                }) + (progress.current?.let { " · $it" } ?: ""),
-                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            LinearProgressIndicator(
-                progress = { if (progress.total == 0) 0f else progress.done.toFloat() / progress.total },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDate: (Long) -> Unit, onPickTime: (Long) -> Unit) {
     // 3 dp sono il margine interno per l'evidenziazione: i campi restano alla stessa altezza dei controlli di Rinominare.
     Column(Modifier.padding(top = LieveDimens.folderBarGap - 3.dp)) {
@@ -182,8 +162,14 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.rows.forEach { row -> RuleRow(state, row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
-        Box(Modifier.padding(top = 3.dp)) {
+        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             SquareIconButton(LieveIcons.Add, Res.string.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
+            // Il primo avviso sta qui, su una riga: la tabella resta all'altezza di quelle degli altri tab.
+            val blocking = state.blockingText
+            (blocking ?: state.notices.firstOrNull())?.let {
+                Spacer(Modifier.width(FieldGap))
+                StatusLine(it.localized(), if (blocking != null) MessageKind.ERROR else MessageKind.WARNING, maxLines = 1)
+            }
         }
     }
 }
@@ -249,9 +235,9 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
     }
 }
 
+/** Scelte e avvisi oltre al primo, che è accanto al "+". */
 @Composable
 private fun Notices(state: DatesUiState, controller: DatesController) {
-    state.blockingText?.let { StatusLine(it.localized(), MessageKind.ERROR, maxLines = 3) }
     if (state.needsOverlapChoice) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(Res.string.dates_repeated_hour.localized(), style = MaterialTheme.typography.bodyMedium)
@@ -268,7 +254,7 @@ private fun Notices(state: DatesUiState, controller: DatesController) {
             )
         }
     }
-    state.notices.forEach { StatusLine(it.localized(), MessageKind.WARNING) }
+    state.notices.drop(if (state.blockingText == null) 1 else 0).forEach { StatusLine(it.localized(), MessageKind.WARNING) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -279,10 +265,10 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
     TableFrame(
         modifier = Modifier.fillMaxSize(),
         header = {
-            TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f))
-            TableHeaderCell(Res.string.dates_column_current.localized(), Modifier.weight(1f))
+            TableHeaderCell(Res.string.file.localized(), Modifier.weight(1.1f).padding(end = LieveDimens.columnGap))
+            TableHeaderCell(Res.string.dates_column_current.localized(), Modifier.weight(1f).padding(end = LieveDimens.columnGap))
             TableHeaderCell(Res.string.dates_column_new.localized(), Modifier.weight(1f))
-            Spacer(Modifier.width(CheckColumnWidth + 8.dp)) // casella e barra di scorrimento
+            Spacer(Modifier.width(CheckColumnWidth + ScrollbarSpace)) // casella e barra di scorrimento
         },
     ) {
         if (state.preview.isEmpty()) {
@@ -290,15 +276,15 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
             return@TableFrame
         }
         Box(Modifier.weight(1f)) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(end = 8.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(state.preview, key = { it.id.value }) { row ->
                     Row(
                         Modifier.fillMaxWidth().height(LieveDimens.rowHeight)
                             .background(if (row.blocking) c.danger.copy(alpha = 0.08f) else Color.Transparent)
-                            .padding(horizontal = LieveDimens.m),
+                            .padding(start = LieveDimens.m, end = LieveDimens.m + ScrollbarSpace),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(Modifier.weight(1.1f), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1.1f).padding(end = LieveDimens.columnGap), verticalAlignment = Alignment.CenterVertically) {
                             MediaThumbnail(row.thumbnailKey, row.path, row.kind, Modifier.size(LieveDimens.thumbWidth, LieveDimens.thumbHeight))
                             Spacer(Modifier.width(LieveDimens.m))
                             Text(row.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -315,7 +301,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                                     )
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).padding(end = LieveDimens.columnGap),
                         ) {
                             Text(row.current.localized(), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                         }

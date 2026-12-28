@@ -13,6 +13,7 @@ enum class OperationKind(val label: Localized) {
     UNDO_RENAME(Res.string.operation_rename_undo.text()),
     RECOVERY(Res.string.operation_rename_recovery.text()),
     DATES(Res.string.operation_dates.text()),
+    CONVERSION(Res.string.operation_convert.text()),
     COMPRESSION(Res.string.operation_compress.text()),
 }
 

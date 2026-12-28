@@ -54,7 +54,7 @@ class PendingChangesTest {
             waitUntil { window.state.value.folder.status == FolderStatus.READY && state.preview.isNotEmpty() && !state.metadataLoading && order.isNotEmpty() }
         }
         fun scene() = ImageComposeScene(960 * 2, 760 * 2, Density(2f)) {
-            LieveTheme(false) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
+            LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
         }
         fun close() {
             numbering.close(); dates.close(); compress.close(); window.close(); scope.close()
@@ -305,6 +305,21 @@ class PendingChangesTest {
         assertEquals("2" to "2", bounds.single())
     }
 
+    /** Nomi troppo lunghi: i puntini restano staccati dalla colonna seguente. Solo con -Plieve.screenshots. */
+    @Test
+    fun longNames() {
+        val out = System.getProperty("lieve.screenshots")?.let(::File) ?: return
+        app("Vacanza sulle Dolomiti con tutta la famiglia, agosto 2026, primo giorno al rifugio dopo la lunga camminata.heic", "2.jpg") {
+            out.mkdirs()
+            com.petito.lievestudio.presentation.common.Tab.entries.forEach { tab ->
+                window.selectTab(tab); waitUntil { window.state.value.tab == tab }
+                val scene = scene(); scene.settle()
+                File(out, "40-nomi-lunghi-$tab.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
+            }
+        }
+    }
+
     /** Clic reali: casella, riga bloccata, tab disattivato con suggerimento, "Annulla modifiche". */
     @Test
     fun realClicks() = app(*numbers(1..6)) {
@@ -326,15 +341,15 @@ class PendingChangesTest {
             scene.click(Offset(318f, 150f + BAR_GAP)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
-            scene.click(Offset(480f, 48f)) // tab Comprimi
+            scene.click(Offset(600f, 48f)) // tab Comprimi
             assertEquals(Tab.DATES, window.state.value.tab)
             // Solo passaggio del cursore: sotto il tab disattivato compare il suggerimento.
             fun below() = org.jetbrains.skia.Bitmap.makeFromImage(scene.render(System.nanoTime())).let { b ->
-                (72..90).flatMap { y -> (490..740 step 2).map { x -> b.getColor(x * 2, y * 2) } }
+                (72..90).flatMap { y -> (610..860 step 2).map { x -> b.getColor(x * 2, y * 2) } }
             }
             scene.sendPointerEvent(PointerEventType.Move, Offset(300f, 700f) * 2f); scene.settle()
             val before = below()
-            scene.sendPointerEvent(PointerEventType.Move, Offset(480f, 48f) * 2f)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(600f, 48f) * 2f)
             repeat(30) { scene.settle(1) }
             snap("28-tab-bloccato")
             assertTrue(before != below(), "suggerimento visibile")
@@ -342,7 +357,7 @@ class PendingChangesTest {
             waitUntil { !state.pending }
             assertEquals(listOf("" to ""), bounds)
             locked(false)
-            scene.settle(); scene.click(Offset(480f, 48f))
+            scene.settle(); scene.click(Offset(600f, 48f))
             waitUntil { window.state.value.tab == Tab.COMPRESS }
             assertEquals(Tab.COMPRESS, window.state.value.tab)
         } finally {

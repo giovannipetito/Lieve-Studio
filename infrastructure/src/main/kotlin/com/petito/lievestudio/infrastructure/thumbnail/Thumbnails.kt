@@ -43,7 +43,7 @@ class CompositeThumbnailProvider(
             val ext = FileNameParts.of(file.fileName.toString()).extension?.lowercase()
             when {
                 kind == MediaKind.VIDEO -> ffmpegFrame(file, maxEdge, seek = "0.5") ?: ffmpegFrame(file, maxEdge, seek = null)
-                ext == "heic" -> (if (host.os == OsFamily.MAC) sips(file, maxEdge) else null) ?: ffmpegFrame(file, maxEdge, null)
+                ext == "heic" || ext == "heif" -> (if (host.os == OsFamily.MAC) sips(file, maxEdge) else null) ?: ffmpegFrame(file, maxEdge, null)
                 else -> runCatching { imageIo(file, maxEdge) }.getOrNull() ?: ffmpegFrame(file, maxEdge, null)
             }
         }

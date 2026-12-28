@@ -1,5 +1,8 @@
 package com.petito.lievestudio.presentation.numbering
 
+import com.petito.lievestudio.presentation.common.ProgressUi
+import com.petito.lievestudio.domain.model.asShown
+import com.petito.lievestudio.application.numbering.RenameProgress
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.application.folder.FolderSession
@@ -84,6 +87,7 @@ data class NumberingUiState(
     /** Ripristino di nomi e ordine: disponibile con una cartella caricata, tranne durante un'altra operazione. */
     val canUndo: Boolean = false,
     val running: Boolean = false,
+    val progress: ProgressUi? = null,
     val confirm: RenameConfirmUi? = null,
     val undoConfirm: Int? = null,
     val pendingOrder: StartOrder? = null,
@@ -190,8 +194,8 @@ class NumberingController(
             NumberingRowUi(
                 id = e.id,
                 position = e.position,
-                currentName = e.originalName,
-                newName = e.targetName,
+                currentName = e.originalName.asShown(),
+                newName = e.targetName.asShown(),
                 kind = item.kind,
                 path = snap.pathOf(item),
                 thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
@@ -366,7 +370,7 @@ class NumberingController(
         scope.launch {
             val outcome = try {
                 resortAfterRename = true
-                applyPlan(p)
+                applyPlan(p, progress(p.moves.size))
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
                 RenameOutcome.Blocked(Res.string.error_operation_in_progress.text())
@@ -403,13 +407,19 @@ class NumberingController(
         scope.launch {
             val outcome = try {
                 resortAfterRename = true
-                undoRenames()
+                undoRenames(progress(history.last.value?.moves?.size ?: 0))
             } catch (e: OperationBusyException) {
                 resortAfterRename = false
                 RenameOutcome.Blocked(Res.string.error_operation_in_progress.text())
             }
             report(outcome, undo = true)
         }
+    }
+
+    /** Ogni file si sposta due volte (nome temporaneo, nome nuovo): la barra conta gli spostamenti. */
+    private fun progress(files: Int) = RenameProgress { step, name ->
+        val text = Res.string.rename_running.text(step / 2 + 1, files, name.asShown())
+        _state.update { it.copy(progress = ProgressUi(text, step / (2f * files))) }
     }
 
     private fun report(outcome: RenameOutcome, undo: Boolean) {
@@ -447,7 +457,7 @@ class NumberingController(
                     Res.string.recovery_incomplete_files.text(files)
                 } to StatusKind.ERROR
         }
-        _state.update { it.copy(running = false) }
+        _state.update { it.copy(running = false, progress = null) }
         rebuild()
     }
 

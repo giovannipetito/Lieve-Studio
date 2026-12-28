@@ -105,7 +105,7 @@ class AppGraphTest {
         assertEquals(Language.IT, window.state.value.language, "italiano predefinito")
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
+                MainContent(window, scope.get(), scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         scene.settle()
@@ -115,7 +115,7 @@ class AppGraphTest {
         waitUntil(3_000) { window.state.value.language == Language.EN }
         assertEquals(Language.EN, window.state.value.language)
         assertEquals(Language.EN, preferences.savedLanguage)
-        assertEquals("No folder selected", window.state.value.folder.summary[window.state.value.language])
+        assertEquals("Drop a folder here", window.state.value.folder.summary[window.state.value.language])
         scene.close()
         scope.close()
     }
@@ -131,7 +131,7 @@ class AppGraphTest {
         val numbering = scope.get<NumberingController>()
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, numbering, scope.get(), scope.get(), leadingInset = 0.dp)
+                MainContent(window, numbering, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         fun order() = numbering.state.value.rows.map { it.currentName }
@@ -206,7 +206,7 @@ class AppGraphTest {
         try {
             for ((width, height) in listOf(WIDTH to HEIGHT, 760 to 560)) {
                 val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
-                    LieveTheme(false) { MainContent(window, numbering, dates, scope.get(), leadingInset = 0.dp) }
+                    LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Fascia centrale dell'area del tab, dove compare solo l'invito.
                 val middle = (176 + (BAR_GAP + ADD_ROW).toInt() + height - 50) / 2
@@ -284,7 +284,7 @@ class AppGraphTest {
             assertEquals(true, dates.state.value.noMedia)
             window.selectTab(Tab.DATES)
             val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
-                LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
+                LieveTheme(false) { MainContent(window, scope.get(), scope.get(), dates, scope.get(), leadingInset = 0.dp) }
             }
             scene.settle()
             System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
@@ -313,7 +313,7 @@ class AppGraphTest {
         val window = scope.get<WindowController>()
         val dates = scope.get<DatesController>()
         fun scene(width: Int, height: Int) = ImageComposeScene(width * 2, height * 2, Density(2f)) {
-            LieveTheme(false) { MainContent(window, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
+            LieveTheme(false) { MainContent(window, scope.get(), scope.get(), dates, scope.get(), leadingInset = 0.dp) }
         }
         fun ImageComposeScene.snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
             out.mkdirs()
@@ -369,7 +369,7 @@ class AppGraphTest {
         val numbering = scope.get<NumberingController>()
         val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
-                MainContent(window, numbering, scope.get(), scope.get(), leadingInset = 0.dp)
+                MainContent(window, numbering, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
         }
         val undoButton = Offset(745f, 736f)
@@ -459,7 +459,7 @@ class AppGraphTest {
             val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
                 LieveTheme(dark) {
                     CompositionLocalProvider(LocalThumbnails provides thumbs) {
-                        MainContent(window, numbering, dates, compress, leadingInset = 0.dp)
+                        MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp)
                     }
                 }
             }
@@ -477,6 +477,7 @@ class AppGraphTest {
         for (dark in listOf(false, true)) {
             val t = if (dark) "dark" else "light"
             shot("01-numera-$t", dark, Tab.NUMBERING)
+            shot("33-convertire-$t", dark, Tab.CONVERT)
             shot("04-comprimi-$t", dark, Tab.COMPRESS)
             shot("08-impostazioni-$t", dark, Tab.NUMBERING, act = { openSettings() }) {
                 window.setTheme(if (dark) ThemePreference.DARK else ThemePreference.LIGHT)
@@ -587,7 +588,7 @@ class AppGraphTest {
             fun compressShot(name: String, width: Int, height: Int, dark: Boolean) {
                 val shots = File(System.getProperty("lieve.screenshots") ?: return).apply { mkdirs() }
                 val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
-                    LieveTheme(dark) { MainContent(window, numbering, dates, compress, leadingInset = 0.dp) }
+                    LieveTheme(dark) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
                 }
                 scene.settle(20)
                 File(shots, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
@@ -607,8 +608,8 @@ class AppGraphTest {
             compressShot("18-min-compressione-in-corso", 760, 560, dark = false)
             waitUntil(300_000) { compress.state.value.summary != null && !compress.state.value.running }
             println("Compressione: ${compress.state.value.summary?.text?.it} / ${compress.state.value.summary?.text?.en}")
-            compress.state.value.rows.forEach { println("${it.fileName}: ${it.size.it} → ${it.result.text.it}") }
-            assertEquals(com.petito.lievestudio.presentation.compression.CompressResultUi.Kind.DONE,
+            compress.state.value.rows.forEach { println("${it.fileName}: ${it.current.it} → ${it.result.text.it}") }
+            assertEquals(com.petito.lievestudio.presentation.common.RowResultUi.Kind.DONE,
                 compress.state.value.rows.first { it.fileName == video.fileName }.result.kind)
             assertEquals(false, compress.state.value.pending)
             compressShot("15-min-compressione-finita", 760, 560, dark = false)

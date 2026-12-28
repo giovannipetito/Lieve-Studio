@@ -10,10 +10,10 @@ enum class MediaKind { PHOTO, VIDEO }
 
 /**
  * Formati ammessi. Il confronto è senza distinzione di maiuscole, la grafia originale
- * viene conservata dalla rinomina. Nessun formato aggiunto implicitamente (HEIF, RAW...).
+ * viene conservata dalla rinomina. Nessun formato aggiunto implicitamente (RAW...).
  */
 object MediaFormats {
-    val photoExtensions: Set<String> = setOf("jpg", "jpeg", "png", "heic")
+    val photoExtensions: Set<String> = setOf("jpg", "jpeg", "png", "heic", "heif")
     val videoExtensions: Set<String> = setOf("mp4", "mov", "m4v")
 
     /** Estensioni di file ausiliari che seguono il media per nome e non vanno modificati. */
@@ -79,10 +79,15 @@ data class FolderSnapshot(
     val caseInsensitive: Boolean,
     val writable: Boolean,
 ) {
-    val folderName: String get() = folder.fileName?.toString() ?: folder.toString()
+    val folderName: String get() = folder.shownName ?: folder.toString()
     val photoCount: Int get() = items.count { it.kind == MediaKind.PHOTO }
     val videoCount: Int get() = items.count { it.kind == MediaKind.VIDEO }
 
     fun byId(id: MediaId): MediaItem? = items.firstOrNull { it.id == id }
     fun pathOf(item: MediaItem): Path = folder.resolve(item.fileName)
 }
+
+/** Nome come lo mostra il Finder: su disco macOS salva "/" come ":" (carattere vietato nei nomi Windows). */
+fun String.asShown(): String = replace(':', '/')
+
+val Path.shownName: String? get() = fileName?.toString()?.asShown()

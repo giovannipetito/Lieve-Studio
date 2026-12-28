@@ -1,5 +1,6 @@
 package com.petito.lievestudio.application.numbering
 
+import com.petito.lievestudio.domain.conversion.ConversionRules
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.operation.OperationCoordinator
@@ -66,6 +67,21 @@ class RenameHistory {
         _last.value = if (changed.isEmpty()) null else CompletedRename(snapshot.folder, snapshot.sessionId, changed)
     }
 
+    /** [from] è diventato [to]: l'annullamento gli darà il nome di partenza, ma con la nuova estensione e senza doppioni. */
+    fun recordConversion(snapshot: FolderSnapshot, from: String, to: String) {
+        val key = { name: String -> nameKey(name, snapshot.caseInsensitive) }
+        val moves = _last.value?.takeIf { it.folder == snapshot.folder && it.sessionId == snapshot.sessionId }?.moves.orEmpty()
+        val (own, others) = moves.partition { key(it.second) == key(from) }
+        val taken = snapshot.allNames.map(key).toSet() - others.map { key(it.second) }.toSet() - key(from) + others.map { key(it.first) }
+        val extension = to.substringAfterLast('.')
+        val wanted = ConversionRules.targetName(own.firstOrNull()?.first ?: from, extension)
+        val original = generateSequence(1) { it + 1 }
+            .map { n -> if (n == 1) wanted else wanted.removeSuffix(".$extension") + "_$n.$extension" }
+            .first { key(it) !in taken }
+        val changed = (others + (original to to)).filter { it.first != it.second }
+        _last.value = if (changed.isEmpty()) null else CompletedRename(snapshot.folder, snapshot.sessionId, changed)
+    }
+
     fun clear() { _last.value = null }
 }
 
@@ -88,7 +104,7 @@ class ApplyRenamePlan(
     private val coordinator: OperationCoordinator,
     private val history: RenameHistory,
 ) {
-    suspend operator fun invoke(plan: RenamePlan): RenameOutcome =
+    suspend operator fun invoke(plan: RenamePlan, onProgress: RenameProgress = RenameProgress { _, _ -> }): RenameOutcome =
         coordinator.runExclusive(OperationKind.RENAME) {
             val snapshot = session.currentSnapshot
                 ?: return@runExclusive RenameOutcome.Stale(Res.string.error_no_active_folder.text())
@@ -120,7 +136,7 @@ class ApplyRenamePlan(
             }
 
             val journalEntries = moves.map { JournalEntry(it.originalName, it.tempName!!, it.targetName) }
-            when (val result = renamer.execute(plan.folder, plan.token, journalEntries)) {
+            when (val result = renamer.execute(plan.folder, plan.token, journalEntries, onProgress)) {
                 is RenameExecution.Completed -> {
                     history.record(snapshot, moves.map { it.originalName to it.targetName })
                     session.refresh(result.renamed)
@@ -147,7 +163,7 @@ class UndoRenames(
     private val history: RenameHistory,
     private val tokenFactory: () -> String = { UUID.randomUUID().toString().take(8) },
 ) {
-    suspend operator fun invoke(): RenameOutcome = coordinator.runExclusive(OperationKind.UNDO_RENAME) {
+    suspend operator fun invoke(onProgress: RenameProgress = RenameProgress { _, _ -> }): RenameOutcome = coordinator.runExclusive(OperationKind.UNDO_RENAME) {
         val last = history.last.value ?: return@runExclusive RenameOutcome.Blocked(Res.string.rename_undo_nothing.text())
         val snapshot = session.currentSnapshot
         if (snapshot == null || snapshot.folder != last.folder || snapshot.sessionId != last.sessionId) {
@@ -173,7 +189,7 @@ class UndoRenames(
         val entries = moves.mapIndexed { i, (original, target) ->
             JournalEntry(target, RenamePlanner.tempName(token, i + 1, target), original)
         }
-        when (val result = renamer.execute(last.folder, token, entries)) {
+        when (val result = renamer.execute(last.folder, token, entries, onProgress)) {
             is RenameExecution.Completed -> {
                 history.clear()
                 session.refresh(result.renamed)

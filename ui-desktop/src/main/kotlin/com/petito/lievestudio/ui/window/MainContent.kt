@@ -1,5 +1,7 @@
 package com.petito.lievestudio.ui.window
 
+import com.petito.lievestudio.presentation.conversion.ConvertController
+import com.petito.lievestudio.ui.conversion.ConvertScreen
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,13 +81,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 
 /**
- * Finestra: testata stabile, tre tab fissi, cartella condivisa, area del tab attivo.
+ * Finestra: testata stabile, quattro tab fissi, cartella condivisa, area del tab attivo.
  * La finestra non cambia dimensione al cambio tab: i contenuti scorrono all'interno.
  */
 @Composable
 fun MainContent(
     window: WindowController,
     numbering: NumberingController,
+    convert: ConvertController,
     dates: DatesController,
     compress: CompressController,
     leadingInset: androidx.compose.ui.unit.Dp,
@@ -113,12 +115,9 @@ fun MainContent(
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (state.tab) {
                             Tab.NUMBERING -> NumberingScreen(numbering)
+                            Tab.CONVERT -> ConvertScreen(convert)
                             Tab.COMPRESS -> CompressScreen(compress)
                             Tab.DATES -> DatesScreen(dates)
-                        }
-                        // Avanzamento nello spazio sotto la zona di rilascio, senza spostare il contenuto. Comprimere ha già il suo in basso.
-                        state.activeOperation?.takeIf { state.tab != Tab.COMPRESS }?.localized()?.let { operation ->
-                            LinearProgressIndicator(Modifier.padding(top = 2.dp).fillMaxWidth().height(2.dp).semantics { contentDescription = operation })
                         }
                     }
                 }

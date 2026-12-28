@@ -188,8 +188,11 @@ interface MetadataWriter {
      */
     suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult
 
-    /** Copia in [target] tutti i metadati di [source]: date, GPS, orientamento, profilo colore. */
-    suspend fun copyAll(source: Path, target: Path): MetadataWriteResult
+    /**
+     * Copia in [target] tutti i metadati di [source]: date, GPS, orientamento, profilo colore.
+     * [upright]: i pixel di [target] sono già dritti, quindi l'orientamento diventa quello normale.
+     */
+    suspend fun copyAll(source: Path, target: Path, upright: Boolean = false): MetadataWriteResult
 }
 
 data class FileTimeResult(val ok: Boolean, val message: Localized?, val precisionNote: Localized?)
@@ -256,6 +259,20 @@ interface PhotoCompressor {
      * i file intermedi. L'annullamento termina gli strumenti in esecuzione.
      */
     suspend fun compress(source: Path, output: Path): PhotoCompression
+}
+
+// ---------------------------------------------------------------- Conversione
+
+/**
+ * Crea [output] in una cartella privata usata anche per i file intermedi, con gli stessi metadati
+ * dell'originale. Restituisce il motivo dell'insuccesso, null se riuscito. L'annullamento termina gli strumenti.
+ */
+interface MediaConverter {
+    /** Da HEIC/HEIF o PNG: stessa risoluzione, foto già dritta, sfondo bianco al posto della trasparenza. */
+    suspend fun toJpeg(source: Path, output: Path): Localized?
+
+    /** [onProgress] da 0 a 1. */
+    suspend fun toMp4(source: Path, output: Path, onProgress: (Double) -> Unit): Localized?
 }
 
 interface MonotonicClock {

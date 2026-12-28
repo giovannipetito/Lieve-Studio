@@ -21,9 +21,10 @@ import java.time.format.ResolverStyle
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
-/** I tre tab fissi, da sinistra (P03). */
+/** I quattro tab fissi, da sinistra (P03). */
 enum class Tab(val label: Localized) {
     NUMBERING(Res.string.tab_rename.text()),
+    CONVERT(Res.string.tab_convert.text()),
     COMPRESS(Res.string.tab_compress.text()),
     DATES(Res.string.tab_dates.text()),
 }

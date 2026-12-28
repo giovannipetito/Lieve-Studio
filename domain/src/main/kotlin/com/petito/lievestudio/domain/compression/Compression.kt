@@ -28,8 +28,8 @@ object CompressionProfile {
 object CompressionRules {
     const val MIN_SAVINGS_PERCENT: Double = 10.0
 
-    /** HEIC è già compresso in modo efficiente: ricomprimerlo farebbe solo perdere qualità. */
-    fun alreadyEfficient(extension: String?): Boolean = extension.equals("heic", ignoreCase = true)
+    /** HEIC/HEIF è già compresso in modo efficiente: ricomprimerlo farebbe solo perdere qualità. */
+    fun alreadyEfficient(extension: String?): Boolean = extension?.lowercase() in setOf("heic", "heif")
 }
 
 /**
