@@ -195,7 +195,7 @@ interface MetadataWriter {
     suspend fun copyAll(source: Path, target: Path, upright: Boolean = false): MetadataWriteResult
 }
 
-data class FileTimeResult(val ok: Boolean, val message: Localized?, val precisionNote: Localized?)
+data class FileTimeResult(val ok: Boolean, val message: Localized? = null)
 
 interface FileTimeWriter {
     /** Imposta mtime e atime, come `touch -t`. Non tocca la data di creazione. */

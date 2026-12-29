@@ -137,13 +137,10 @@ class NioFileTimeWriter(private val io: CoroutineDispatcher) : FileTimeWriter {
             view.setTimes(time, time, null)
             val readBack = Files.getLastModifiedTime(file).toInstant()
             val delta = kotlin.math.abs(readBack.toEpochMilli() - instant.toEpochMilli())
-            when {
-                delta == 0L -> FileTimeResult(true, null, null)
-                delta <= 2000L -> FileTimeResult(true, null, Res.string.dates_filesystem_reduced_precision.text())
-                else -> FileTimeResult(false, Res.string.dates_filesystem_mismatch.text(readBack), null)
-            }
+            // Alcuni volumi registrano la data con precisione ridotta.
+            if (delta <= 2000L) FileTimeResult(true) else FileTimeResult(false, Res.string.dates_filesystem_mismatch.text(readBack))
         } catch (e: IOException) {
-            FileTimeResult(false, e.localizedText() ?: Res.string.dates_filesystem_error.text(), null)
+            FileTimeResult(false, e.localizedText() ?: Res.string.dates_filesystem_error.text())
         }
     }
 }

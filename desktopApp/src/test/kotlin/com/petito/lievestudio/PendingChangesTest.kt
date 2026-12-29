@@ -309,11 +309,20 @@ class PendingChangesTest {
         dates.setAll(false); dates.updateTime(id(0), "08:00"); dates.discardChanges()
         assertTrue(state.allMode)
         assertEquals("12:00", state.rows[0].input.timeText)
-        waitUntil(30_000) { state.result != null }
-        assertEquals(com.petito.lievestudio.presentation.common.MessageKind.ERROR, state.result!!.kind)
+        waitUntil(30_000) { state.summary != null && !state.running }
+        assertEquals(com.petito.lievestudio.presentation.common.MessageKind.ERROR, state.summary!!.kind)
         assertFalse(state.pending || state.allMode)
         locked(false)
-        assertTrue(state.result != null)
+        // La tabella resta visibile, con il motivo nella riga di ogni file non riuscito.
+        assertEquals("0 file aggiornati, 2 con errore.", state.summary!!.text.it)
+        assertTrue(state.preview.size == 2 && state.preview.all { it.warning != null && it.blocking && it.checkable })
+        System.getProperty("lieve.screenshots")?.let { out ->
+            val scene = scene(); scene.settle()
+            File(out, "42-datare-errori.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            scene.close()
+        }
+        click("1.jpg") // una nuova modifica chiude l'esito
+        assertTrue(state.summary == null && state.preview.all { it.warning == null })
     }
 
     @Test

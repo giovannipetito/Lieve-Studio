@@ -2,7 +2,6 @@ package com.petito.lievestudio.ui.dates
 
 import com.petito.lievestudio.ui.components.OperationStatus
 import com.petito.lievestudio.strings.*
-import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.localized
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
@@ -74,7 +73,6 @@ import com.petito.lievestudio.ui.components.EmptyHint
 import com.petito.lievestudio.ui.components.FileCheckbox
 import com.petito.lievestudio.ui.components.LieveIcons
 import com.petito.lievestudio.ui.components.MediaThumbnail
-import com.petito.lievestudio.ui.components.Panel
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.QuietButton
 import com.petito.lievestudio.ui.components.SecondaryButton
@@ -109,7 +107,7 @@ fun DatesScreen(controller: DatesController) {
     var timePickerFor by remember { mutableStateOf<Long?>(null) }
     TabScaffold(
         toolbar = false,
-        status = { OperationStatus(state.progress, state.cancelling, summary = null) },
+        status = { OperationStatus(state.progress, state.cancelling, state.summary) },
         actions = {
             if (state.running && state.progress != null) {
                 SecondaryButton(Res.string.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
@@ -124,7 +122,7 @@ fun DatesScreen(controller: DatesController) {
         Notices(state, controller)
         if (state.hasFolder) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (state.result != null) ResultPanel(state, controller) else PreviewTable(state, controller)
+                PreviewTable(state, controller)
             }
         }
     }
@@ -304,7 +302,7 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                                 maxLines = 1,
                             )
                             row.warning?.let {
-                                Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1)
+                                Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         FileCheckbox(row.fileName, row.checked, row.checkable) { controller.toggleFile(row.id) }
@@ -313,29 +311,6 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                 }
             }
             VerticalScrollbar(rememberScrollbarAdapter(listState), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(2.dp))
-        }
-    }
-}
-
-@Composable
-private fun ResultPanel(state: DatesUiState, controller: DatesController) {
-    val result = state.result ?: return
-    val language = LocalLanguage.current
-    Panel(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(LieveDimens.m), verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(result.summary.localized(), result.kind, Modifier.weight(1f), maxLines = 3)
-            SecondaryButton(Res.string.copy_log.localized(), { controller.copyLog(language) })
-            ButtonGap()
-            QuietButton(Res.string.dates_new_preview.localized(), controller::dismissResult)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        val scroll = rememberScrollState()
-        Box(Modifier.weight(1f).padding(LieveDimens.m)) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                result.details.forEach { Text(it.localized(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 1.dp)) }
-                if (result.details.isEmpty()) Text(Res.string.dates_result_all_updated.localized(), style = MaterialTheme.typography.bodyMedium)
-            }
-            VerticalScrollbar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
 }

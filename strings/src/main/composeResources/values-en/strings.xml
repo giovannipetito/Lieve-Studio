@@ -127,17 +127,11 @@
 
     <!-- Datare -->
     <string name="dates_error_invalid_plan">The plan is not valid.</string>
-    <string name="dates_file_cancelled">Cancelled before processing</string>
-    <string name="dates_log_file_changed">[%1$s] %2$s: file changed after the preview, not processed</string>
     <string name="dates_file_changed">The file changed after the preview.</string>
-    <string name="dates_log_already_correct">%1$s: already correct (%2$s)</string>
     <string name="dates_error_exiftool">ExifTool returned an error.</string>
     <string name="dates_file_not_verified">Written, but no field could be verified when read back.</string>
-    <string name="dates_log_filesystem">    file system attributes: %1$s</string>
     <string name="dates_filesystem_not_set">Metadata updated, file system dates not set: %1$s</string>
     <string name="dates_file_fields_not_updated">Fields not updated: %1$s</string>
-    <string name="dates_file_fields_missing">Not present in the container: %1$s</string>
-    <string name="dates_filesystem_reduced_precision">The volume stores the modification date with reduced precision.</string>
     <string name="dates_filesystem_mismatch">The modification date read back does not match (%1$s).</string>
     <string name="dates_filesystem_error">Cannot set the file dates.</string>
     <string name="dates_non_numeric_one">1 file does not have a numeric name. Fix the name in Rename to edit dates and times.</string>
@@ -153,8 +147,8 @@
     <string name="dates_warning_duplicate_number">Duplicate number</string>
     <string name="dates_warning_number_out_of_range">Number out of range</string>
     <string name="dates_preview_reading">Reading…</string>
-    <string name="dates_result_updated_one">1 updated</string>
-    <string name="dates_result_updated_other">%1$s updated</string>
+    <string name="dates_result_updated_one">1 file updated</string>
+    <string name="dates_result_updated_other">%1$s files updated</string>
     <string name="dates_result_already_correct_one">1 already correct</string>
     <string name="dates_result_already_correct_other">%1$s already correct</string>
     <string name="dates_result_partial_one">1 partial</string>
@@ -163,12 +157,6 @@
     <string name="dates_result_not_processed_one">1 not processed</string>
     <string name="dates_result_not_processed_other">%1$s not processed</string>
     <string name="dates_result_cancelled">Operation cancelled: dates already written are kept.</string>
-    <string name="dates_status_updated">updated</string>
-    <string name="dates_status_already_correct">already correct</string>
-    <string name="dates_status_excluded">excluded</string>
-    <string name="dates_status_error">error</string>
-    <string name="dates_status_partial">partial</string>
-    <string name="dates_status_not_processed">not processed</string>
     <string name="all_files">All files</string>
     <string name="dates_updating">Updating %1$s of %2$s</string>
     <string name="dates_field_from">From</string>
@@ -194,8 +182,6 @@
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">File modified: %1$s</string>
     <string name="copy_log">Copy log</string>
-    <string name="dates_new_preview">New preview</string>
-    <string name="dates_result_all_updated">All planned files were updated and verified.</string>
     <string name="dates_confirm_title_one">Redate 1 original file?</string>
     <string name="dates_confirm_title_other">Redate %1$s original files?</string>
     <string name="dates_confirm_no_backup">Dates will be changed without making backup copies.</string>

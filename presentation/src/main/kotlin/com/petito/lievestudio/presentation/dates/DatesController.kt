@@ -6,7 +6,6 @@ import com.petito.lievestudio.domain.model.asShown
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.joinLocalized
 import com.petito.lievestudio.domain.text.Localized
-import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.application.dates.ApplyDates
 import com.petito.lievestudio.application.dates.DateFileStatus
 import com.petito.lievestudio.application.dates.DatesOutcome
@@ -15,7 +14,6 @@ import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.operation.OperationBusyException
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
-import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.MetadataSnapshot
 import com.petito.lievestudio.domain.dates.DateExclusionReason
 import com.petito.lievestudio.domain.dates.DatePlan
@@ -38,6 +36,7 @@ import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.ParseResult
 import com.petito.lievestudio.presentation.common.SafeCanceller
+import com.petito.lievestudio.presentation.common.SummaryUi
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -98,13 +97,6 @@ data class DatePreviewRow(
 data class DatesConfirmUi(val count: Int, val revision: Long)
 
 
-data class DatesResultUi(
-    val summary: Localized,
-    val details: List<Localized>,
-    val log: Localized,
-    val kind: MessageKind,
-)
-
 data class DatesUiState(
     val hasFolder: Boolean = false,
     /** Cartella caricata ma senza foto né video. */
@@ -130,7 +122,7 @@ data class DatesUiState(
     val running: Boolean = false,
     val cancelling: Boolean = false,
     val progress: ProgressUi? = null,
-    val result: DatesResultUi? = null,
+    val summary: SummaryUi? = null,
 ) {
     val applyLabel: Localized get() = Res.string.update_files.text(Format.files(selectedCount))
 }
@@ -145,7 +137,6 @@ class DatesController(
     private val applyDates: ApplyDates,
     private val details: MediaDetailsCache,
     private val coordinator: OperationCoordinator,
-    private val clipboard: ClipboardPort,
     private val messages: MessageCenter,
     dispatchers: AppDispatchers,
     private val today: () -> LocalDate = { LocalDate.now() },
@@ -165,6 +156,8 @@ class DatesController(
     private var snapshot: FolderSnapshot? = null
     private var metadata: Map<Path, MetadataSnapshot> = emptyMap()
     private var plan: DatePlan? = null
+    /** Motivi dei file non riusciti nell'ultimo aggiornamento: si mostrano nella loro riga finché il file non cambia. */
+    private var failures: Map<Any, Localized> = emptyMap()
     private var metadataJob: Job? = null
     private var runJob: Job? = null
     private val cancelFlag = AtomicBoolean(false)
@@ -195,8 +188,8 @@ class DatesController(
     fun discardChanges() {
         if (_state.value.running) return
         resetForm()
-        _state.update { it.copy(confirm = null, result = null) }
-        recompute()
+        _state.update { it.copy(confirm = null) }
+        changed()
     }
 
     private val editable: Boolean
@@ -206,6 +199,7 @@ class DatesController(
 
     private fun onSnapshot(snap: FolderSnapshot?) {
         val previous = snapshot
+        val previousVersions = previous?.items.orEmpty().map(::versionOf).toSet()
         snapshot = snap
         if (snap == null) {
             metadata = emptyMap(); resetForm(); recompute(); return
@@ -213,14 +207,16 @@ class DatesController(
         // Nuova cartella, oppure cartella che ora blocca il modulo: le modifiche non salvate si azzerano.
         if (previous?.sessionId != snap.sessionId || snap.items.isEmpty() || snap.items.any { numberOf(it) == null }) {
             resetForm()
-            _state.update { it.copy(result = null) }
+            clearOutcome()
         }
         val confirm = _state.value.confirm
         if (confirm != null && confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
             messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
         }
-        metadata = details.peek(snap) ?: emptyMap()
+        // Finché si rileggono, restano visibili le date già note dei file non cambiati (o in corso di aggiornamento).
+        val known = snap.items.filter { _state.value.running || versionOf(it) in previousVersions }.map { snap.pathOf(it) }.toSet()
+        metadata = details.peek(snap) ?: metadata.filterKeys { it in known }
         recompute()
         loadMetadata(snap)
     }
@@ -314,6 +310,9 @@ class DatesController(
         edit(activeId) { it.copy(fromText = from?.toString().orEmpty(), toText = to?.toString().orEmpty()) }
     }
 
+    /** Cambia quando il file viene rinominato o modificato. */
+    private fun versionOf(item: MediaItem): Any = Triple(item.fileName, item.sizeBytes, item.modifiedAt)
+
     private fun numberOf(item: MediaItem): Long? = (NumericName.parse(item.fileName) as? NumericName.Result.Number)?.value
 
     /** Estremi completi e ordinati, altrimenti null. */
@@ -345,9 +344,14 @@ class DatesController(
         changed()
     }
 
-    /** Una nuova modifica chiude l'esito precedente, così la tabella torna visibile. */
+    private fun clearOutcome() {
+        failures = emptyMap()
+        _state.update { it.copy(summary = null) }
+    }
+
+    /** Una nuova modifica chiude l'esito precedente. */
     private fun changed() {
-        _state.update { it.copy(result = null) }
+        clearOutcome()
         recompute()
     }
 
@@ -467,9 +471,9 @@ class DatesController(
                 fileModified = meta?.fileModifyDate,
                 next = raw(a?.target?.let { Format.dateTime(it) } ?: "—"),
                 // I nomi non numerici sono già spiegati dall'avviso sopra la tabella.
-                warning = a?.let(::warningOf) ?: rejected[item.id]?.takeIf { it.reason != DateExclusionReason.NOT_NUMERIC }
+                warning = failures[versionOf(item)] ?: a?.let(::warningOf) ?: rejected[item.id]?.takeIf { it.reason != DateExclusionReason.NOT_NUMERIC }
                     ?.let { Res.string.dates_warning_number_out_of_range.text() },
-                blocking = a?.blocking ?: (item.id in rejected),
+                blocking = versionOf(item) in failures || (a?.blocking ?: (item.id in rejected)),
                 // Conta solo l'intervallo: una data incompleta non toglie la selezione.
                 checked = number != null && (allMode || selected.any { number in it }),
                 checkable = editable && !allMode && number != null && locked.none { number in it },
@@ -513,7 +517,8 @@ class DatesController(
             return
         }
         cancelFlag.set(false)
-        _state.update { it.copy(confirm = null, running = true, cancelling = false, result = null, progress = progress(DatesProgress(0, p.assignments.size, null))) }
+        clearOutcome()
+        _state.update { it.copy(confirm = null, running = true, cancelling = false, progress = progress(DatesProgress(0, p.assignments.size, null))) }
         recompute() // tutti i controlli si disattivano subito
         runJob = scope.launch {
             val outcome = try {
@@ -521,11 +526,18 @@ class DatesController(
                     _state.update { it.copy(progress = progress(pr)) }
                 }
             } catch (e: OperationBusyException) {
-                DatesOutcome(emptyList(), false, Res.string.error_operation_in_progress.text(), Localized.EMPTY)
+                DatesOutcome(emptyList(), false, Res.string.error_operation_in_progress.text())
             }
             // Lavoro concluso, anche in parte: non resta nulla in sospeso. Se non è partito, i valori restano.
-            if (outcome.stale == null) { resetForm(); recompute() }
-            _state.update { it.copy(running = false, cancelling = false, progress = null, result = resultUi(outcome)) }
+            if (outcome.stale == null) resetForm()
+            // La cartella è già stata riletta: la tabella riparte con le date nuove insieme all'esito.
+            session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
+            // Una nuova rilettura della cartella annulla la lettura in corso e ne avvia un'altra: si attende l'ultima.
+            while (metadataJob?.isActive == true) metadataJob?.join()
+            val reasons = outcome.results.associate { it.fileName to it.message }
+            failures = buildMap { snapshot?.items?.forEach { item -> reasons[item.fileName]?.let { put(versionOf(item), it) } } }
+            if (snapshot?.sessionId == snap.sessionId) _state.update { it.copy(summary = summary(outcome)) }
+            _state.update { it.copy(running = false, cancelling = false, progress = null) }
             recompute()
         }
     }
@@ -543,17 +555,8 @@ class DatesController(
         _state.update { it.copy(cancelling = true) }
     }
 
-    /** Copia il registro nella lingua mostrata a schermo. */
-    fun copyLog(language: Language) {
-        val log = _state.value.result?.let { r -> (listOf(r.summary) + r.details + listOf(Localized.EMPTY, r.log)).joinLocalized("\n") } ?: return
-        clipboard.copy(log[language])
-        messages.show(Res.string.log_copied.text(), MessageKind.INFO)
-    }
-
-    fun dismissResult() = _state.update { it.copy(result = null) }
-
-    private fun resultUi(o: DatesOutcome): DatesResultUi {
-        o.stale?.let { return DatesResultUi(it, emptyList(), o.log, MessageKind.WARNING) }
+    private fun summary(o: DatesOutcome): SummaryUi {
+        o.stale?.let { return SummaryUi(it, MessageKind.WARNING) }
         val updated = o.count(DateFileStatus.UPDATED)
         val already = o.count(DateFileStatus.ALREADY_CORRECT)
         val partial = o.count(DateFileStatus.PARTIAL)
@@ -566,26 +569,14 @@ class DatesController(
             if (errors > 0) add(Res.string.dates_result_errors.text(errors))
             if (notDone > 0) add(if (notDone == 1) Res.string.dates_result_not_processed_one.text() else Res.string.dates_result_not_processed_other.text(notDone))
         }
-        val summary = parts.joinLocalized(", ") + "." +
+        val text = parts.joinLocalized(", ") + "." +
             if (o.cancelled) raw(" ") + Res.string.dates_result_cancelled.text() else Localized.EMPTY
-        val details = o.results.filter { it.status != DateFileStatus.UPDATED && it.status != DateFileStatus.EXCLUDED || it.message != null }
-            .map { r ->
-                val label = when (r.status) {
-                    DateFileStatus.UPDATED -> Res.string.dates_status_updated.text()
-                    DateFileStatus.ALREADY_CORRECT -> Res.string.dates_status_already_correct.text()
-                    DateFileStatus.EXCLUDED -> Res.string.dates_status_excluded.text()
-                    DateFileStatus.ERROR -> Res.string.dates_status_error.text()
-                    DateFileStatus.PARTIAL -> Res.string.dates_status_partial.text()
-                    DateFileStatus.NOT_PROCESSED -> Res.string.dates_status_not_processed.text()
-                }
-                raw("${r.fileName.asShown()}: ") + label + (r.message?.let { raw(" — ") + it } ?: Localized.EMPTY)
-            }
         val kind = when {
             errors > 0 || partial > 0 -> MessageKind.ERROR
             o.cancelled || notDone > 0 -> MessageKind.WARNING
             else -> MessageKind.SUCCESS
         }
-        return DatesResultUi(summary, details, o.log, kind)
+        return SummaryUi(text, kind)
     }
 
     fun close() = scope.cancel()

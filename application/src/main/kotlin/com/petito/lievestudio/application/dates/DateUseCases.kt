@@ -1,6 +1,5 @@
 package com.petito.lievestudio.application.dates
 
-import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.numbering.sameFile
@@ -43,14 +42,10 @@ class ReadMediaDetails(private val reader: MetadataReader) {
         if (snapshot.items.isEmpty()) emptyMap() else reader.read(snapshot.items.map { snapshot.pathOf(it) })
 }
 
-enum class DateFileStatus { UPDATED, ALREADY_CORRECT, EXCLUDED, ERROR, PARTIAL, NOT_PROCESSED }
+enum class DateFileStatus { UPDATED, ALREADY_CORRECT, ERROR, PARTIAL, NOT_PROCESSED }
 
-data class DateFileResult(
-    val fileName: String,
-    val status: DateFileStatus,
-    val message: Localized?,
-    val verifiedTags: List<String> = emptyList(),
-)
+/** [message]: motivo di un file non riuscito o riuscito solo in parte. */
+data class DateFileResult(val fileName: String, val status: DateFileStatus, val message: Localized? = null)
 
 data class DatesProgress(val done: Int, val total: Int, val currentFile: String?)
 
@@ -58,16 +53,8 @@ data class DatesOutcome(
     val results: List<DateFileResult>,
     val cancelled: Boolean,
     val stale: Localized? = null,
-    val log: Localized,
 ) {
     fun count(status: DateFileStatus) = results.count { it.status == status }
-}
-
-/** Registro dell'operazione, righe nelle due lingue. */
-private class LocalizedLog {
-    private val lines = mutableListOf<Localized>()
-    fun appendLine(line: Localized) { lines += line }
-    fun text(): Localized = Localized.of { l -> lines.joinToString("") { it[l] + "\n" } }
 }
 
 /**
@@ -92,39 +79,36 @@ class ApplyDates(
     ): DatesOutcome = coordinator.runExclusive(OperationKind.DATES) {
         val live = session.currentSnapshot
         if (live == null || live.folder != snapshot.folder || live.revision != snapshot.revision) {
-            return@runExclusive DatesOutcome(emptyList(), false, Res.string.folder_changed_check_preview.text(), Localized.EMPTY)
+            return@runExclusive DatesOutcome(emptyList(), false, Res.string.folder_changed_check_preview.text())
         }
         if (!plan.canApply) {
-            return@runExclusive DatesOutcome(emptyList(), false, Res.string.dates_error_invalid_plan.text(), Localized.EMPTY)
+            return@runExclusive DatesOutcome(emptyList(), false, Res.string.dates_error_invalid_plan.text())
         }
-        val log = LocalizedLog()
         val results = mutableListOf<DateFileResult>()
         val todo = plan.assignments
         var cancelled = false
         todo.forEachIndexed { index, assignment ->
             if (cancelRequested.get()) {
                 cancelled = true
-                results += DateFileResult(assignment.item.fileName, DateFileStatus.NOT_PROCESSED, Res.string.dates_file_cancelled.text())
+                results += DateFileResult(assignment.item.fileName, DateFileStatus.NOT_PROCESSED)
                 return@forEachIndexed
             }
             onProgress(DatesProgress(index, todo.size, assignment.item.fileName))
             // Il file corrente si conclude anche se arriva un annullamento.
             val result = withContext(NonCancellable) {
-                processOne(snapshot, assignment, currentMetadata[snapshot.pathOf(assignment.item)], log)
+                processOne(snapshot, assignment, currentMetadata[snapshot.pathOf(assignment.item)])
             }
             results += result
         }
-        plan.exclusions.forEach { results += DateFileResult(it.item.fileName, DateFileStatus.EXCLUDED, null) }
         onProgress(DatesProgress(todo.size, todo.size, null))
         session.refresh()
-        DatesOutcome(results, cancelled, null, log.text())
+        DatesOutcome(results, cancelled)
     }
 
     private suspend fun processOne(
         snapshot: FolderSnapshot,
         assignment: DateAssignment,
         before: MetadataSnapshot?,
-        log: LocalizedLog,
     ): DateFileResult {
         val item = assignment.item
         val path = snapshot.pathOf(item)
@@ -135,17 +119,13 @@ class ApplyDates(
 
         val current = files.fingerprint(path)
         if (current == null || !sameFile(current, item.fingerprint)) {
-            log.appendLine(Res.string.dates_log_file_changed.text(expected, item.fileName))
             return DateFileResult(item.fileName, DateFileStatus.ERROR, Res.string.dates_file_changed.text())
         }
         if (before != null && tagsMatch(before, expected).size == DATE_TAGS.size && item.modifiedAt == instant) {
-            log.appendLine(Res.string.dates_log_already_correct.text(item.fileName, expected))
-            return DateFileResult(item.fileName, DateFileStatus.ALREADY_CORRECT, null, DATE_TAGS)
+            return DateFileResult(item.fileName, DateFileStatus.ALREADY_CORRECT)
         }
 
         val write = writer.writeDates(path, target)
-        log.appendLine(raw("${item.fileName} → $expected · exit ${write.exitCode}"))
-        if (write.log.isNotBlank()) log.appendLine(raw(write.log.trim().prependIndent("    ")))
         if (!write.succeeded) {
             return DateFileResult(item.fileName, DateFileStatus.ERROR, write.error ?: Res.string.dates_error_exiftool.text())
         }
@@ -161,29 +141,16 @@ class ApplyDates(
         }
         val fs = timeWriter.setTimes(path, instant)
         if (!fs.ok) {
-            val reason = fs.message ?: Localized.EMPTY
-            log.appendLine(Res.string.dates_log_filesystem.text(reason))
             return DateFileResult(
                 item.fileName, DateFileStatus.PARTIAL,
-                Res.string.dates_filesystem_not_set.text(reason), matched,
+                Res.string.dates_filesystem_not_set.text(fs.message ?: Localized.EMPTY),
             )
         }
-        val missing = DATE_TAGS.filter { it !in matched }
         val mismatched = present.filter { it !in matched }
-        return when {
-            mismatched.isNotEmpty() -> DateFileResult(
-                item.fileName, DateFileStatus.PARTIAL,
-                Res.string.dates_file_fields_not_updated.text(mismatched.joinToString()), matched,
-            )
-            else -> DateFileResult(
-                item.fileName, DateFileStatus.UPDATED,
-                if (missing.isNotEmpty()) {
-                    Res.string.dates_file_fields_missing.text(missing.joinToString())
-                } else {
-                    fs.precisionNote
-                },
-                matched,
-            )
+        return if (mismatched.isEmpty()) {
+            DateFileResult(item.fileName, DateFileStatus.UPDATED)
+        } else {
+            DateFileResult(item.fileName, DateFileStatus.PARTIAL, Res.string.dates_file_fields_not_updated.text(mismatched.joinToString()))
         }
     }
 

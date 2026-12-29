@@ -260,15 +260,6 @@ fun FileCheckbox(fileName: String, checked: Boolean, enabled: Boolean, onToggle:
     }
 }
 
-/** Pannello con bordo per contenuti non tabellari (risultati, registro). */
-@Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.clip(LieveShapes.panel).border(1.dp, MaterialTheme.colorScheme.outlineVariant, LieveShapes.panel),
-        content = content,
-    )
-}
-
 @Composable
 fun EmptyHint(text: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

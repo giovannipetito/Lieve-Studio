@@ -568,11 +568,21 @@ class AppGraphTest {
             dates.updateDate(id, "2026/08/20"); dates.updateTime(id, "09:00")
             waitUntil { dates.state.value.canApply }
             dates.requestApply(); dates.confirmApply()
-            waitUntil(120_000) { dates.state.value.result != null }
-            val result = dates.state.value.let { s ->
-                checkNotNull(s.result) { "date non aggiornate: running=${s.running} progress=${s.progress} canApply=${s.canApply} confirm=${s.confirm}" }
+            waitUntil(120_000) { dates.state.value.summary != null && !dates.state.value.running }
+            val dated = dates.state.value
+            println("Date: ${dated.summary?.text?.it}")
+            assertEquals("10 file aggiornati.", checkNotNull(dated.summary) { "date non aggiornate: $dated" }.text.it)
+            // La tabella è già aggiornata con le date appena scritte.
+            assertEquals(10, dated.preview.size)
+            assertEquals("2026/08/20  09:03", dated.preview.first { it.fileName.startsWith("3.") }.current.it)
+            System.getProperty("lieve.screenshots")?.let { out ->
+                val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+                    LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
+                }
+                scene.settle(20)
+                File(out, "42-datare-finito.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
             }
-            println("Date: ${result.summary.it}\n${result.details.joinToString("\n") { it.it }}")
             val jpg = work.toFile().listFiles()!!.first { it.name.startsWith("3.") }
             val proc = ProcessBuilder("/usr/local/bin/exiftool", "-s3", "-DateTimeOriginal", jpg.absolutePath).start()
             val dto = proc.inputStream.bufferedReader().readText().trim()

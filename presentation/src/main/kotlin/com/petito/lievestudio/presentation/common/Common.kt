@@ -7,6 +7,9 @@ import com.petito.lievestudio.application.port.MetadataSnapshot
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,23 +70,32 @@ fun interface SafeCanceller {
 class MediaDetailsCache(private val readDetails: ReadMediaDetails) {
     private val mutex = Mutex()
     private var key: Pair<Long, Long>? = null
-    private var pending: CompletableDeferred<Map<Path, MetadataSnapshot>>? = null
+    private var pending: CompletableDeferred<Map<Path, MetadataSnapshot>?>? = null
 
     suspend fun get(snapshot: FolderSnapshot): Map<Path, MetadataSnapshot> {
         val k = snapshot.sessionId to snapshot.revision
-        val deferred = mutex.withLock {
-            if (key != k || pending == null) {
-                key = k
-                pending = CompletableDeferred()
-                null
-            } else {
-                pending
+        while (true) {
+            val mine = CompletableDeferred<Map<Path, MetadataSnapshot>?>()
+            val running = mutex.withLock {
+                if (key == k) pending else { key = k; pending = mine; null }
             }
+            if (running == null) return read(snapshot, k, mine)
+            // null: chi stava leggendo è stato annullato, si riprova.
+            running.await()?.let { return it }
         }
-        if (deferred != null) return deferred.await()
-        val result = runCatching { readDetails(snapshot) }.getOrDefault(emptyMap())
-        mutex.withLock { if (key == k) pending?.complete(result) }
-        return result
+    }
+
+    private suspend fun read(snapshot: FolderSnapshot, k: Pair<Long, Long>, mine: CompletableDeferred<Map<Path, MetadataSnapshot>?>): Map<Path, MetadataSnapshot> {
+        try {
+            val result = try { readDetails(snapshot) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyMap() }
+            mine.complete(result)
+            return result
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { mutex.withLock { if (key == k) key = null } }
+            throw e
+        } finally {
+            mine.complete(null) // senza effetto se la lettura è riuscita
+        }
     }
 
     fun peek(snapshot: FolderSnapshot): Map<Path, MetadataSnapshot>? {

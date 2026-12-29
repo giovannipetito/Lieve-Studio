@@ -69,7 +69,6 @@ class StringsTest {
     @Test
     fun percentSpacesAndQuotesAreKept() {
         assertEquals("Compressione 2 di 5  ·  100%.mov", Res.string.compress_running.text(2, 5, "100%.mov").it)
-        assertEquals("    attributi filesystem: x", Res.string.dates_log_filesystem.text("x").it)
         assertEquals("Applicare l'ordine \"Nome (A–Z)\"?", Res.string.rename_order_confirm_title.text(Res.string.order_name.text()).it)
     }
 }

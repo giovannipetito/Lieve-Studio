@@ -127,17 +127,11 @@
 
     <!-- Datare -->
     <string name="dates_error_invalid_plan">Il piano non è valido.</string>
-    <string name="dates_file_cancelled">Annullato prima dell'elaborazione</string>
-    <string name="dates_log_file_changed">[%1$s] %2$s: file cambiato dopo l'anteprima, non elaborato</string>
     <string name="dates_file_changed">Il file è cambiato dopo l'anteprima.</string>
-    <string name="dates_log_already_correct">%1$s: già corretto (%2$s)</string>
     <string name="dates_error_exiftool">ExifTool ha restituito un errore.</string>
     <string name="dates_file_not_verified">Scrittura eseguita ma nessun campo verificato alla rilettura.</string>
-    <string name="dates_log_filesystem">    attributi filesystem: %1$s</string>
     <string name="dates_filesystem_not_set">Metadati aggiornati, date del filesystem non impostate: %1$s</string>
     <string name="dates_file_fields_not_updated">Campi non aggiornati: %1$s</string>
-    <string name="dates_file_fields_missing">Non presenti nel contenitore: %1$s</string>
-    <string name="dates_filesystem_reduced_precision">Il volume registra la data di modifica con precisione ridotta.</string>
     <string name="dates_filesystem_mismatch">La data di modifica letta non coincide (%1$s).</string>
     <string name="dates_filesystem_error">Impossibile impostare le date del file.</string>
     <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.</string>
@@ -153,8 +147,8 @@
     <string name="dates_warning_duplicate_number">Numero duplicato</string>
     <string name="dates_warning_number_out_of_range">Numero fuori dominio</string>
     <string name="dates_preview_reading">Lettura…</string>
-    <string name="dates_result_updated_one">1 aggiornato</string>
-    <string name="dates_result_updated_other">%1$s aggiornati</string>
+    <string name="dates_result_updated_one">1 file aggiornato</string>
+    <string name="dates_result_updated_other">%1$s file aggiornati</string>
     <string name="dates_result_already_correct_one">1 già corretto</string>
     <string name="dates_result_already_correct_other">%1$s già corretti</string>
     <string name="dates_result_partial_one">1 parziale</string>
@@ -163,12 +157,6 @@
     <string name="dates_result_not_processed_one">1 non elaborato</string>
     <string name="dates_result_not_processed_other">%1$s non elaborati</string>
     <string name="dates_result_cancelled">Operazione annullata: le date già scritte restano.</string>
-    <string name="dates_status_updated">aggiornato</string>
-    <string name="dates_status_already_correct">già corretto</string>
-    <string name="dates_status_excluded">escluso</string>
-    <string name="dates_status_error">errore</string>
-    <string name="dates_status_partial">parziale</string>
-    <string name="dates_status_not_processed">non elaborato</string>
     <string name="all_files">Tutti i file</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
     <string name="dates_field_from">Da</string>
@@ -194,8 +182,6 @@
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">Modifica file: %1$s</string>
     <string name="copy_log">Copia registro</string>
-    <string name="dates_new_preview">Nuova anteprima</string>
-    <string name="dates_result_all_updated">Tutti i file previsti sono stati aggiornati e verificati.</string>
     <string name="dates_confirm_title_one">Aggiornare 1 file originale?</string>
     <string name="dates_confirm_title_other">Aggiornare %1$s file originali?</string>
     <string name="dates_confirm_no_backup">Le date verranno modificate senza creare copie di sicurezza.</string>
