@@ -74,6 +74,8 @@ class CompressController(
     private var preset = CompressionPreset.DEFAULT
     /** Per nome: il file compresso è un file nuovo sul disco, con lo stesso nome. */
     private var results: Map<String, FileResult> = emptyMap()
+    /** File in compressione in questo momento: uno alla volta. */
+    private var current: MediaId? = null
     private var job: Job? = null
 
     init {
@@ -127,8 +129,12 @@ class CompressController(
 
     private fun result(item: MediaItem): FileResult? = results[item.fileName]?.takeIf { it.currentBytes == item.sizeBytes }
 
-    /** Un file appena compresso non si seleziona di nuovo: ogni passaggio in più toglierebbe qualità. */
-    private fun canCompress(item: MediaItem): Boolean = note(item) == null && result(item)?.ui?.kind != RowResultUi.Kind.DONE
+    /**
+     * Un file appena compresso non si seleziona di nuovo: ogni passaggio in più toglierebbe qualità. Nemmeno uno
+     * già ottimizzato: il risultato sarebbe lo stesso. Si può riprovare solo con quelli non riusciti.
+     */
+    private fun canCompress(item: MediaItem): Boolean =
+        note(item) == null && result(item)?.ui?.kind.let { it == null || it == RowResultUi.Kind.FAILED }
 
     private fun compressible(): List<MediaItem> = snapshot?.items.orEmpty().filter(::canCompress)
 
@@ -151,7 +157,8 @@ class CompressController(
                         kind = item.kind,
                         thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
                         current = Format.bytes(result?.originalBytes ?: item.sizeBytes),
-                        result = note(item)?.let { RowResultUi(it, RowResultUi.Kind.NOTE) } ?: result?.ui ?: RowResultUi.NONE,
+                        result = note(item)?.let { RowResultUi(it, RowResultUi.Kind.NOTE) } ?: result?.ui
+                            ?: if (item.id == current) RowResultUi.RUNNING else RowResultUi.NONE,
                         checked = item.id in selected,
                         checkable = canCompress(item) && !state.running,
                     )
@@ -183,6 +190,8 @@ class CompressController(
             override fun onFile(index: Int, item: MediaItem) {
                 title = Res.string.compress_running.text(index + 1, items.size, item.fileName.asShown())
                 show(0.0, title)
+                current = item.id
+                publish()
             }
 
             override fun onProgress(fraction: Double, remainingSeconds: Double?) {
@@ -195,6 +204,7 @@ class CompressController(
 
             override fun onResult(item: MediaItem, outcome: CompressionOutcome) {
                 outcomes += outcome
+                current = null
                 val result = resultUi(outcome)
                 val bytes = (outcome as? CompressionOutcome.Success)?.outputBytes ?: item.sizeBytes
                 results = results + (item.fileName to FileResult(result, item.sizeBytes, bytes))
@@ -211,6 +221,7 @@ class CompressController(
             } catch (e: OperationBusyException) {
                 busy = true
             }
+            current = null
             // La cartella è già stata riletta: l'esito si mostra subito sui file nuovi, senza attendere la notifica.
             session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
             if (snapshot?.sessionId == snap.sessionId) {

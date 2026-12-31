@@ -1,5 +1,12 @@
 package com.petito.lievestudio
 
+import com.petito.lievestudio.presentation.common.Tab
+import com.petito.lievestudio.domain.text.Language
+import androidx.compose.ui.unit.dp
+import org.jetbrains.skia.EncodedImageFormat
+import androidx.compose.ui.unit.Density
+import com.petito.lievestudio.ui.window.MainContent
+import com.petito.lievestudio.ui.theme.LieveTheme
 import com.petito.lievestudio.application.port.EncodeEvent
 import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.EncodeRequest
@@ -89,6 +96,15 @@ class CompressTest {
         fun row(name: String) = state.rows.first { it.fileName == name }
         fun result(name: String) = row(name).result.kind
         fun toggle(vararg names: String) = names.forEach { compress.toggleFile(row(it).id) }
+        fun picture(file: File, width: Int) {
+            window.selectTab(Tab.COMPRESS)
+            val scene = uiScene(width * 2, 760 * 2, Density(2f)) {
+                LieveTheme(false) { MainContent(window, scope.get(), scope.get(), scope.get(), compress, leadingInset = 0.dp) }
+            }
+            scene.settle(20)
+            file.writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            scene.close()
+        }
         fun run() {
             compress.start()
             waitUntil(120_000) { !state.running && state.summary != null }
@@ -156,7 +172,7 @@ class CompressTest {
             // Un file appena compresso non si comprime di nuovo.
             assertFalse(row("a.jpg").checkable)
             compress.setAll(true)
-            assertEquals(5, state.selectedCount)
+            assertEquals(3, state.selectedCount) // solo quelli non riusciti
         }
     }
 
@@ -172,10 +188,32 @@ class CompressTest {
         assertEquals(RowResultUi.Kind.FAILED, result("a.jpg"))
     }
 
+    /** Dopo un annullamento si riparte solo dai file che possono ancora cambiare. */
+    @Test fun optimizedFilesCannotBeSelectedAgain() = app("a.jpg", "lenta.jpg", "piccola.jpg", "rotta.jpg", "z.jpg", override = fake(FakeTools())) {
+        toggle("piccola.jpg", "rotta.jpg", "a.jpg"); run()
+        assertEquals("Già ottimizzato", row("piccola.jpg").result.text.it)
+        assertEquals(listOf("lenta.jpg", "rotta.jpg", "z.jpg"), state.rows.filter { it.checkable }.map { it.fileName })
+        compress.setAll(true)
+        assertTrue(state.allFiles); assertEquals(3, state.selectedCount)
+        compress.start()
+        waitUntil { result("lenta.jpg") == RowResultUi.Kind.RUNNING }
+        compress.cancel(); waitUntil { !state.running }
+        javax.swing.SwingUtilities.invokeAndWait {}
+        assertEquals("Già ottimizzato", row("piccola.jpg").result.text.it)
+        assertFalse(row("piccola.jpg").checkable); assertTrue(row("z.jpg").checkable)
+        // Un file cambiato nel frattempo è un file nuovo: si può scegliere di nuovo.
+        File(folder, "piccola.jpg").writeBytes(ByteArray(2000))
+        waitUntil { row("piccola.jpg").checkable }
+        assertTrue(row("piccola.jpg").checkable)
+    }
+
     @Test fun cancelKeepsCompressedFiles() = app("a.jpg", "lenta.jpg", "z.jpg", override = fake(FakeTools())) {
         compress.setAll(true)
         compress.start()
         waitUntil { result("a.jpg") == RowResultUi.Kind.DONE && names.any { it.startsWith(".lieve-") } }
+        // Indicatore solo sul file in corso; quelli in attesa restano con il trattino.
+        assertEquals(RowResultUi.Kind.RUNNING, result("lenta.jpg"))
+        assertEquals(RowResultUi.Kind.NONE, result("z.jpg"))
         assertTrue(state.running)
         // Il risultato di ogni file si vede subito, senza aspettare la fine degli altri.
         assertEquals("400 B  −60%", row("a.jpg").result.text.it)
@@ -186,6 +224,7 @@ class CompressTest {
         waitUntil { !state.running }
         assertEquals(listOf("a.jpg" to 400L, "lenta.jpg" to 1000L, "z.jpg" to 1000L), names.map { it to File(folder, it).length() })
         assertEquals("Compressione annullata  ·  1 file compresso  ·  Risparmiati 600 B", state.summary!!.text.it)
+        assertEquals(RowResultUi.Kind.NONE, result("lenta.jpg"))
         assertEquals(RowResultUi.Kind.NONE, result("z.jpg"))
     }
 
@@ -212,10 +251,31 @@ class CompressTest {
             writePhoto(jpg, "jpg")
             writePhoto(File(folder, "disegno.png"), "png")
             File(folder, "finta.jpg").writeText("non è una foto")
+            writePhoto(File(folder, "scambiata.jpg"), "png")
+            writePhoto(File(folder, "scambiata.png"), "jpg")
+            writePhoto(File(folder, "stampa.jpg"), "jpg", cmyk = true)
+            writePhoto(File(folder, "rovinata.png"), "png")
+            File(folder, "rovinata.png").let { it.writeBytes(it.readBytes().copyOf(5_000)) }
+            writePhoto(File(folder, "rovinata.jpg"), "jpg")
+            // Tagliata, o con un pezzo azzerato: djpegli da solo le accetterebbe, perdendo parte della foto.
+            writePhoto(File(folder, "rovinata-tagliata.jpg"), "jpg")
+            File(folder, "rovinata-tagliata.jpg").let { it.writeBytes(it.readBytes().copyOf(60_000)) }
+            writePhoto(File(folder, "rovinata-azzerata.jpg"), "jpg")
+            File(folder, "rovinata-azzerata.jpg").let { f -> f.writeBytes(f.readBytes().also { it.fill(0, 60_000, 64_000) }) }
+            // Tabella di Huffman impossibile: senza, i dati non si possono leggere.
+            File(folder, "rovinata.jpg").let { f ->
+                val b = f.readBytes()
+                val table = (0 until b.size - 1).first { b[it] == 0xFF.toByte() && b[it + 1] == 0xC4.toByte() }
+                f.writeBytes(b.also { it.fill(0xFE.toByte(), table + 5, table + 21) })
+            }
             val icc = File(folder, "srgb.icc").apply { writeBytes(ICC_Profile.getInstance(ColorSpace.CS_sRGB).data) }
             exiftool("-overwrite_original", "-DateTimeOriginal=2026:08:20 09:01:00", "-GPSLatitude=46.41", "-GPSLatitudeRef=N",
                 "-GPSLongitude=11.84", "-GPSLongitudeRef=E", "-Orientation#=6", "-Make=Prova", "-icc_profile<=${icc.path}", jpg.path)
             icc.delete()
+            // Come le foto passate da WhatsApp: una tabella vuota prima dei dati, che djpegli da solo rifiuta.
+            val bytes = jpg.readBytes()
+            val scan = (bytes.size - 2 downTo 0).first { bytes[it] == 0xFF.toByte() && bytes[it + 1] == 0xDA.toByte() }
+            jpg.writeBytes(bytes.copyOfRange(0, scan) + byteArrayOf(0xFF.toByte(), 0xC4.toByte(), 0, 2) + bytes.copyOfRange(scan, bytes.size))
             jpg.setLastModified(CREATED)
             val mov = File(folder, "clip.mov")
             run(tools.command(ExternalTool.FFMPEG)!! + listOf("-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc=s=640x360:r=30", "-t", "2",
@@ -235,6 +295,8 @@ class CompressTest {
         assertTrue("Orientation" in photoBefore && "ProfileDescription" in photoBefore && "GPSLatitude" in photoBefore, photoBefore)
         assertTrue("Model" in videoBefore && "GPSCoordinates" in videoBefore, videoBefore)
         val pixels = ImageIO.read(png)
+        val failing = names.filter { it.startsWith("finta") || it.startsWith("scambiata") || it.startsWith("stampa") || it.startsWith("rovinata") }
+            .associateWith { File(folder, it).readBytes().toList() }
         val before = names
         compress.setAll(true)
         run()
@@ -252,7 +314,28 @@ class CompressTest {
         val after = ImageIO.read(png)
         for (y in 0 until pixels.height) for (x in 0 until pixels.width) assertEquals(pixels.getRGB(x, y), after.getRGB(x, y))
         assertEquals("non è una foto", File(folder, "finta.jpg").readText())
-        assertEquals(RowResultUi.Kind.FAILED, result("finta.jpg"))
+        System.getProperty("lieve.screenshots")?.let { out ->
+            for ((name, width, language) in listOf(Triple("45-foto-non-riuscite", 960, Language.IT), Triple("46-en-min-failed-photos", 760, Language.EN))) {
+                window.setLanguage(language)
+                picture(File(File(out).apply { mkdirs() }, "$name.png"), width)
+            }
+            window.setLanguage(Language.IT)
+        }
+        // Ogni causa ha il suo messaggio e il file resta com'era.
+        for ((name, message) in mapOf(
+            "finta.jpg" to "Il file non è una foto riconosciuta.",
+            "scambiata.jpg" to "Il file è in realtà un PNG: convertilo in Convertire.",
+            "scambiata.png" to "Il file è in realtà un JPG: correggi l'estensione.",
+            "stampa.jpg" to "JPG con colori per la stampa (CMYK), non supportato.",
+            "rovinata.jpg" to "Foto rovinata o incompleta.",
+            "rovinata.png" to "Foto rovinata o incompleta.",
+            "rovinata-tagliata.jpg" to "Foto rovinata o incompleta.",
+            "rovinata-azzerata.jpg" to "Foto rovinata o incompleta.",
+        )) {
+            assertEquals(RowResultUi.Kind.FAILED, result(name), name)
+            assertEquals(message, row(name).result.text.it, name)
+            assertEquals(failing[name], File(folder, name).readBytes().toList(), name)
+        }
         assertTrue(names.none { it.startsWith(".lieve-") })
     }
 
@@ -266,7 +349,7 @@ class CompressTest {
     }
 
     /** Sfumature con grana leggera, salvate alla qualità massima (JPEG) o senza ottimizzazione (PNG). */
-    private fun writePhoto(file: File, format: String) {
+    private fun writePhoto(file: File, format: String, cmyk: Boolean = false) {
         val random = Random(7)
         val image = BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB)
         for (y in 0 until 400) for (x in 0 until 600) {
@@ -278,7 +361,8 @@ class CompressTest {
             ImageIO.createImageOutputStream(out).use { stream ->
                 writer.output = stream
                 val param = writer.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = 1f }
-                writer.write(null, IIOImage(image, null, null), param)
+                val raster = java.awt.image.Raster.createInterleavedRaster(java.awt.image.DataBuffer.TYPE_BYTE, 600, 400, 4, null)
+                writer.write(null, if (cmyk) IIOImage(raster, null, null) else IIOImage(image, null, null), param)
             }
         }
         writer.dispose()

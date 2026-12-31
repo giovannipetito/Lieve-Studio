@@ -94,8 +94,6 @@
     <string name="rename_names_taken_other">%1$s nomi sono già occupati. Controlla le righe evidenziate.</string>
     <string name="rename_conflicts">Conflitti di nome: %1$s</string>
     <string name="rename_all_correct">Tutti i nomi sono già corretti.</string>
-    <string name="rename_live_photos_one">1 possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare.</string>
-    <string name="rename_live_photos_other">%1$s possibili Live Photo (foto e video con lo stesso nome): dopo la rinomina l'associazione per nome può cambiare.</string>
     <string name="rename_sidecars_one">1 file ausiliario (XMP/AAE) non verrà rinominato né modificato.</string>
     <string name="rename_sidecars_other">%1$s file ausiliari (XMP/AAE) non verranno rinominati né modificati.</string>
     <string name="rename_compressed_copies_one">La sequenza include 1 copia compressa.</string>
@@ -190,6 +188,7 @@
     <!-- Convertire -->
     <string name="convert_column_current">Formato attuale</string>
     <string name="convert_column_new">Nuovo formato</string>
+    <string name="convert_not_supported">Non convertibile</string>
     <string name="convert_not_needed">Già corretto</string>
     <string name="convert_files">Converti %1$s</string>
     <string name="convert_running">Conversione %1$s di %2$s  ·  %3$s</string>
@@ -209,7 +208,13 @@
     <string name="compress_error_unsupported_track">Il contenitore non accetta una delle tracce.</string>
     <string name="compress_error_odd_dimensions">Il codificatore non accetta le dimensioni del video (lato dispari). L'algoritmo non è stato modificato.</string>
     <string name="compress_error_no_valid_output">FFmpeg ha terminato senza produrre un file valido.</string>
-    <string name="compress_failed_exit_code">La compressione non è riuscita (codice di uscita %1$s).</string>
+    <string name="compress_error_fake_jpg">Il file è in realtà un %1$s: convertilo in Convertire.</string>
+    <string name="compress_error_wrong_extension">Il file è in realtà un %1$s: correggi l'estensione.</string>
+    <string name="compress_error_cmyk">JPG con colori per la stampa (CMYK), non supportato.</string>
+    <string name="compress_error_not_photo">Il file non è una foto riconosciuta.</string>
+    <string name="compress_error_damaged_photo">Foto rovinata o incompleta.</string>
+    <string name="compress_failed_unexpected">Compressione non riuscita per un errore imprevisto (codice %1$s).</string>
+    <string name="convert_failed_unexpected">Conversione non riuscita per un errore imprevisto (codice %1$s).</string>
     <string name="compress_column_current">Dimensione attuale</string>
     <string name="compress_column_new">Nuova dimensione</string>
     <string name="compress_files">Comprimi %1$s</string>

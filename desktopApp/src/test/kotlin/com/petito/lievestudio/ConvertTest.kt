@@ -135,12 +135,70 @@ class ConvertTest {
         assertEquals("a.jpg è già occupato da un altro file.", row("a.heic").result.text.it)
     }
 
+    /** Finti JPG: formato vero in evidenza, stesso nome dopo la conversione. Le GIF non si convertono. */
+    @Test fun fakeJpgsKeepTheirName() = app("a.JPG" to "RIFF0000WEBP a", "b.jpg" to "GIF89a", "c.jpg" to "RIFF0000WEBP c", "d.jpg" to "testo") {
+        assertEquals(listOf("WebP" to "JPG", "GIF" to "Non convertibile", "WebP" to "JPG", "JPG" to "Già corretto"), state.rows.map { it.current.it to it.result.text.it })
+        assertEquals(listOf(true, true, true, false), state.rows.map { it.currentWarning })
+        assertEquals(listOf(true, false, true, false), state.rows.map { it.checkable })
+        RecordingShell.trashAvailable = false
+        try {
+            toggle("a.JPG"); run()
+        } finally {
+            RecordingShell.trashAvailable = true
+        }
+        assertEquals("RIFF0000WEBP a", contents["a.JPG"]); assertEquals(RowResultUi.Kind.FAILED, row("a.JPG").result.kind)
+        convert.setAll(true); assertEquals(2, state.selectedCount)
+        run()
+        assertEquals(mapOf("a.JPG" to "jpg di RIFF0000WEBP a", "b.jpg" to "GIF89a", "c.jpg" to "jpg di RIFF0000WEBP c", "d.jpg" to "testo"), contents)
+        assertEquals(setOf("a.JPG", "c.jpg"), RecordingShell.trash.keys.toSet())
+        assertEquals("WebP" to "JPG", row("a.JPG").let { it.current.it to it.result.text.it })
+        assertFalse(row("a.JPG").currentWarning); assertFalse(row("a.JPG").checkable)
+        // "Annulla modifiche" in Rinominare non trova nulla da ripristinare: i nomi non sono cambiati.
+        assertFalse(numbering.state.value.canUndo)
+        assertTrue(folder.list()!!.none { it.startsWith(".lieve-") })
+    }
+
+    @Test fun realFakeJpgsBecomeJpg() {
+        if (!realTools()) return
+        app(override = module {}, prepare = { folder ->
+            val image = BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply { color = Color.RED; fillRect(0, 0, 300, 200); dispose() }
+            val png = File(folder, "png.jpg"); ImageIO.write(image, "png", png)
+            ImageIO.write(image, "gif", File(folder, "gif.jpg"))
+            ImageIO.write(image, "jpg", File(folder, "vero.jpg"))
+            run(tools.command(ExternalTool.FFMPEG)!! + listOf("-v", "error", "-nostdin", "-i", png.path, "-c:v", "libwebp", "-f", "webp", File(folder, "webp.JPG").path))
+            run(listOf("/usr/bin/sips", "-s", "format", "heic", png.path, "--out", File(folder, "x.heic").path))
+            run(tools.command(ExternalTool.EXIFTOOL)!! + listOf("-overwrite_original", "-DateTimeOriginal=2026:08:20 09:01:00", File(folder, "x.heic").path))
+            File(folder, "x.heic").renameTo(File(folder, "heic.jpeg"))
+        }) {
+            val before = folder.listFiles()!!.associate { it.name to it.readBytes().toList() }
+            snap("47-min-convertire-finti-jpg")
+            convert.setAll(true); assertEquals(3, state.selectedCount); run()
+            val report = state.rows.joinToString { "${it.fileName}: ${it.result.text.it}" }
+            assertEquals(before.keys, folder.list()!!.toSet(), report)
+            for (name in listOf("png.jpg", "webp.JPG", "heic.jpeg")) {
+                val file = File(folder, name)
+                assertEquals(listOf(0xFF, 0xD8, 0xFF), file.readBytes().take(3).map { it.toInt() and 0xFF }, report)
+                val image = ImageIO.read(file)
+                assertEquals(300 to 200, image.width to image.height)
+                Color(image.getRGB(150, 100)).let { assertTrue(it.red > 240 && it.green < 15 && it.blue < 15, "$name $it") }
+                assertEquals(before[name], RecordingShell.trash[name]!!.toList())
+            }
+            assertEquals("2026:08:20 09:01:00", run(tools.command(ExternalTool.EXIFTOOL)!! + listOf("-s3", "-DateTimeOriginal", File(folder, "heic.jpeg").path)).trim())
+            for (name in listOf("gif.jpg", "vero.jpg")) assertEquals(before[name], File(folder, name).readBytes().toList())
+            snap("48-min-convertire-finti-jpg-finito")
+        }
+    }
+
     @Test fun cancelKeepsConvertedFiles() = app("1.heic" to "a", "2.mov" to "lento", "3.heic" to "c") {
         convert.setAll(true)
         snap("29-min-convertire")
         convert.start()
         waitUntil { File(folder, "1.jpg").exists() && state.progress?.text?.it == "Conversione 2 di 3  ·  2.mov  ·  50%" }
         assertEquals(0.5f, state.progress!!.fraction)
+        // Indicatore solo sul file in corso; quelli in attesa mostrano ancora il formato di arrivo.
+        assertEquals(RowResultUi.Kind.RUNNING, row("2.mov").result.kind)
+        assertEquals("JPG", row("3.heic").result.text.it)
         snap("30-min-convertire-in-corso")
         toggle("3.heic"); assertEquals(3, state.selectedCount)
         assertTrue(state.running)
@@ -148,6 +206,7 @@ class ConvertTest {
         convert.cancel(); idle()
         assertEquals(mapOf("1.jpg" to "jpg di a", "2.mov" to "lento", "3.heic" to "c"), contents)
         assertEquals("Conversione annullata  ·  1 file convertito", state.summary!!.text.it)
+        assertEquals("MP4", row("2.mov").result.text.it)
         assertTrue(folder.list()!!.none { it.startsWith(".lieve-") })
         snap("31-min-convertire-annullata")
     }

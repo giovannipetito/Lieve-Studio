@@ -12,10 +12,12 @@ object ConversionRules {
     fun targetExtension(item: MediaItem): String? {
         val current = item.extension?.lowercase()
         return when (item.kind) {
-            MediaKind.PHOTO -> "jpg".takeIf { current !in jpeg }
+            MediaKind.PHOTO -> "jpg".takeIf { current !in jpeg || (item.realFormat != null && item.realFormat != "GIF") }
             MediaKind.VIDEO -> "mp4".takeIf { current != "mp4" }
         }
     }
+
+    fun isJpeg(fileName: String): Boolean = FileNameParts.of(fileName).extension?.lowercase() in jpeg
 
     fun targetName(fileName: String, extension: String): String = FileNameParts.of(fileName).base + ".$extension"
 }

@@ -225,15 +225,6 @@ class NumberingController(
 
     private fun warningsFor(snap: FolderSnapshot, missingKeys: Int): List<Localized> {
         val out = mutableListOf<Localized>()
-        val byBase = snap.items.groupBy { it.baseName.lowercase() }
-        val livePairs = byBase.values.count { g -> g.any { it.kind == MediaKind.PHOTO } && g.any { it.kind == MediaKind.VIDEO } }
-        if (livePairs > 0) {
-            out += if (livePairs == 1) {
-                Res.string.rename_live_photos_one.text()
-            } else {
-                Res.string.rename_live_photos_other.text(livePairs)
-            }
-        }
         val sidecars = snap.excluded.count { it.reason == ExclusionReason.SIDECAR }
         if (sidecars > 0) out += if (sidecars == 1) {
             Res.string.rename_sidecars_one.text()

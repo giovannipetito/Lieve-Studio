@@ -94,8 +94,6 @@
     <string name="rename_names_taken_other">%1$s names are already taken. Check the highlighted rows.</string>
     <string name="rename_conflicts">Name conflicts: %1$s</string>
     <string name="rename_all_correct">All names are already correct.</string>
-    <string name="rename_live_photos_one">1 possible Live Photo (photo and video with the same name): renaming may break the match by name.</string>
-    <string name="rename_live_photos_other">%1$s possible Live Photos (photo and video with the same name): renaming may break the match by name.</string>
     <string name="rename_sidecars_one">1 sidecar file (XMP/AAE) will not be renamed or modified.</string>
     <string name="rename_sidecars_other">%1$s sidecar files (XMP/AAE) will not be renamed or modified.</string>
     <string name="rename_compressed_copies_one">The sequence includes 1 compressed copy.</string>
@@ -190,6 +188,7 @@
     <!-- Convertire -->
     <string name="convert_column_current">Current format</string>
     <string name="convert_column_new">New format</string>
+    <string name="convert_not_supported">Not convertible</string>
     <string name="convert_not_needed">Already correct</string>
     <string name="convert_files">Convert %1$s</string>
     <string name="convert_running">Converting %1$s of %2$s  ·  %3$s</string>
@@ -209,7 +208,13 @@
     <string name="compress_error_unsupported_track">The container does not accept one of the tracks.</string>
     <string name="compress_error_odd_dimensions">The encoder does not accept the video dimensions (odd side). The algorithm was not changed.</string>
     <string name="compress_error_no_valid_output">FFmpeg finished without producing a valid file.</string>
-    <string name="compress_failed_exit_code">Compression failed (exit code %1$s).</string>
+    <string name="compress_error_fake_jpg">The file is actually a %1$s: convert it in Convert.</string>
+    <string name="compress_error_wrong_extension">The file is actually a %1$s: fix the extension.</string>
+    <string name="compress_error_cmyk">JPG with print colours (CMYK), not supported.</string>
+    <string name="compress_error_not_photo">The file is not a recognised photo.</string>
+    <string name="compress_error_damaged_photo">Damaged or incomplete photo.</string>
+    <string name="compress_failed_unexpected">Compression failed due to an unexpected error (code %1$s).</string>
+    <string name="convert_failed_unexpected">Conversion failed due to an unexpected error (code %1$s).</string>
     <string name="compress_column_current">Current size</string>
     <string name="compress_column_new">New size</string>
     <string name="compress_files">Compress %1$s</string>

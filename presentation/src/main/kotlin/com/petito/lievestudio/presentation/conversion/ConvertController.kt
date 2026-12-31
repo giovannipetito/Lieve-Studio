@@ -69,6 +69,8 @@ class ConvertController(
     private var selected: Set<MediaId> = emptySet()
     /** Per nome: il file convertito è un file nuovo sul disco. */
     private var results: Map<String, FileResult> = emptyMap()
+    /** File in conversione in questo momento: uno alla volta. */
+    private var current: MediaId? = null
     private var job: Job? = null
 
     init {
@@ -108,7 +110,7 @@ class ConvertController(
 
     private fun convertible(): List<MediaItem> = snapshot?.items.orEmpty().filter { ConversionRules.targetExtension(it) != null }
 
-    private fun format(item: MediaItem): Localized = raw(item.extension.orEmpty().uppercase())
+    private fun format(item: MediaItem): Localized = raw(item.realFormat ?: item.extension.orEmpty().uppercase())
 
     private fun publish() {
         val snap = snapshot
@@ -129,8 +131,12 @@ class ConvertController(
                         kind = item.kind,
                         thumbnailKey = "${snap.sessionId}:${item.id}:${item.sizeBytes}:${item.modifiedAt}",
                         current = result?.format ?: format(item),
-                        result = result?.ui
-                            ?: if (target == null) RowResultUi(Res.string.convert_not_needed.text(), RowResultUi.Kind.NOTE)
+                        currentWarning = item.realFormat != null,
+                        result = result?.ui ?: RowResultUi.RUNNING.takeIf { item.id == current }
+                            ?: if (target == null) {
+                                val note = if (item.realFormat != null) Res.string.convert_not_supported else Res.string.convert_not_needed
+                                RowResultUi(note.text(), RowResultUi.Kind.NOTE)
+                            }
                             else RowResultUi(raw(target.uppercase()), RowResultUi.Kind.NOTE),
                         checked = item.id in selected,
                         checkable = target != null && !state.running,
@@ -161,6 +167,8 @@ class ConvertController(
             override fun onFile(index: Int, item: MediaItem) {
                 title = Res.string.convert_running.text(index + 1, items.size, item.fileName.asShown())
                 show(0.0, title)
+                current = item.id
+                publish()
             }
 
             override fun onProgress(fraction: Double) = show(fraction, title + "  ·  ${Format.percent(fraction * 100)}")
@@ -169,6 +177,7 @@ class ConvertController(
                 _state.update { it.copy(progress = ProgressUi(text, ((done + failed + fraction) / items.size).toFloat())) }
 
             override fun onResult(item: MediaItem, newName: String, error: Localized?) {
+                current = null
                 val result = if (error == null) {
                     done++
                     RowResultUi(raw(newName.substringAfterLast('.').uppercase()), RowResultUi.Kind.DONE)
@@ -192,6 +201,7 @@ class ConvertController(
             } catch (e: OperationBusyException) {
                 busy = true
             }
+            current = null
             // La cartella è già stata riletta: l'esito si mostra subito sui file nuovi, senza attendere la notifica.
             session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
             if (snapshot?.sessionId == snap.sessionId) {

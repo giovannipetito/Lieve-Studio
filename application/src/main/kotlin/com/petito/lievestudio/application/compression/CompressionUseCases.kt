@@ -207,6 +207,6 @@ class CompressFiles(
         EncodeFailure.TOOL_MISSING -> Res.string.tool_ffmpeg_missing.text()
         EncodeFailure.UNKNOWN, null ->
             if (exitCode == 0) Res.string.compress_error_no_valid_output.text()
-            else Res.string.compress_failed_exit_code.text(exitCode ?: Res.string.unknown.text())
+            else Res.string.compress_failed_unexpected.text(exitCode ?: Res.string.unknown.text())
     }
 }

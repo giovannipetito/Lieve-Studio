@@ -48,7 +48,8 @@ class ConvertFiles(
             try {
                 items.forEachIndexed { index, item ->
                     val extension = ConversionRules.targetExtension(item) ?: return@forEachIndexed
-                    val newName = ConversionRules.targetName(item.fileName, extension)
+                    // Un finto JPG tiene il suo nome: cambia solo il contenuto.
+                    val newName = if (item.realFormat != null) item.fileName else ConversionRules.targetName(item.fileName, extension)
                     listener.onFile(index, item)
                     val error = convert(snapshot, item, newName, listener)
                     if (error == null) converted[item.fileName] = newName
@@ -64,7 +65,8 @@ class ConvertFiles(
         val target = snapshot.folder.resolve(newName)
         suspend fun unchanged() = files.fingerprint(source)?.let { sameFile(it, item.fingerprint) } == true
         if (!unchanged()) return Res.string.compress_error_changed.text()
-        if (files.exists(target)) return Res.string.rename_error_target_taken.text(newName)
+        val sameName = target == source
+        if (!sameName && files.exists(target)) return Res.string.rename_error_target_taken.text(newName)
         try {
             val dir = files.createPrivateDirectory(snapshot.folder, ".lieve-convert-")
             try {
@@ -79,13 +81,15 @@ class ConvertFiles(
                 if (!unchanged()) return Res.string.compress_error_changed.text()
                 return withContext(NonCancellable) {
                     files.prepareReplacement(source, output)
-                    files.moveNoReplace(output, target)
+                    // Con lo stesso nome il posto si libera solo quando l'originale è nel Cestino.
+                    if (!sameName) files.moveNoReplace(output, target)
                     if (shell.moveToTrash(source)) {
+                        if (sameName) files.moveNoReplace(output, target)
                         history.recordConversion(snapshot, item.fileName, newName)
                         null
                     } else {
                         // Senza Cestino resta solo l'originale, mai due copie dello stesso file.
-                        files.deleteIfExists(target)
+                        if (!sameName) files.deleteIfExists(target)
                         Res.string.convert_error_no_trash.text()
                     }
                 }

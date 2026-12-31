@@ -8,10 +8,12 @@ import java.nio.file.Path
 
 /** Ultima colonna di Convertire e Comprimere: mai una stima. */
 data class RowResultUi(val text: Localized, val kind: Kind) {
-    enum class Kind { NONE, NOTE, DONE, FAILED }
+    enum class Kind { NONE, RUNNING, NOTE, DONE, FAILED }
 
     companion object {
         val NONE = RowResultUi(raw("—"), Kind.NONE)
+        /** File in lavorazione: la tabella mostra un indicatore circolare. */
+        val RUNNING = RowResultUi(Localized.EMPTY, Kind.RUNNING)
     }
 }
 
@@ -23,6 +25,8 @@ data class MediaRowUi(
     val kind: MediaKind,
     val thumbnailKey: String,
     val current: Localized,
+    /** Il formato vero non corrisponde all'estensione. */
+    val currentWarning: Boolean = false,
     val result: RowResultUi,
     val checked: Boolean,
     val checkable: Boolean,

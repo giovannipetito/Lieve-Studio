@@ -7,7 +7,7 @@ su una cartella di foto e video:
 
 - **Rinomina** i file con numeri progressivi nell'ordine scelto (nome, data di creazione, modifica o acquisizione),
   con riordino manuale e ripristino dei nomi e dell'ordine originali;
-- **Converte** in JPG le foto HEIC, HEIF e PNG e in MP4 i video MOV e M4V scelti in tabella (originali nel Cestino): i video
+- **Converte** in JPG le foto HEIC, HEIF e PNG (anche i PNG, WebP e HEIC con estensione .jpg) e in MP4 i video MOV e M4V scelti in tabella (originali nel Cestino): i video
   H.264 e HEVC cambiano contenitore senza ricodificare le immagini;
 - **Comprime** foto e video scelti in tabella: il file compresso prende il nome dell'originale, che va nel Cestino:
   JPEG con jpegli (4:4:4, stessa risoluzione), PNG senza perdita con oxipng, video in HEVC (CRF 26,

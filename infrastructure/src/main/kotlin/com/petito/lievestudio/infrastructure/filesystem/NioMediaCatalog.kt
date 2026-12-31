@@ -1,5 +1,7 @@
 package com.petito.lievestudio.infrastructure.filesystem
 
+import com.petito.lievestudio.domain.conversion.ConversionRules
+import com.petito.lievestudio.infrastructure.photo.disguisedFormat
 import com.petito.lievestudio.application.port.FolderProblem
 import com.petito.lievestudio.application.port.FolderScanResult
 import com.petito.lievestudio.application.port.MediaCatalog
@@ -88,7 +90,10 @@ class NioMediaCatalog : MediaCatalog {
                                 ?: MediaId("n:" + UUID.randomUUID())
                         }
                     }
-                    items += MediaItem(id, name, kind, attrs.size(), created, modified, fileKey)
+                    items += MediaItem(
+                        id, name, kind, attrs.size(), created, modified, fileKey,
+                        realFormat = if (ConversionRules.isJpeg(name)) disguisedFormat(entry) else null,
+                    )
                 }
             }
         } catch (e: AccessDeniedException) {

@@ -8,6 +8,7 @@ import com.petito.lievestudio.domain.compression.CompressionPreset
 import com.petito.lievestudio.domain.compression.CompressionProfile
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.infrastructure.photo.PhotoArguments
+import com.petito.lievestudio.infrastructure.photo.disguisedFormat
 import com.petito.lievestudio.infrastructure.process.ProcessEvent
 import com.petito.lievestudio.infrastructure.process.ProcessRunner
 import com.petito.lievestudio.infrastructure.tools.ToolLocator
@@ -36,7 +37,7 @@ object ConversionArguments {
     fun decodeHeic(input: String, output: String) = listOf("-nostdin", "-v", "error", "-i", input) + onePng(output)
 
     /** Le parti trasparenti diventano bianche: il JPG non ha trasparenza. */
-    fun flattenPng(input: String, output: String) = listOf(
+    fun flatten(input: String, output: String) = listOf(
         "-nostdin", "-v", "error", "-i", input, "-filter_complex",
         "[0]format=rgba,split[a][b];[a]drawbox=c=white:t=fill:replace=1[w];[w][b]overlay=format=auto,format=rgb24",
     ) + onePng(output)
@@ -90,11 +91,12 @@ class ToolMediaConverter(
 ) : MediaConverter {
     /** Come in Comprimere si lavora su una copia con un nome semplice, adatto anche agli strumenti su Windows. */
     override suspend fun toJpeg(source: Path, output: Path): Localized? {
-        val png = source.fileName.toString().endsWith(".png", ignoreCase = true)
-        val input = if (png) "input.png" else "input.heic"
+        val extension = (disguisedFormat(source) ?: source.fileName.toString().substringAfterLast('.')).lowercase()
+        val heic = extension == "heic" || extension == "heif"
+        val input = "input.$extension"
         withContext(io) { Files.copy(source, output.resolveSibling(input)) }
         val dir = output.parent
-        val decode = if (png) ConversionArguments.flattenPng(input, DECODED) else ConversionArguments.decodeHeic(input, DECODED)
+        val decode = if (heic) ConversionArguments.decodeHeic(input, DECODED) else ConversionArguments.flatten(input, DECODED)
         return tool(ExternalTool.FFMPEG, decode, dir)
             ?: checkSize(input, dir)
             ?: tool(ExternalTool.CJPEGLI, PhotoArguments.encodeJpeg(DECODED, output.fileName.toString()), dir)
@@ -129,13 +131,13 @@ class ToolMediaConverter(
         EncodeFailure.NO_SPACE -> Res.string.compress_error_disk_full.text()
         EncodeFailure.CORRUPT_INPUT -> Res.string.compress_error_unreadable_format.text()
         EncodeFailure.INCOMPATIBLE_TRACK -> Res.string.compress_error_unsupported_track.text()
-        else -> Res.string.compress_failed_exit_code.text(exitCode)
+        else -> Res.string.convert_failed_unexpected.text(exitCode)
     }
 
     private suspend fun tool(tool: ExternalTool, args: List<String>, dir: Path): Localized? {
         val command = locator.command(tool) ?: return missing(tool)
         val result = runner.run(command + args, workingDir = dir.toFile())
-        return if (result.exitCode == 0) null else Res.string.compress_failed_exit_code.text(result.exitCode)
+        return if (result.exitCode == 0) null else Res.string.convert_failed_unexpected.text(result.exitCode)
     }
 
     /** Un FFmpeg vecchio estrae un solo riquadro dell'HEIC senza segnalare errori: la foto deve essere intera. */

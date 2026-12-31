@@ -53,6 +53,8 @@ data class MediaItem(
     val createdAt: Instant?,
     val modifiedAt: Instant,
     val fileKey: String?,
+    /** Formato vero di un finto JPG ("PNG", "WebP", "HEIC" o "GIF" con estensione .jpg), altrimenti null. */
+    val realFormat: String? = null,
 ) {
     val extension: String? get() = FileNameParts.of(fileName).extension
     val baseName: String get() = FileNameParts.of(fileName).base

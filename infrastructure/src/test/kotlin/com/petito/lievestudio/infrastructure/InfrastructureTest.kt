@@ -1,6 +1,8 @@
 package com.petito.lievestudio.infrastructure
 
 import com.petito.lievestudio.infrastructure.photo.PhotoArguments
+import com.petito.lievestudio.infrastructure.photo.photoFailure
+import com.petito.lievestudio.infrastructure.photo.withoutEmptyHuffmanTables
 import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.HostPlatform
 import com.petito.lievestudio.application.port.VideoProbeResult
@@ -58,6 +60,32 @@ class FfmpegArgumentsTest {
 }
 
 class PhotoArgumentsTest {
+    @Test fun photoFailureExplainsTheCause() {
+        fun check(head: String, output: String = "jpegli decoding failed") = photoFailure(head.toByteArray(Charsets.ISO_8859_1), "JPG", output, 1).it
+        assertEquals("Il file è in realtà un WebP: convertilo in Convertire.", check("RIFF1234WEBPVP8 "))
+        assertEquals("Il file è in realtà un HEIC: convertilo in Convertire.", check("\u0000\u0000\u0000\u0018ftypheic0000"))
+        assertEquals("Il file è in realtà un GIF: correggi l'estensione.", check("GIF87a......"))
+        assertEquals("Il file non è una foto riconosciuta.", check(""))
+        assertEquals("Foto rovinata o incompleta.", check("\u00FF\u00D8\u00FF"))
+        // Senza indizi sulla foto (per esempio disco pieno) non si dà la colpa al file.
+        assertEquals("Compressione non riuscita per un errore imprevisto (codice 1).", check("\u00FF\u00D8\u00FF", "Failed to write"))
+    }
+
+    /** Si tolgono solo le tabelle vuote: non quelle piene, né gli stessi byte dentro i metadati o i dati compressi. */
+    @Test fun emptyHuffmanTablesAreRemoved() {
+        fun bytes(hex: String) = hex.split(" ").map { it.toInt(16).toByte() }.toByteArray()
+        val app = "FF E1 00 06 FF C4 00 02"
+        val table = "FF C4 00 03 07"
+        val scan = "FF DA 00 02 11 FF 00 C4 FF D0 22"
+        val empty = "FF C4 00 02"
+        val clean = bytes("FF D8 $app $table $scan $scan FF D9")
+        assertTrue(withoutEmptyHuffmanTables(clean) === clean)
+        assertEquals(clean.toList(), withoutEmptyHuffmanTables(bytes("FF D8 $app $empty $table $scan $empty $scan FF D9")).toList())
+        for (broken in listOf(ByteArray(0), bytes("FF D8 FF"), bytes("FF D8 FF C4 FF FF 00"), "testo".toByteArray())) {
+            assertTrue(withoutEmptyHuffmanTables(broken) === broken)
+        }
+    }
+
     /** JPEG a 4:4:4 senza ridimensionamento, PNG senza perdita. */
     @Test fun exactArguments() {
         assertEquals(

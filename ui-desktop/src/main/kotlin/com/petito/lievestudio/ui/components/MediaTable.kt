@@ -1,5 +1,7 @@
 package com.petito.lievestudio.ui.components
 
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,18 +98,29 @@ private fun MediaRow(row: MediaRowUi, onToggle: () -> Unit) {
             Spacer(Modifier.width(LieveDimens.m))
             Text(row.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(row.current.localized(), Modifier.weight(1f).padding(end = LieveDimens.columnGap), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        val done = row.result.kind == RowResultUi.Kind.DONE
-        Text(
-            row.result.text.localized(), Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal),
-            color = when (row.result.kind) {
-                RowResultUi.Kind.DONE -> c.newValue
-                RowResultUi.Kind.FAILED -> c.danger
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = if (row.result.kind == RowResultUi.Kind.FAILED) 2 else 1, overflow = TextOverflow.Ellipsis,
-        )
+        Row(Modifier.weight(1f).padding(end = LieveDimens.columnGap), verticalAlignment = Alignment.CenterVertically) {
+            Text(row.current.localized(), style = MaterialTheme.typography.bodyMedium, color = if (row.currentWarning) c.warning else Color.Unspecified, maxLines = 1)
+            if (row.currentWarning) {
+                Spacer(Modifier.width(6.dp))
+                Icon(LieveIcons.Warning, contentDescription = null, tint = c.warning, modifier = Modifier.size(LieveDimens.iconStatus))
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (row.result.kind == RowResultUi.Kind.RUNNING) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                Text(
+                    row.result.text.localized(),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (row.result.kind == RowResultUi.Kind.DONE) FontWeight.SemiBold else FontWeight.Normal),
+                    color = when (row.result.kind) {
+                        RowResultUi.Kind.DONE -> c.newValue
+                        RowResultUi.Kind.FAILED -> c.danger
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = if (row.result.kind == RowResultUi.Kind.FAILED) 2 else 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         FileCheckbox(row.fileName, row.checked, row.checkable, onToggle)
     }
 }

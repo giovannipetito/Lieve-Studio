@@ -565,7 +565,10 @@ class AppGraphTest {
                 p.inputStream.bufferedReader().readText() to row.path.toFile().lastModified() / 1000
             }
             fun set(date: String, time: String) = ds().rows.first().input.id.let { dates.updateDate(it, date); dates.updateTime(it, time) }
-            fun finish() = waitUntil(120_000) { ds().summary != null && !ds().running }
+            fun finish() {
+                waitUntil(120_000) { ds().summary != null && !ds().running }
+                javax.swing.SwingUtilities.invokeAndWait {} // i tasti si ricalcolano nello stesso passaggio sul thread della UI
+            }
             fun apply() { dates.requestApply(); dates.confirmApply(); finish() }
             fun picture(name: String) {
                 val shots = File(System.getProperty("lieve.screenshots") ?: return).apply { mkdirs() }
