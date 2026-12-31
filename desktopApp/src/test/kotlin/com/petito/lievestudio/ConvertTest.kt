@@ -158,6 +158,24 @@ class ConvertTest {
         assertTrue(folder.list()!!.none { it.startsWith(".lieve-") })
     }
 
+    @Test fun messageWhenEveryFormatIsCorrect() = app("a.jpg" to "a", "b.jpeg" to "b", "c.mp4" to "c") {
+        assertTrue(state.rows.all { it.result.text.it == "Già corretto" })
+        assertEquals("Tutti i formati sono già corretti.", state.status?.text?.it)
+        assertEquals("All formats are already correct.", state.status?.text?.en)
+        assertEquals(MessageKind.SUCCESS, state.status?.kind)
+        snap("49-min-convertire-gia-corretti")
+        // Un finto JPG, anche se non convertibile, non è corretto.
+        File(folder, "d.jpg").writeText("GIF89a"); waitUntil { state.rows.size == 4 }
+        assertEquals(null, state.status)
+        File(folder, "d.jpg").delete(); waitUntil { state.rows.size == 3 }
+        assertEquals("Tutti i formati sono già corretti.", state.status?.text?.it)
+        // Dopo una conversione resta il suo esito.
+        File(folder, "e.heic").writeText("e"); waitUntil { state.rows.size == 4 }
+        assertEquals(null, state.status)
+        convert.setAll(true); run()
+        assertEquals("1 file convertito", state.status?.text?.it)
+    }
+
     @Test fun realFakeJpgsBecomeJpg() {
         if (!realTools()) return
         app(override = module {}, prepare = { folder ->

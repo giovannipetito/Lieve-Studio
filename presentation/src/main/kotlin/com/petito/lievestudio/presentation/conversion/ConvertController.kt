@@ -42,7 +42,12 @@ data class ConvertUiState(
     val cancelling: Boolean = false,
     val progress: ProgressUi? = null,
     val summary: SummaryUi? = null,
+    /** Ogni riga è "Già corretto". */
+    val allCorrect: Boolean = false,
 ) {
+    /** Sotto la tabella: l'esito dell'ultima conversione o, se non c'è nulla da convertire, lo dice. */
+    val status: SummaryUi?
+        get() = summary ?: if (allCorrect) SummaryUi(Res.string.convert_all_correct.text(), MessageKind.SUCCESS) else null
     val pending: Boolean get() = selectedCount > 0
     val canConvert: Boolean get() = selectedCount > 0 && !running
     val convertLabel: Localized get() = Res.string.convert_files.text(Format.files(selectedCount))
@@ -145,6 +150,7 @@ class ConvertController(
                 allFiles = available.isNotEmpty() && available.all { it.id in selected },
                 editable = available.isNotEmpty() && !state.running,
                 selectedCount = selected.size,
+                allCorrect = !snap?.items.isNullOrEmpty() && available.isEmpty() && snap!!.items.all { it.realFormat == null && it.fileName !in results },
             )
         }
     }

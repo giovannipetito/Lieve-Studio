@@ -188,6 +188,7 @@
     <!-- Convertire -->
     <string name="convert_column_current">Formato attuale</string>
     <string name="convert_column_new">Nuovo formato</string>
+    <string name="convert_all_correct">Tutti i formati sono già corretti.</string>
     <string name="convert_not_supported">Non convertibile</string>
     <string name="convert_not_needed">Già corretto</string>
     <string name="convert_files">Converti %1$s</string>

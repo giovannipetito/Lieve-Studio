@@ -188,6 +188,7 @@
     <!-- Convertire -->
     <string name="convert_column_current">Current format</string>
     <string name="convert_column_new">New format</string>
+    <string name="convert_all_correct">All formats are already correct.</string>
     <string name="convert_not_supported">Not convertible</string>
     <string name="convert_not_needed">Already correct</string>
     <string name="convert_files">Convert %1$s</string>

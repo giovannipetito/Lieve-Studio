@@ -22,7 +22,7 @@ fun ConvertScreen(controller: ConvertController) {
     val state by controller.state.collectAsState()
     TabScaffold(
         leading = { AllFilesCheckbox(state.allFiles, state.editable, controller::setAll) },
-        status = { OperationStatus(state.progress, state.cancelling, state.summary) },
+        status = { OperationStatus(state.progress, state.cancelling, state.status) },
         actions = {
             if (state.running) {
                 SecondaryButton(Res.string.cancel.localized(), controller::cancel, enabled = !state.cancelling)
