@@ -44,7 +44,10 @@ fun OperationStatus(progress: ProgressUi?, cancelling: Boolean, summary: Summary
                 if (cancelling) Res.string.cancelling.localized() else progress.text.localized(),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            LinearProgressIndicator(
+                progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                drawStopIndicator = {}, // senza il punto colorato che Material mette sempre in fondo alla barra
+            )
         }
     } else {
         summary?.let { StatusLine(it.text.localized(), it.kind) }

@@ -6,7 +6,6 @@
     <string name="error_folder_not_writable">Non posso scrivere in questa cartella.</string>
     <string name="unknown">sconosciuto</string>
     <string name="error_no_active_folder">Nessuna cartella attiva.</string>
-    <string name="log_lines_omitted">… %1$s righe omesse …</string>
     <string name="error_file_exists">%1$s esiste già</string>
     <string name="choose_folder">Scegli una cartella</string>
     <string name="files_one">1 file</string>
@@ -18,7 +17,6 @@
     <string name="joined_with_and">%1$s e %2$s</string>
     <string name="error_operation_in_progress">Un'altra operazione è in corso.</string>
     <string name="cancelling">Annullamento…</string>
-    <string name="log_copied">Registro copiato. Può contenere nomi di file e percorsi personali.</string>
     <string name="not_available">Non disponibile</string>
     <string name="thumbnail_unavailable">Anteprima non disponibile</string>
     <string name="video">Video</string>
@@ -134,8 +132,6 @@
     <string name="dates_file_fields_not_updated">Campi non aggiornati: %1$s</string>
     <string name="dates_filesystem_mismatch">La data di modifica letta non coincide (%1$s).</string>
     <string name="dates_filesystem_error">Impossibile impostare le date del file.</string>
-    <string name="dates_non_numeric_one">1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.</string>
-    <string name="dates_non_numeric_other">%1$s file non hanno un nome numerico. Correggi i nomi in Rinominare per modificare date e orari.</string>
     <string name="dates_duplicate_numbers">Alcuni numeri sono duplicati (es. 3.JPG e 3.MOV, oppure 3 e 003): riceveranno lo stesso istante.</string>
     <string name="dates_range_no_match">L'intervallo %1$s non corrisponde a nessun file.</string>
     <string name="dates_error_skipped_hour">Un orario cade nell'ora che non esiste per il passaggio all'ora legale. Scegli un altro orario.</string>
@@ -145,7 +141,6 @@
     <string name="dates_warning_offset_to_choose">da scegliere</string>
     <string name="dates_warning_repeated_hour">Ora ripetuta: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Numero duplicato</string>
-    <string name="dates_warning_number_out_of_range">Numero fuori dominio</string>
     <string name="dates_preview_reading">Lettura…</string>
     <string name="dates_result_updated_one">1 file aggiornato</string>
     <string name="dates_result_updated_other">%1$s file aggiornati</string>
@@ -159,6 +154,12 @@
     <string name="dates_result_cancelled">Operazione annullata: le date già scritte restano.</string>
     <string name="all_files">Tutti i file</string>
     <string name="dates_updating">Aggiornamento %1$s di %2$s</string>
+    <string name="dates_restoring">Ripristino %1$s di %2$s</string>
+    <string name="dates_restored">Ripristinate le vecchie date di %1$s.</string>
+    <string name="dates_restore_skipped">File cambiati o spostati nel frattempo, non ripristinati: %1$s.</string>
+    <string name="dates_restore_cancelled">Operazione annullata: premi di nuovo Annulla modifiche per ripristinare gli altri file.</string>
+    <string name="dates_file_not_restored">Vecchie date non ripristinate del tutto.</string>
+    <string name="dates_original_unreadable">Date attuali non leggibili: il file non è stato modificato.</string>
     <string name="dates_field_from">Da</string>
     <string name="dates_field_to">A</string>
     <string name="dates_range_add">Aggiungi intervallo</string>
@@ -181,10 +182,9 @@
     <string name="select_file">Seleziona %1$s</string>
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">Modifica file: %1$s</string>
-    <string name="copy_log">Copia registro</string>
     <string name="dates_confirm_title_one">Aggiornare 1 file originale?</string>
     <string name="dates_confirm_title_other">Aggiornare %1$s file originali?</string>
-    <string name="dates_confirm_no_backup">Le date verranno modificate senza creare copie di sicurezza.</string>
+    <string name="dates_confirm_restorable">Finché non cambi cartella o chiudi l'app puoi ripristinare le vecchie date con Annulla modifiche.</string>
     <string name="dates_confirm_button">Aggiorna</string>
 
     <!-- Convertire -->
@@ -221,8 +221,6 @@
     <string name="compress_saved">Risparmiati %1$s</string>
     <string name="compress_optimized_count">Già ottimizzati: %1$s</string>
     <string name="compress_failed_count">Non riusciti: %1$s</string>
-    <string name="compress_log_unknown_version">versione sconosciuta</string>
-    <string name="compress_log_cancelled">Annullato dall'utente. File temporanei rimossi, file già compressi conservati.</string>
 
     <!-- Operazioni in corso e chiusura -->
     <string name="operation_rename">Rinomina in corso</string>

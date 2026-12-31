@@ -12,7 +12,7 @@ su una cartella di foto e video:
 - **Comprime** foto e video scelti in tabella: il file compresso prende il nome dell'originale, che va nel Cestino:
   JPEG con jpegli (4:4:4, stessa risoluzione), PNG senza perdita con oxipng, video in HEVC (CRF 26,
   preset Medium o Slow). Data, posizione e gli altri metadati restano; HEIC, HEIF e file con un risparmio sotto il 10% non cambiano;
-- **imposta Date e orari** nei metadati (data + ora + numero del file in minuti,
+- **imposta Date e orari** nei metadati (data + ora + numero del file in minuti, o posizione in tabella se i nomi non sono tutti numerici,
   per intervalli o per tutti i file).
 
 Interfaccia in italiano (predefinita) e inglese, tema chiaro e scuro: si scelgono dall'ingranaggio in alto

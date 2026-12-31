@@ -6,7 +6,6 @@ import com.petito.lievestudio.domain.compression.CompressionProfile
 import com.petito.lievestudio.domain.compression.OutputNamePolicy
 import com.petito.lievestudio.domain.compression.ProcessedTimeTracker
 import com.petito.lievestudio.domain.compression.ProgressMath
-import com.petito.lievestudio.domain.dates.DateExclusionReason
 import com.petito.lievestudio.domain.dates.DateRuleInput
 import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.domain.dates.DateWarning
@@ -136,7 +135,6 @@ class DatesTest {
         assertEquals(10, plan.assignments.size)
         assertEquals(LocalDateTime.of(2026, 8, 20, 12, 6), plan.assignments.first { it.number == 6L }.target)
         assertEquals(LocalDateTime.of(2026, 8, 21, 9, 7), plan.assignments.first { it.number == 7L }.target)
-        assertEquals(2, plan.exclusions.count { it.reason == DateExclusionReason.NO_RULE })
         assertTrue(plan.canApply)
     }
 
@@ -152,23 +150,30 @@ class DatesTest {
         assertFalse(inverted.canApply)
     }
 
-    /** D04: 008 e 8 sono lo stesso numero (duplicato visibile); i non numerici sono esclusi. */
+    /** D04: 008 e 8 sono lo stesso numero (duplicato visibile). */
     @Test fun d04DecimalAndDuplicates() {
-        val items = listOf(item("008.JPG"), item("8.MOV"), item("IMG_1.JPG"))
+        val items = listOf(item("008.JPG"), item("8.MOV"), item("11.JPG"))
         val plan = DateRules.plan(items, listOf(rule(1, LocalDate.of(2026, 1, 1), LocalTime.of(10, 0), 1, 10)), false, zone, null)
         assertEquals(2, plan.assignments.size)
         assertTrue(plan.assignments.all { it.target == LocalDateTime.of(2026, 1, 1, 10, 8) && DateWarning.DUPLICATE_NUMBER in it.warnings })
-        assertEquals(DateExclusionReason.NOT_NUMERIC, plan.exclusions.single().reason)
     }
 
-    /** ALL: tutti i numerici con la prima riga; con nomi non numerici la conferma resta sospesa. */
+    /** ALL: tutti i file con la prima riga, un minuto per numero. */
     @Test fun allMode() {
         val ok = DateRules.plan((1..5).map { item("$it.JPG") }, listOf(rule(1, LocalDate.of(2026, 8, 20), LocalTime.of(9, 0), null, null)), true, zone, null)
         assertEquals(5, ok.assignments.size)
         assertTrue(ok.canApply)
-        val incomplete = DateRules.plan(listOf(item("1.JPG"), item("IMG.JPG")), listOf(rule(1, LocalDate.of(2026, 8, 20), LocalTime.of(9, 0), null, null)), true, zone, null)
-        assertTrue(incomplete.blockedByNames)
-        assertFalse(incomplete.canApply)
+        assertFalse(ok.byPosition)
+    }
+
+    /** Basta un nome non numerico: tutti i file, un minuto per posizione (prima i numeri, poi i nomi), senza intervalli. */
+    @Test fun withoutNumericNamesThePositionCounts() {
+        val items = listOf("IMG_10.JPG", "IMG_9.JPG", "7.JPG", "7.MOV", "99999999999999999999.JPG").map(::item)
+        val plan = DateRules.plan(items, listOf(rule(1, LocalDate.of(2026, 8, 20), LocalTime.of(9, 0), null, null)), false, zone, null)
+        assertTrue(plan.byPosition && plan.canApply)
+        assertEquals(listOf("7.JPG", "7.MOV", "99999999999999999999.JPG", "IMG_9.JPG", "IMG_10.JPG"), plan.assignments.map { it.item.fileName })
+        assertEquals((1..5).map { LocalDateTime.of(2026, 8, 20, 9, it) }, plan.assignments.map { it.target })
+        assertTrue(plan.assignments.all { it.warnings.isEmpty() })
     }
 
     /** D05: ora inesistente (ora legale) bloccante; ora ripetuta richiede una scelta esplicita. */

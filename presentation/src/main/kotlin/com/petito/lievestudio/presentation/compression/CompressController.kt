@@ -7,21 +7,16 @@ import com.petito.lievestudio.application.compression.CompressionOutcome
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.operation.OperationBusyException
 import com.petito.lievestudio.application.port.AppDispatchers
-import com.petito.lievestudio.application.port.ClipboardPort
-import com.petito.lievestudio.application.preferences.DiagnosticBuffer
 import com.petito.lievestudio.domain.compression.CompressionPreset
 import com.petito.lievestudio.domain.compression.CompressionRules
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.model.MediaId
 import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.model.MediaKind
-import com.petito.lievestudio.domain.text.Language
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.joinLocalized
-import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.presentation.common.Format
 import com.petito.lievestudio.presentation.common.MediaRowUi
-import com.petito.lievestudio.presentation.common.MessageCenter
 import com.petito.lievestudio.presentation.common.MessageKind
 import com.petito.lievestudio.presentation.common.ProgressUi
 import com.petito.lievestudio.presentation.common.RowResultUi
@@ -52,7 +47,6 @@ data class CompressUiState(
     val cancelling: Boolean = false,
     val progress: ProgressUi? = null,
     val summary: SummaryUi? = null,
-    val hasLog: Boolean = false,
 ) {
     val canCompress: Boolean get() = selectedCount > 0 && !running
     val compressLabel: Localized get() = Res.string.compress_files.text(Format.files(selectedCount))
@@ -65,8 +59,6 @@ private data class FileResult(val ui: RowResultUi, val originalBytes: Long, val 
 class CompressController(
     private val session: FolderSession,
     private val compressFiles: CompressFiles,
-    private val clipboard: ClipboardPort,
-    private val messages: MessageCenter,
     dispatchers: AppDispatchers,
 ) : SafeCanceller {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
@@ -83,7 +75,6 @@ class CompressController(
     /** Per nome: il file compresso è un file nuovo sul disco, con lo stesso nome. */
     private var results: Map<String, FileResult> = emptyMap()
     private var job: Job? = null
-    private val log = DiagnosticBuffer()
 
     init {
         scope.launch {
@@ -99,8 +90,7 @@ class CompressController(
             job?.cancel()
             resetChoices()
             results = emptyMap()
-            log.clear()
-            _state.update { it.copy(summary = null, hasLog = false) }
+            _state.update { it.copy(summary = null) }
         }
         snapshot = snap
         publish()
@@ -183,9 +173,8 @@ class CompressController(
         if (!_state.value.canCompress) return
         val items = snap.items.filter { it.id in selected }
         val outcomes = mutableListOf<CompressionOutcome>()
-        log.clear()
         results = results - items.map { it.fileName }.toSet()
-        _state.update { it.copy(running = true, cancelling = false, summary = null, hasLog = false) }
+        _state.update { it.copy(running = true, cancelling = false, summary = null) }
         publish()
 
         val listener = object : CompressionListener {
@@ -193,8 +182,6 @@ class CompressController(
 
             override fun onFile(index: Int, item: MediaItem) {
                 title = Res.string.compress_running.text(index + 1, items.size, item.fileName.asShown())
-                if (index > 0) log.append("")
-                log.append("[${index + 1}/${items.size}] ${snap.folderName}/${item.fileName.asShown()}")
                 show(0.0, title)
             }
 
@@ -206,13 +193,9 @@ class CompressController(
             private fun show(fraction: Double, text: Localized) =
                 _state.update { it.copy(progress = ProgressUi(text, ((outcomes.size + fraction) / items.size).toFloat())) }
 
-            override fun onLog(line: Localized) = log.append(line)
-
             override fun onResult(item: MediaItem, outcome: CompressionOutcome) {
                 outcomes += outcome
                 val result = resultUi(outcome)
-                log.append(raw("→ ") + result.text)
-                (outcome as? CompressionOutcome.Failed)?.detail?.let(log::append)
                 val bytes = (outcome as? CompressionOutcome.Success)?.outputBytes ?: item.sizeBytes
                 results = results + (item.fileName to FileResult(result, item.sizeBytes, bytes))
                 publish()
@@ -225,7 +208,6 @@ class CompressController(
                 compressFiles(snap, items, preset, listener)
             } catch (e: CancellationException) {
                 cancelled = true
-                log.append(Res.string.compress_log_cancelled.text())
             } catch (e: OperationBusyException) {
                 busy = true
             }
@@ -233,7 +215,7 @@ class CompressController(
             session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
             if (snapshot?.sessionId == snap.sessionId) {
                 val summary = if (busy) SummaryUi(Res.string.error_operation_in_progress.text(), MessageKind.WARNING) else summary(outcomes, cancelled)
-                _state.update { it.copy(summary = summary, hasLog = !busy) }
+                _state.update { it.copy(summary = summary) }
             }
             _state.update { it.copy(running = false, cancelling = false, progress = null) }
             if (!busy) resetChoices()
@@ -280,12 +262,6 @@ class CompressController(
     }
 
     override fun cancelSafely() = cancel()
-
-    /** Copia il registro nella lingua mostrata a schermo. */
-    fun copyLog(language: Language) {
-        clipboard.copy(log.text()[language])
-        messages.show(Res.string.log_copied.text(), MessageKind.INFO)
-    }
 
     fun close() = scope.cancel()
 }

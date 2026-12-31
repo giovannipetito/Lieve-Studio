@@ -188,6 +188,9 @@ interface MetadataWriter {
      */
     suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult
 
+    /** Riporta gli stessi tre campi ai valori di [tags], gruppo per gruppo; quelli che non c'erano si tolgono. */
+    suspend fun restoreDates(file: Path, tags: List<MetadataTag>): MetadataWriteResult
+
     /**
      * Copia in [target] tutti i metadati di [source]: date, GPS, orientamento, profilo colore.
      * [upright]: i pixel di [target] sono già dritti, quindi l'orientamento diventa quello normale.
@@ -305,10 +308,6 @@ interface PreferencesStore {
     /** null = mai scelta: si usa [Language.DEFAULT]. */
     fun readLanguage(): Language?
     fun writeLanguage(language: Language): Result<Unit>
-}
-
-interface ClipboardPort {
-    fun copy(text: String)
 }
 
 enum class ExternalTool(val displayName: String) {

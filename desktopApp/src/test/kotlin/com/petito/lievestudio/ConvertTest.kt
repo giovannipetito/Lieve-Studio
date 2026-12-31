@@ -75,11 +75,11 @@ class ConvertTest {
             val out = System.getProperty("lieve.screenshots")?.let(::File) ?: return
             out.mkdirs()
             window.selectTab(Tab.CONVERT); waitUntil { window.state.value.tab == Tab.CONVERT }
-            val scene = ImageComposeScene(760 * 2, 560 * 2, Density(2f)) {
+            val scene = uiScene(760 * 2, 560 * 2, Density(2f)) {
                 LieveTheme(false) { MainContent(window, numbering, convert, scope.get(), scope.get(), leadingInset = 0.dp) }
             }
             scene.settle()
-            File(out, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "$name.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
             scene.close()
         }
         fun close() { convert.close(); numbering.close(); window.close(); scope.close() }

@@ -1,8 +1,6 @@
 package com.petito.lievestudio.platform
 
-import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.domain.text.Language
-import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.FolderPicker
 import com.petito.lievestudio.application.port.HostPlatform
@@ -14,8 +12,6 @@ import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.JFileChooser
@@ -93,8 +89,3 @@ class SystemDesktopShell(private val host: HostPlatform) : DesktopShell {
     }.getOrDefault(false)
 }
 
-class AwtClipboard : ClipboardPort {
-    override fun copy(text: String) {
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
-    }
-}

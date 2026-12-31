@@ -1,7 +1,6 @@
 package com.petito.lievestudio.application.compression
 
 import com.petito.lievestudio.domain.text.Localized
-import com.petito.lievestudio.domain.text.localizedText
 import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.application.folder.FolderSession
 import com.petito.lievestudio.application.numbering.sameFile
@@ -46,7 +45,6 @@ interface CompressionListener {
 
     /** Avanzamento del video in corso; [remainingSeconds] null finché non è stimabile. */
     fun onProgress(fraction: Double, remainingSeconds: Double?)
-    fun onLog(line: Localized)
     fun onResult(item: MediaItem, outcome: CompressionOutcome)
 }
 
@@ -57,7 +55,7 @@ sealed interface CompressionOutcome {
 
     /** Risparmio troppo piccolo: il file resta com'è. */
     data object AlreadyOptimized : CompressionOutcome
-    data class Failed(val message: Localized, val detail: Localized? = null) : CompressionOutcome
+    data class Failed(val message: Localized) : CompressionOutcome
 }
 
 /**
@@ -104,7 +102,7 @@ class CompressFiles(
             val output = dir.resolve("output.${item.extension?.lowercase()}")
             val failure = when (item.kind) {
                 MediaKind.VIDEO -> encodeVideo(source, output, preset, listener)
-                MediaKind.PHOTO -> compressPhoto(source, output, listener)
+                MediaKind.PHOTO -> compressPhoto(source, output)
             }
             if (failure != null) return failure
             val written = files.size(output) ?: 0L
@@ -119,17 +117,16 @@ class CompressFiles(
         } catch (e: CancellationException) {
             throw e
         } catch (e: FileOperationException) {
-            return CompressionOutcome.Failed(messageFor(e), e.text)
+            return CompressionOutcome.Failed(messageFor(e))
         } catch (e: Exception) {
-            return CompressionOutcome.Failed(Res.string.compress_error_disk.text(), e.localizedText())
+            return CompressionOutcome.Failed(Res.string.compress_error_disk.text())
         } finally {
             withContext(NonCancellable) { tempDir?.let { files.deletePrivateDirectory(it) } }
         }
     }
 
-    private suspend fun compressPhoto(source: Path, output: Path, listener: CompressionListener): CompressionOutcome.Failed? {
+    private suspend fun compressPhoto(source: Path, output: Path): CompressionOutcome.Failed? {
         val result = photos.compress(source, output)
-        result.log.forEach { listener.onLog(raw(it)) }
         return result.error?.let { CompressionOutcome.Failed(it) }
     }
 
@@ -138,33 +135,29 @@ class CompressFiles(
     ): CompressionOutcome.Failed? {
         val duration = when (val r = probe(source)) {
             is VideoProbeResult.Ok -> r.probe.durationSeconds
-            is VideoProbeResult.Failed -> return CompressionOutcome.Failed(r.message, raw(r.raw.trim()).takeIf { it.isNotBlank() })
+            is VideoProbeResult.Failed -> return CompressionOutcome.Failed(r.message)
         }
         val tracker = ProcessedTimeTracker()
         val start = clock.nanos()
         var finished: EncodeEvent.Finished? = null
         encoder.encode(EncodeRequest(source, output, preset.toolValue)).collect { event ->
             when (event) {
-                is EncodeEvent.Started -> {
-                    listener.onLog(raw("FFmpeg ") + (event.toolVersion?.let(::raw) ?: Res.string.compress_log_unknown_version.text()))
-                    listener.onLog(raw(event.commandLine))
-                }
+                is EncodeEvent.Started, is EncodeEvent.Diagnostic -> Unit
                 is EncodeEvent.Progress -> {
                     tracker.offer(event.outTimeSeconds)
                     ProgressMath.fraction(duration, tracker.maxSeconds)?.let { fraction ->
                         listener.onProgress(fraction, ProgressMath.remainingSeconds((clock.nanos() - start) / 1e9, fraction))
                     }
                 }
-                is EncodeEvent.Diagnostic -> listener.onLog(raw(event.line))
                 is EncodeEvent.Finished -> finished = event
             }
         }
         // Serve il codice 0: `progress=end` da solo non basta.
         val end = finished
-        if (end?.exitCode != 0) return CompressionOutcome.Failed(messageFor(end?.failure, end?.exitCode), end?.failureLine)
+        if (end?.exitCode != 0) return CompressionOutcome.Failed(messageFor(end?.failure, end?.exitCode))
         // FFmpeg non conserva data di ripresa, posizione e modello: senza l'originale andrebbero persi.
         val copied = metadata.copyAll(source, output)
-        return copied.error?.let { CompressionOutcome.Failed(it, raw(copied.log)) }
+        return copied.error?.let { CompressionOutcome.Failed(it) }
     }
 
     /**
@@ -180,7 +173,7 @@ class CompressFiles(
             files.moveNoReplace(copy, source)
             null
         } catch (e: FileOperationException) {
-            CompressionOutcome.Failed(Res.string.compress_error_replace_failed.text(copy.fileName), e.text)
+            CompressionOutcome.Failed(Res.string.compress_error_replace_failed.text(copy.fileName))
         }
     }
 

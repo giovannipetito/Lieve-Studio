@@ -15,7 +15,6 @@ import com.petito.lievestudio.presentation.compression.CompressController
 import com.petito.lievestudio.strings.*
 import com.petito.lievestudio.ui.components.AllFilesCheckbox
 import com.petito.lievestudio.ui.components.ButtonGap
-import com.petito.lievestudio.ui.components.LocalLanguage
 import com.petito.lievestudio.ui.components.PrimaryButton
 import com.petito.lievestudio.ui.components.SecondaryButton
 import com.petito.lievestudio.ui.components.Segment
@@ -26,7 +25,6 @@ import com.petito.lievestudio.ui.components.localized
 @Composable
 fun CompressScreen(controller: CompressController) {
     val state by controller.state.collectAsState()
-    val language = LocalLanguage.current
     TabScaffold(
         leading = {
             // Vale solo per i video: senza video nella cartella è disattivato.
@@ -39,9 +37,6 @@ fun CompressScreen(controller: CompressController) {
             )
             ButtonGap()
             AllFilesCheckbox(state.allFiles, state.editable, controller::setAll)
-        },
-        trailing = {
-            if (state.hasLog) SecondaryButton(Res.string.copy_log.localized(), { controller.copyLog(language) })
         },
         status = { OperationStatus(state.progress, state.cancelling, state.summary) },
         actions = {

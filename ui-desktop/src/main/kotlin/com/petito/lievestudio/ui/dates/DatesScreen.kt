@@ -112,7 +112,7 @@ fun DatesScreen(controller: DatesController) {
             if (state.running && state.progress != null) {
                 SecondaryButton(Res.string.cancel.localized(), controller::cancelRun, enabled = !state.cancelling)
             } else {
-                SecondaryButton(Res.string.discard_changes.localized(), controller::discardChanges, enabled = state.pending)
+                SecondaryButton(Res.string.discard_changes.localized(), controller::discardChanges, enabled = state.pending || state.canRestore)
                 ButtonGap()
                 PrimaryButton(state.applyLabel.localized(), controller::requestApply, enabled = state.canApply)
             }
@@ -151,12 +151,15 @@ private fun RulesForm(state: DatesUiState, controller: DatesController, onPickDa
         Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.rows.forEach { row -> RuleRow(state, row, highlighted = row.active && state.rows.size > 1 && !state.allMode, controller, onPickDate, onPickTime) }
         }
-        Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            SquareIconButton(LieveIcons.Add, Res.string.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
+        // Altezza fissa: senza "+" la tabella non si sposta.
+        Row(Modifier.padding(top = 3.dp).height(LieveDimens.controlHeight), verticalAlignment = Alignment.CenterVertically) {
+            if (!state.byPosition) {
+                SquareIconButton(LieveIcons.Add, Res.string.dates_range_add.localized(), enabled = state.canAddRange, onClick = controller::addRow)
+                Spacer(Modifier.width(FieldGap))
+            }
             // Il primo avviso sta qui, su una riga: la tabella resta all'altezza di quelle degli altri tab.
             val blocking = state.blockingText
             (blocking ?: state.notices.firstOrNull())?.let {
-                Spacer(Modifier.width(FieldGap))
                 StatusLine(it.localized(), if (blocking != null) MessageKind.ERROR else MessageKind.WARNING, maxLines = 1)
             }
         }
@@ -191,20 +194,22 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
                     enabled = row.dateTimeEnabled, isError = row.timeError, placeholder = "HH:mm",
                     modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
                 )
-                StepperField(
-                    value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
-                    onStep = { controller.stepFrom(id, it.toLong()) },
-                    accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true, placeholder = Res.string.dates_field_from.localized(),
-                    enabled = row.boundsEnabled, isError = row.fromError,
-                    modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
-                )
-                StepperField(
-                    value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
-                    onStep = { controller.stepTo(id, it.toLong()) },
-                    accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true, placeholder = Res.string.dates_field_to.localized(),
-                    enabled = row.boundsEnabled, isError = row.toError,
-                    modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
-                )
+                if (!state.byPosition) {
+                    StepperField(
+                        value = row.input.fromText, onValueChange = { controller.updateFrom(id, it) },
+                        onStep = { controller.stepFrom(id, it.toLong()) },
+                        accessibleLabel = Res.string.dates_field_from_range.localized(n), numeric = true, placeholder = Res.string.dates_field_from.localized(),
+                        enabled = row.boundsEnabled, isError = row.fromError,
+                        modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
+                    )
+                    StepperField(
+                        value = row.input.toText, onValueChange = { controller.updateTo(id, it) },
+                        onStep = { controller.stepTo(id, it.toLong()) },
+                        accessibleLabel = Res.string.dates_field_to_range.localized(n), numeric = true, placeholder = Res.string.dates_field_to.localized(),
+                        enabled = row.boundsEnabled, isError = row.toError,
+                        modifier = Modifier.padding(end = FieldGap).width(FieldWidth),
+                    )
+                }
             }
             // I campi di un intervallo non attivo sono bloccati: un clic in qualsiasi punto lo rende attivo.
             if (row.activatable) {
@@ -214,7 +219,7 @@ private fun RuleRow(state: DatesUiState, row: DateRowUi, highlighted: Boolean, c
                 )
             }
         }
-        Box(Modifier.width(EndColumn)) {
+        if (!state.byPosition) Box(Modifier.width(EndColumn)) {
             if (row.index == 1) {
                 AllFilesCheckbox(state.allMode, state.editable, controller::setAll)
             } else {
@@ -305,7 +310,11 @@ private fun PreviewTable(state: DatesUiState, controller: DatesController) {
                                 Text(it.localized(), style = MaterialTheme.typography.bodySmall, color = if (row.blocking) c.danger else c.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        FileCheckbox(row.fileName, row.checked, row.checkable) { controller.toggleFile(row.id) }
+                        if (state.byPosition) {
+                            Spacer(Modifier.width(CheckColumnWidth)) // le colonne restano allineate a quelle degli altri tab
+                        } else {
+                            FileCheckbox(row.fileName, row.checked, row.checkable) { controller.toggleFile(row.id) }
+                        }
                     }
                     HorizontalDivider(color = c.rowDivider)
                 }
@@ -321,7 +330,7 @@ private fun Dialogs(state: DatesUiState, controller: DatesController) {
         AlertDialog(
             onDismissRequest = controller::cancelDialog,
             title = { Text(if (c.count == 1) Res.string.dates_confirm_title_one.localized() else Res.string.dates_confirm_title_other.localized(c.count)) },
-            text = { Text(Res.string.dates_confirm_no_backup.localized()) },
+            text = { Text(Res.string.dates_confirm_restorable.localized()) },
             confirmButton = { PrimaryButton(Res.string.dates_confirm_button.localized(), controller::confirmApply) },
             dismissButton = { QuietButton(Res.string.cancel.localized(), controller::cancelDialog) },
         )

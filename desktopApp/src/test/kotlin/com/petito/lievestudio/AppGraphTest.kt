@@ -103,7 +103,7 @@ class AppGraphTest {
         val scope = startTestKoin().createScope<MainWindowScope>("language")
         val window = scope.get<WindowController>()
         assertEquals(Language.IT, window.state.value.language, "italiano predefinito")
-        val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+        val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
                 MainContent(window, scope.get(), scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
@@ -129,7 +129,7 @@ class AppGraphTest {
         val scope = startTestKoin().createScope<MainWindowScope>("drag")
         val window = scope.get<WindowController>()
         val numbering = scope.get<NumberingController>()
-        val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+        val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
                 MainContent(window, numbering, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
@@ -137,15 +137,15 @@ class AppGraphTest {
         fun order() = numbering.state.value.rows.map { it.currentName }
         fun snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
             out.mkdirs()
-            File(out, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "$name.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
         fun mouse(type: PointerEventType, y: Float) =
-            scene.sendPointerEvent(type, Offset(300f, y) * 2f, button = if (type == PointerEventType.Move) null else PointerButton.Primary)
+            scene.pointer(type, Offset(300f, y) * 2f, button = if (type == PointerEventType.Move) null else PointerButton.Primary)
         try {
             window.dropOnHeader(listOf(folder))
             waitUntil { numbering.state.value.rows.size == names.size }
             scene.settle()
-            val first = 213f + BAR_GAP * 2 + ADD_ROW // centro della prima riga, senza avvisi sopra la tabella
+            val first = 177f + TABS + BAR_GAP * 2 + ADD_ROW // centro della prima riga, senza avvisi sopra la tabella
             val row = 45f
 
             mouse(PointerEventType.Move, first)
@@ -205,14 +205,14 @@ class AppGraphTest {
         val dates = scope.get<DatesController>()
         try {
             for ((width, height) in listOf(WIDTH to HEIGHT, 760 to 560)) {
-                val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+                val scene = uiScene(width * 2, height * 2, Density(2f)) {
                     LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, scope.get(), leadingInset = 0.dp) }
                 }
                 // Dal bordo superiore delle tabelle alla barra dei pulsanti.
-                val area = (160 + BAR_GAP * 2 + ADD_ROW).toInt() * 2 until (height - 50) * 2
+                val area = (124 + TABS + BAR_GAP * 2 + ADD_ROW).toInt() * 2 until (height - 50) * 2
                 fun content(tab: Tab): List<Int> {
                     window.selectTab(tab); scene.settle(12)
-                    val image = scene.render(System.nanoTime())
+                    val image = scene.frame()
                     System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
                         out.mkdirs()
                         File(out, "23-vuoto-$width-$tab.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
@@ -281,13 +281,13 @@ class AppGraphTest {
             waitUntil { dates.state.value.hasFolder }
             assertEquals(true, dates.state.value.noMedia)
             window.selectTab(Tab.DATES)
-            val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+            val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
                 LieveTheme(false) { MainContent(window, scope.get(), scope.get(), dates, scope.get(), leadingInset = 0.dp) }
             }
             scene.settle()
             System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
                 out.mkdirs()
-                File(out, "24-senza-foto.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(out, "24-senza-foto.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
             }
             scene.close()
 
@@ -310,12 +310,12 @@ class AppGraphTest {
         val scope = startTestKoin().createScope<MainWindowScope>("time")
         val window = scope.get<WindowController>()
         val dates = scope.get<DatesController>()
-        fun scene(width: Int, height: Int) = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+        fun scene(width: Int, height: Int) = uiScene(width * 2, height * 2, Density(2f)) {
             LieveTheme(false) { MainContent(window, scope.get(), scope.get(), dates, scope.get(), leadingInset = 0.dp) }
         }
         fun ImageComposeScene.snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
             out.mkdirs()
-            File(out, "$name.png").writeBytes(render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "$name.png").writeBytes(frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
         try {
             window.dropOnHeader(listOf(folder))
@@ -369,7 +369,7 @@ class AppGraphTest {
         val scope = startTestKoin().createScope<MainWindowScope>("undo")
         val window = scope.get<WindowController>()
         val numbering = scope.get<NumberingController>()
-        val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+        val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
             LieveTheme(false) {
                 MainContent(window, numbering, scope.get(), scope.get(), scope.get(), leadingInset = 0.dp)
             }
@@ -457,7 +457,7 @@ class AppGraphTest {
             window.selectTab(tab)
             prepare()
             Thread.sleep(700)
-            val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+            val scene = uiScene(width * 2, height * 2, Density(2f)) {
                 LieveTheme(dark) {
                     CompositionLocalProvider(LocalThumbnails provides thumbs) {
                         MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp)
@@ -466,7 +466,7 @@ class AppGraphTest {
             }
             scene.settle(20)
             scene.act()
-            val image = scene.render(System.nanoTime())
+            val image = scene.frame()
             File(out, "$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
             scene.close()
         }
@@ -488,15 +488,18 @@ class AppGraphTest {
         // Dimensione minima della finestra (760 × 560): niente tagli né sovrapposizioni.
         shot("05-min-numera", false, Tab.NUMBERING, 760, 560)
         shot("07-min-comprimi", false, Tab.COMPRESS, 760, 560)
-        // I nomi della cartella di prova non sono numerici: Datare è bloccato.
-        shot("25-date-bloccate", false, Tab.DATES)
-        assertTrue(dates.state.value.blocked)
+        // I nomi della cartella di prova non sono numerici: in Datare restano solo data e ora.
+        shot("25-date-senza-numeri", false, Tab.DATES)
+        assertTrue(dates.state.value.byPosition)
+        dates.updateTime(dates.state.value.rows.first().input.id, "09:00")
+        shot("25-date-senza-numeri-modificate", false, Tab.DATES)
+        dates.discardChanges()
         // Stesso stato in inglese: anche avvisi ed esiti già a schermo cambiano lingua.
         window.setLanguage(Language.EN)
         shot("10-en-number", false, Tab.NUMBERING, act = { openSettings() })
         shot("12-en-compress", false, Tab.COMPRESS)
         shot("14-en-min-number", false, Tab.NUMBERING, 760, 560)
-        shot("26-en-min-dates-blocked", true, Tab.DATES, 760, 560)
+        shot("26-en-min-dates-names", true, Tab.DATES, 760, 560)
         window.setLanguage(Language.IT)
 
         // Copia con nomi numerici per il modulo delle date.
@@ -551,6 +554,68 @@ class AppGraphTest {
             window.dropOnHeader(listOf(work))
             waitUntil { window.state.value.folder.status == FolderStatus.READY && numbering.state.value.canRename }
 
+            // 0. Datare con i nomi originali, non numerici: tutti i file, un minuto per posizione.
+            fun ds() = dates.state.value
+            waitUntil { ds().byPosition && !ds().metadataLoading && ds().canApply }
+            assertEquals("Aggiorna 10 file", ds().applyLabel.it)
+            assertEquals(false, ds().pending || ds().canRestore)
+            /** Campi data e data di modifica di ogni file, nell'ordine della tabella, letti senza passare dall'app. */
+            fun onDisk() = ds().preview.map { row ->
+                val p = ProcessBuilder("/usr/local/bin/exiftool", "-a", "-G1", "-s", "-DateTimeOriginal", "-CreateDate", "-ModifyDate", row.path.toString()).start()
+                p.inputStream.bufferedReader().readText() to row.path.toFile().lastModified() / 1000
+            }
+            fun set(date: String, time: String) = ds().rows.first().input.id.let { dates.updateDate(it, date); dates.updateTime(it, time) }
+            fun finish() = waitUntil(120_000) { ds().summary != null && !ds().running }
+            fun apply() { dates.requestApply(); dates.confirmApply(); finish() }
+            fun picture(name: String) {
+                val shots = File(System.getProperty("lieve.screenshots") ?: return).apply { mkdirs() }
+                val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+                    LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
+                }
+                scene.settle(20)
+                File(shots, "$name.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
+            }
+            window.selectTab(Tab.DATES)
+            val original = onDisk()
+            // Interrotto a metà: il tasto resta acceso con gli stessi valori, per riprovare.
+            set("2024/01/05", "10:00")
+            dates.requestApply(); dates.confirmApply()
+            waitUntil(60_000) { ds().progress?.text?.it?.startsWith("Aggiornamento 3") == true }
+            dates.cancelRun(); finish()
+            assertEquals(true, ds().canApply && ds().pending && ds().canRestore)
+            assertEquals("10:00", ds().rows.single().input.timeText)
+            assertEquals("2024/01/05  10:01", ds().preview.first().current.it)
+            // Secondo aggiornamento, completo.
+            set("2025/03/10", "15:00"); apply()
+            ds().let { s ->
+                assertEquals("10 file aggiornati.", s.summary?.text?.it)
+                assertEquals((1..10).map { "2025/03/10  15:%02d".format(it) }, s.preview.map { it.current.it })
+                assertEquals(List(10) { "—" }, s.preview.map { it.next.it })
+                assertEquals("Aggiorna 0 file", s.applyLabel.it)
+                assertEquals(false, s.pending || s.canApply)
+                assertEquals(true, s.canRestore)
+            }
+            Thread.sleep(2_000) // la rilettura automatica della cartella non toglie l'esito
+            assertEquals("10 file aggiornati.", ds().summary?.text?.it)
+            picture("43-datare-aggiornato")
+            // Con una modifica in sospeso "Annulla modifiche" toglie solo quella.
+            set("2025/03/11", "15:00"); assertEquals(true, ds().canApply)
+            dates.discardChanges()
+            assertEquals(false, ds().running || ds().canApply)
+            // Poi ripristina le date di partenza, non quelle del primo aggiornamento, e riaccende il tasto.
+            dates.discardChanges(); finish()
+            assertEquals("Ripristinate le vecchie date di 10 file.", ds().summary?.text?.it)
+            assertEquals(original, onDisk())
+            assertEquals(false, ds().canRestore || ds().pending)
+            assertEquals(true, ds().canApply)
+            assertEquals("Aggiorna 10 file", ds().applyLabel.it)
+            picture("44-datare-ripristinato")
+            // Il ripristino vale anche dopo una rinomina.
+            apply()
+            waitUntil { numbering.state.value.canRename && !window.state.value.tabsLocked }
+            window.selectTab(Tab.NUMBERING)
+
             // 1. Rinominare: 10 media → 1..10, il file AAE resta intatto.
             numbering.rename()
             waitUntil(30_000) { !numbering.state.value.running && numbering.state.value.canUndo }
@@ -563,6 +628,11 @@ class AppGraphTest {
             // 2. Date: ALL dal 2026/08/20 09:00, un minuto per numero.
             window.selectTab(Tab.DATES)
             waitUntil { dates.state.value.hasFolder && !dates.state.value.metadataLoading }
+            waitUntil { !ds().byPosition && ds().canRestore }
+            assertEquals(false, ds().canApply)
+            dates.discardChanges(); finish()
+            assertEquals("Ripristinate le vecchie date di 10 file.", ds().summary?.text?.it)
+            assertEquals(original, onDisk())
             dates.setAll(true)
             val id = dates.state.value.rows.first().input.id
             dates.updateDate(id, "2026/08/20"); dates.updateTime(id, "09:00")
@@ -576,11 +646,11 @@ class AppGraphTest {
             assertEquals(10, dated.preview.size)
             assertEquals("2026/08/20  09:03", dated.preview.first { it.fileName.startsWith("3.") }.current.it)
             System.getProperty("lieve.screenshots")?.let { out ->
-                val scene = ImageComposeScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
+                val scene = uiScene(WIDTH * 2, HEIGHT * 2, Density(2f)) {
                     LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
                 }
                 scene.settle(20)
-                File(out, "42-datare-finito.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(out, "42-datare-finito.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
             }
             val jpg = work.toFile().listFiles()!!.first { it.name.startsWith("3.") }
@@ -598,11 +668,11 @@ class AppGraphTest {
 
             fun compressShot(name: String, width: Int, height: Int, dark: Boolean) {
                 val shots = File(System.getProperty("lieve.screenshots") ?: return).apply { mkdirs() }
-                val scene = ImageComposeScene(width * 2, height * 2, Density(2f)) {
+                val scene = uiScene(width * 2, height * 2, Density(2f)) {
                     LieveTheme(dark) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
                 }
                 scene.settle(20)
-                File(shots, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(shots, "$name.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
             }
 
@@ -632,6 +702,15 @@ class AppGraphTest {
                 .inputStream.bufferedReader().readText().trim()
             println("Output ${out.name}: $codec")
             assertEquals("hevc,hvc1", codec)
+
+            // 4. Ripristino dopo la compressione: il file sostituito si salta e si segnala, gli altri tornano com'erano.
+            waitUntil { ds().canRestore && !ds().metadataLoading }
+            dates.discardChanges(); finish()
+            println("Ripristino: ${ds().summary?.text?.it}")
+            kotlin.test.assertTrue("non ripristinati: " in ds().summary!!.text.it)
+            val restored = onDisk()
+            assertEquals(original.last(), restored.last())
+            kotlin.test.assertTrue(ds().preview.first { it.fileName == video.fileName }.current.it.startsWith("2026/08/20"))
             kotlin.test.assertTrue(work.toFile().listFiles()!!.none { it.name.startsWith(".lieve-") })
         } finally {
             numbering.close(); dates.close(); compress.close(); window.close()
@@ -649,14 +728,33 @@ class AppGraphTest {
         /** Centro del campo Lingua nel pannello Impostazioni, con finestra 960 × 760. */
         val LANGUAGE_FIELD = Offset(WIDTH - 90f, 138f)
 
-        val CALENDAR_ICON = Offset(32f, 134f + BAR_GAP * 2)
+        val CALENDAR_ICON = Offset(32f, 98f + TABS + BAR_GAP * 2)
 
         /** Icona dell'orologio nella prima riga di Datare. */
-        val CLOCK_ICON = Offset(179f, 134f + BAR_GAP * 2)
+        val CLOCK_ICON = Offset(179f, 98f + TABS + BAR_GAP * 2)
     }
 }
 
-internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { render(System.nanoTime()); Thread.sleep(40) }
+/** Come nell'app: scene, disegno e clic sul thread dell'interfaccia, lo stesso su cui i controller aggiornano lo stato. */
+private fun <T> onUi(block: () -> T): T {
+    if (javax.swing.SwingUtilities.isEventDispatchThread()) return block()
+    val task = java.util.concurrent.FutureTask(block)
+    javax.swing.SwingUtilities.invokeLater(task)
+    return try { task.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+}
+
+internal fun uiScene(width: Int, height: Int, density: Density, content: @androidx.compose.runtime.Composable () -> Unit) =
+    onUi { ImageComposeScene(width, height, density, content = content) }
+
+internal fun ImageComposeScene.frame() = onUi { render(System.nanoTime()) }
+
+internal fun ImageComposeScene.pointer(type: PointerEventType, at: Offset, button: PointerButton? = null) =
+    onUi { sendPointerEvent(type, at, button = button) }
+
+internal fun ImageComposeScene.settle(frames: Int = 8) = repeat(frames) { frame(); Thread.sleep(40) }
+
+/** Altezza dei tab: le posizioni dei clic la seguono se cambia nel tema. */
+internal val TABS = com.petito.lievestudio.ui.theme.LieveDimens.tabBarHeight.value
 
 /** Distanza della zona di rilascio dai tab e dai controlli: le posizioni dei clic la seguono se cambia nel tema. */
 internal val BAR_GAP = com.petito.lievestudio.ui.theme.LieveDimens.folderBarGap.value
@@ -667,9 +765,9 @@ internal val ADD_ROW = com.petito.lievestudio.ui.theme.LieveDimens.addRowHeight.
 /** Clic del mouse in coordinate dp della finestra. */
 internal fun ImageComposeScene.click(at: Offset) {
     val px = at * 2f
-    sendPointerEvent(PointerEventType.Move, px)
-    sendPointerEvent(PointerEventType.Press, px, button = PointerButton.Primary)
-    sendPointerEvent(PointerEventType.Release, px, button = PointerButton.Primary)
+    pointer(PointerEventType.Move, px)
+    pointer(PointerEventType.Press, px, button = PointerButton.Primary)
+    pointer(PointerEventType.Release, px, button = PointerButton.Primary)
     settle(12)
 }
 

@@ -7,6 +7,8 @@ import com.petito.lievestudio.presentation.conversion.ConvertController
 import com.petito.lievestudio.application.compression.CompressFiles
 import com.petito.lievestudio.application.compression.ProbeVideo
 import com.petito.lievestudio.application.dates.ApplyDates
+import com.petito.lievestudio.application.dates.DatesHistory
+import com.petito.lievestudio.application.dates.RestoreDates
 import com.petito.lievestudio.application.dates.PreviewDates
 import com.petito.lievestudio.application.dates.ReadMediaDetails
 import com.petito.lievestudio.application.folder.ClassifyFolderDrop
@@ -21,7 +23,6 @@ import com.petito.lievestudio.application.numbering.TwoPhaseRenamer
 import com.petito.lievestudio.application.numbering.UndoRenames
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
-import com.petito.lievestudio.application.port.ClipboardPort
 import com.petito.lievestudio.application.port.DesktopShell
 import com.petito.lievestudio.application.port.FileOperations
 import com.petito.lievestudio.application.port.FileTimeWriter
@@ -42,7 +43,6 @@ import com.petito.lievestudio.application.port.ToolInventory
 import com.petito.lievestudio.application.port.VideoEncoder
 import com.petito.lievestudio.application.port.VideoProbePort
 import com.petito.lievestudio.application.port.ZoneProvider
-import com.petito.lievestudio.application.preferences.CopyOperationLog
 import com.petito.lievestudio.application.preferences.LanguageSettings
 import com.petito.lievestudio.application.preferences.ThemeSettings
 import com.petito.lievestudio.infrastructure.filesystem.NioFileOperations
@@ -64,7 +64,6 @@ import com.petito.lievestudio.infrastructure.tools.ToolLocator
 import com.petito.lievestudio.infrastructure.video.FfmpegVideoEncoder
 import com.petito.lievestudio.infrastructure.video.FfprobeVideoProbe
 import com.petito.lievestudio.platform.AppDirectories
-import com.petito.lievestudio.platform.AwtClipboard
 import com.petito.lievestudio.platform.AwtFolderPicker
 import com.petito.lievestudio.platform.SystemDesktopShell
 import com.petito.lievestudio.presentation.common.MediaDetailsCache
@@ -132,7 +131,6 @@ val mediaToolsModule = module {
 /** Servizi di piattaforma selezionati per sistema operativo del runtime. */
 fun platformModule(host: HostPlatform): Module = module {
     single { WindowFrameHolder() }
-    single<ClipboardPort> { AwtClipboard() }
     single<DesktopShell> { SystemDesktopShell(get()) }
     single<FolderPicker> {
         val holder = get<WindowFrameHolder>()
@@ -153,7 +151,6 @@ val useCasesModule = module {
     factory { PickFolder(get()) }
     factory { ClassifyFolderDrop(get()) }
     factory { LoadThumbnail(get()) }
-    factory { CopyOperationLog(get()) }
     factory { TwoPhaseRenamer(get(), get()) }
 }
 
@@ -171,12 +168,14 @@ val presentationModule = module {
         scoped { ConvertFiles(get(), get(), get(), get(), get(), get()) }
         scoped { UndoRenames(get(), get(), get(), get(), get()) }
         scoped { RecoverInterruptedRename(get(), get(), get()) }
-        scoped { ApplyDates(get(), get(), get(), get(), get(), get()) }
+        scoped { DatesHistory() }
+        scoped { ApplyDates(get(), get(), get(), get(), get(), get(), get()) }
+        scoped { RestoreDates(get(), get(), get(), get(), get(), get(), get()) }
         scoped { CompressFiles(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { NumberingController(get(), get(), get(), get(), get(), get(), get(), get()) }
-        scoped { DatesController(get(), get(), get(), get(), get(), get(), get()) }
+        scoped { DatesController(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         scoped { ConvertController(get(), get(), get()) }
-        scoped { CompressController(get(), get(), get(), get(), get()) }
+        scoped { CompressController(get(), get(), get()) }
         scoped {
             WindowController(
                 session = get(),

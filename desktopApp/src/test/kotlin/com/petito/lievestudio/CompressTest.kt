@@ -5,6 +5,7 @@ import com.petito.lievestudio.application.port.EncodeFailure
 import com.petito.lievestudio.application.port.EncodeRequest
 import com.petito.lievestudio.application.port.ExternalTool
 import com.petito.lievestudio.application.port.HostPlatform
+import com.petito.lievestudio.application.port.MetadataTag
 import com.petito.lievestudio.application.port.MetadataWriteResult
 import com.petito.lievestudio.application.port.MetadataWriter
 import com.petito.lievestudio.application.port.PhotoCompression
@@ -60,6 +61,7 @@ class CompressTest {
         }
 
         override suspend fun writeDates(file: Path, value: LocalDateTime) = MetadataWriteResult(0, emptyList(), null, "")
+        override suspend fun restoreDates(file: Path, tags: List<MetadataTag>) = MetadataWriteResult(0, emptyList(), null, "")
 
         override suspend fun copyAll(source: Path, target: Path, upright: Boolean) =
             MetadataWriteResult(0, emptyList(), if (source.fileName.toString().startsWith("senzadati")) raw("metadati non copiati") else null, "")
@@ -148,7 +150,6 @@ class CompressTest {
             assertEquals(RowResultUi.Kind.FAILED, result("rotto.mp4"))
             assertEquals(MessageKind.ERROR, state.summary!!.kind)
             assertEquals("3 file compressi  ·  Risparmiati 1 kB  ·  Già ottimizzati: 2 file  ·  Non riusciti: 3 file", state.summary!!.text.it)
-            assertTrue(state.hasLog)
             // A lavoro finito il modulo torna ai valori iniziali.
             assertFalse(state.pending); assertEquals(CompressionPreset.MEDIUM, state.preset)
 

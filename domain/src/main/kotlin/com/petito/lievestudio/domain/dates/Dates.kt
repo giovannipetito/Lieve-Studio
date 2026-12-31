@@ -62,6 +62,7 @@ enum class OverlapChoice { EARLIER_OFFSET, LATER_OFFSET }
 
 data class DateAssignment(
     val item: MediaItem,
+    /** Numero nel nome, oppure posizione in tabella: sono i minuti da aggiungere all'ora. */
     val number: Long,
     val ruleId: RuleId,
     val target: LocalDateTime?,
@@ -73,29 +74,20 @@ data class DateAssignment(
             (DateWarning.DST_OVERLAP in warnings && offset == null)
 }
 
-enum class DateExclusionReason { NOT_NUMERIC, OUT_OF_RANGE_NUMBER, NO_RULE }
-
-data class DateExclusion(val item: MediaItem, val reason: DateExclusionReason)
-
 data class DatePlan(
-    val allMode: Boolean,
+    /** Almeno un file senza nome numerico: vale la posizione in tabella e si aggiornano tutti i file. */
+    val byPosition: Boolean,
     val zone: ZoneId,
     val assignments: List<DateAssignment>,
-    val exclusions: List<DateExclusion>,
     val issues: List<RuleIssue>,
     val matchCounts: Map<RuleId, Int>,
 ) {
-    val nonNumericCount: Int get() = exclusions.count { it.reason != DateExclusionReason.NO_RULE }
     val hasBlockingIssues: Boolean get() = issues.any { it.blocking }
     val needsOverlapChoice: Boolean get() = assignments.any { DateWarning.DST_OVERLAP in it.warnings && it.offset == null }
     val hasGap: Boolean get() = assignments.any { DateWarning.DST_GAP in it.warnings }
 
-    /** Basta un file senza nome numerico per sospendere ogni modifica: prima si correggono i nomi. */
-    val blockedByNames: Boolean get() = nonNumericCount > 0
-
     val canApply: Boolean
-        get() = assignments.isNotEmpty() && !hasBlockingIssues && !blockedByNames &&
-            assignments.none { it.blocking }
+        get() = assignments.isNotEmpty() && !hasBlockingIssues && assignments.none { it.blocking }
 }
 
 object DateRules {
@@ -149,6 +141,16 @@ object DateRules {
         return issues
     }
 
+    fun numberOf(item: MediaItem): Long? = (NumericName.parse(item.fileName) as? NumericName.Result.Number)?.value
+
+    fun byPosition(items: List<MediaItem>): Boolean = items.any { numberOf(it) == null }
+
+    /** Ordine della tabella: per numero, poi per nome i file che non ne hanno uno. */
+    fun ordered(items: List<MediaItem>): List<MediaItem> =
+        items.map { it to (numberOf(it) ?: Long.MAX_VALUE) }.sortedWith(
+            compareBy<Pair<MediaItem, Long>> { it.second }.thenComparing { a, b -> NaturalOrderComparator.compare(a.first.fileName, b.first.fileName) },
+        ).map { it.first }
+
     fun plan(
         items: List<MediaItem>,
         rules: List<DateRuleInput>,
@@ -156,25 +158,17 @@ object DateRules {
         zone: ZoneId,
         overlapChoice: OverlapChoice?,
     ): DatePlan {
-        val issues = validate(rules, allMode).toMutableList()
+        val byPosition = byPosition(items)
+        val all = allMode || byPosition
+        val issues = validate(rules, all).toMutableList()
         val blockingRows = issues.filter { it.blocking }.map { it.ruleId }.toSet()
-        val sorted = items.sortedWith { a, b -> NaturalOrderComparator.compare(a.fileName, b.fileName) }
 
         val assignments = mutableListOf<DateAssignment>()
-        val exclusions = mutableListOf<DateExclusion>()
         val matchCounts = HashMap<RuleId, Int>()
 
-        for (item in sorted) {
-            val number = when (val parsed = NumericName.parse(item.fileName)) {
-                is NumericName.Result.Number -> parsed.value
-                NumericName.Result.NotNumeric -> {
-                    exclusions += DateExclusion(item, DateExclusionReason.NOT_NUMERIC); continue
-                }
-                NumericName.Result.OutOfRange -> {
-                    exclusions += DateExclusion(item, DateExclusionReason.OUT_OF_RANGE_NUMBER); continue
-                }
-            }
-            val rule = if (allMode) {
+        ordered(items).forEachIndexed { index, item ->
+            val number = if (byPosition) index + 1L else numberOf(item)!!
+            val rule = if (all) {
                 rules.firstOrNull()
             } else {
                 rules.firstOrNull { r ->
@@ -182,8 +176,7 @@ object DateRules {
                 }
             }
             if (rule == null || rule.date == null || rule.baseTime == null || rule.id in blockingRows) {
-                if (!allMode) exclusions += DateExclusion(item, DateExclusionReason.NO_RULE)
-                continue
+                return@forEachIndexed
             }
             matchCounts[rule.id] = (matchCounts[rule.id] ?: 0) + 1
             val target = effectiveDateTime(rule.date, rule.baseTime, number)
@@ -215,10 +208,10 @@ object DateRules {
             if (it.number in duplicates) it.copy(warnings = it.warnings + DateWarning.DUPLICATE_NUMBER) else it
         }
 
-        if (!allMode) {
+        if (!all) {
             rules.filter { it.id !in blockingRows && (matchCounts[it.id] ?: 0) == 0 }
                 .forEach { issues += RuleIssue.NoMatches(it.id) }
         }
-        return DatePlan(allMode, zone, withDuplicates, exclusions, issues, matchCounts)
+        return DatePlan(byPosition, zone, withDuplicates, issues, matchCounts)
     }
 }

@@ -7,6 +7,8 @@ import com.petito.lievestudio.domain.text.raw
 import com.petito.lievestudio.domain.text.joinLocalized
 import com.petito.lievestudio.domain.text.Localized
 import com.petito.lievestudio.application.dates.ApplyDates
+import com.petito.lievestudio.application.dates.DatesHistory
+import com.petito.lievestudio.application.dates.RestoreDates
 import com.petito.lievestudio.application.dates.DateFileStatus
 import com.petito.lievestudio.application.dates.DatesOutcome
 import com.petito.lievestudio.application.dates.PreviewDates
@@ -15,9 +17,9 @@ import com.petito.lievestudio.application.operation.OperationBusyException
 import com.petito.lievestudio.application.operation.OperationCoordinator
 import com.petito.lievestudio.application.port.AppDispatchers
 import com.petito.lievestudio.application.port.MetadataSnapshot
-import com.petito.lievestudio.domain.dates.DateExclusionReason
 import com.petito.lievestudio.domain.dates.DatePlan
 import com.petito.lievestudio.domain.dates.DateRuleInput
+import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.domain.dates.DateWarning
 import com.petito.lievestudio.domain.dates.OverlapChoice
 import com.petito.lievestudio.domain.dates.RuleField
@@ -25,8 +27,6 @@ import com.petito.lievestudio.domain.dates.RuleId
 import com.petito.lievestudio.domain.dates.RuleIssue
 import com.petito.lievestudio.domain.model.FolderSnapshot
 import com.petito.lievestudio.domain.dates.DateAssignment
-import com.petito.lievestudio.domain.naming.NaturalOrderComparator
-import com.petito.lievestudio.domain.naming.NumericName
 import com.petito.lievestudio.domain.model.MediaId
 import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.domain.model.MediaKind
@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import java.nio.file.Path
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
+import org.jetbrains.compose.resources.StringResource
 
 /** Testo digitato di una riga: conservato anche quando non è valido. */
 data class DateRowInput(
@@ -105,9 +106,9 @@ data class DatesUiState(
     val allMode: Boolean = false,
     val preview: List<DatePreviewRow> = emptyList(),
     val selectedCount: Int = 0,
-    /** Almeno un file senza nome numerico: tutto disattivato finché non si corregge in Rinominare. */
-    val blocked: Boolean = false,
-    /** Il modulo si può compilare: cartella con foto o video, nomi numerici, nessuna scrittura in corso. */
+    /** Almeno un file senza nome numerico: solo data e ora, valide per tutti i file nell'ordine della tabella. */
+    val byPosition: Boolean = false,
+    /** Il modulo si può compilare: cartella con foto o video, nessuna scrittura in corso. */
     val editable: Boolean = false,
     val canAddRange: Boolean = false,
     /** Valori diversi da quelli iniziali e non ancora scritti nei file. */
@@ -117,6 +118,8 @@ data class DatesUiState(
     val needsOverlapChoice: Boolean = false,
     val overlapChoice: OverlapChoice? = null,
     val canApply: Boolean = false,
+    /** File già aggiornati in questa cartella: si possono riavere le vecchie date. */
+    val canRestore: Boolean = false,
     val metadataLoading: Boolean = false,
     val confirm: DatesConfirmUi? = null,
     val running: Boolean = false,
@@ -128,13 +131,15 @@ data class DatesUiState(
 }
 
 /**
- * Datare: data della riga + ora + numero del file in minuti. Il modulo non scrive
+ * Datare: data della riga + ora + numero del file (o posizione, senza nomi numerici) in minuti. Il modulo non scrive
  * file al cambio di un campo; gli stessi calcolatori alimentano anteprima ed esecuzione.
  */
 class DatesController(
     private val session: FolderSession,
     private val preview: PreviewDates,
     private val applyDates: ApplyDates,
+    private val restoreDates: RestoreDates,
+    private val history: DatesHistory,
     private val details: MediaDetailsCache,
     private val coordinator: OperationCoordinator,
     private val messages: MessageCenter,
@@ -153,6 +158,8 @@ class DatesController(
     private var activeId = initial.id
     private var allMode = false
     private var overlapChoice: OverlapChoice? = null
+    /** Senza nomi numerici: tutti i file aggiornati, non si propone altro finché non cambia data o ora. */
+    private var completed = false
     private var snapshot: FolderSnapshot? = null
     private var metadata: Map<Path, MetadataSnapshot> = emptyMap()
     private var plan: DatePlan? = null
@@ -184,31 +191,38 @@ class DatesController(
         overlapChoice = null
     }
 
-    /** Azzera tutto il modulo, senza conferma. */
+    /** Toglie le modifiche non ancora applicate; se non ce ne sono, ripristina le vecchie date nei file. */
     fun discardChanges() {
         if (_state.value.running) return
+        if (!_pending.value) return restore()
         resetForm()
         _state.update { it.copy(confirm = null) }
         changed()
     }
 
     private val editable: Boolean
-        get() = snapshot?.items?.isNotEmpty() == true && plan?.blockedByNames == false && !_state.value.running
+        get() = snapshot?.items?.isNotEmpty() == true && !_state.value.running
+
+    /** Senza nomi numerici non ci sono né intervalli né caselle. */
+    private val byPosition: Boolean get() = snapshot?.let { DateRules.byPosition(it.items) } == true
 
     override fun cancelSafely() = cancelRun()
 
     private fun onSnapshot(snap: FolderSnapshot?) {
         val previous = snapshot
+        val wasByPosition = byPosition
         val previousVersions = previous?.items.orEmpty().map(::versionOf).toSet()
         snapshot = snap
         if (snap == null) {
             metadata = emptyMap(); resetForm(); recompute(); return
         }
-        // Nuova cartella, oppure cartella che ora blocca il modulo: le modifiche non salvate si azzerano.
-        if (previous?.sessionId != snap.sessionId || snap.items.isEmpty() || snap.items.any { numberOf(it) == null }) {
+        // Nuova cartella, oppure modulo diverso perché sono cambiati i nomi: le modifiche non salvate si azzerano.
+        if (previous?.sessionId != snap.sessionId || snap.items.isEmpty() || byPosition != wasByPosition) {
             resetForm()
             clearOutcome()
+            completed = false
         }
+        if (snap.items.size > previous?.items.orEmpty().size) completed = false // file nuovi, da aggiornare
         val confirm = _state.value.confirm
         if (confirm != null && confirm.revision != snap.revision) {
             _state.update { it.copy(confirm = null) }
@@ -293,12 +307,12 @@ class DatesController(
      */
     fun toggleFile(fileId: MediaId) {
         val snap = snapshot ?: return
-        if (!editable || allMode) return
-        val number = snap.byId(fileId)?.let(::numberOf) ?: return
+        if (!editable || allMode || byPosition) return
+        val number = snap.byId(fileId)?.let(DateRules::numberOf) ?: return
         if (lockedNumbers().any { number in it }) return
         val row = rows.first { it.id == activeId }
         val range = rangeOf(row)
-        val selected = if (range == null) emptyList() else snap.items.mapNotNull(::numberOf).filter { it in range }.distinct().sorted()
+        val selected = if (range == null) emptyList() else snap.items.mapNotNull(DateRules::numberOf).filter { it in range }.distinct().sorted()
         val (from, to) = when {
             range == null || selected.isEmpty() -> number to number
             selected.size == 1 && number == selected.single() -> null to null
@@ -313,8 +327,6 @@ class DatesController(
     /** Cambia quando il file viene rinominato o modificato. */
     private fun versionOf(item: MediaItem): Any = Triple(item.fileName, item.sizeBytes, item.modifiedAt)
 
-    private fun numberOf(item: MediaItem): Long? = (NumericName.parse(item.fileName) as? NumericName.Result.Number)?.value
-
     /** Estremi completi e ordinati, altrimenti null. */
     private fun rangeOf(row: DateRowInput): LongRange? {
         val from = Format.parseBound(row.fromText).valueOrNull() ?: return null
@@ -327,7 +339,7 @@ class DatesController(
 
     /** ALL conserva in memoria i valori: togliendolo il modulo torna com'era e si rivalida. */
     fun setAll(enabled: Boolean) {
-        if (!editable) return
+        if (!editable || byPosition) return
         allMode = enabled
         changed()
     }
@@ -371,10 +383,12 @@ class DatesController(
         )
     }
 
+    private val proposing: Boolean get() = _pending.value || !completed
+
     private fun recompute() {
         val snap = snapshot
         val pending = allMode || rows.size > 1 || rows.first().copy(id = initial.id) != initial
-        if (!pending) overlapChoice = null
+        if (!pending && !byPosition) overlapChoice = null
         _pending.value = pending
         val rules = parsedRules()
         val busy = coordinator.isBusy
@@ -382,11 +396,12 @@ class DatesController(
             plan = null
             _state.update {
                 it.copy(hasFolder = false, noMedia = false, rows = rowUi(emptyList()), allMode = allMode, preview = emptyList(),
-                    blocked = false, editable = false, canAddRange = false, pending = pending, selectedCount = 0, canApply = false, notices = emptyList(), blockingText = null)
+                    byPosition = false, editable = false, canAddRange = false, pending = pending, selectedCount = 0, canApply = false, canRestore = false, notices = emptyList(), blockingText = null)
             }
             return
         }
-        val p = preview(snap, rules, allMode, overlapChoice)
+        // Senza nomi numerici i file sono sempre tutti coinvolti, finché non sono stati aggiornati.
+        val p = preview(snap, rules, allMode, overlapChoice).let { if (it.byPosition && !proposing) it.copy(assignments = emptyList()) else it }
         plan = p
         val indexOf = rows.mapIndexed { i, r -> RuleId(r.id) to i + 1 }.toMap()
         val previewRows = buildPreview(snap, p)
@@ -398,8 +413,6 @@ class DatesController(
             notices += Res.string.dates_range_no_match.text(indexOf[it.ruleId])
         }
         val blocking = when {
-            p.nonNumericCount == 1 -> Res.string.dates_non_numeric_one.text()
-            p.blockedByNames -> Res.string.dates_non_numeric_other.text(p.nonNumericCount)
             p.hasGap -> Res.string.dates_error_skipped_hour.text()
             p.needsOverlapChoice -> Res.string.dates_error_repeated_hour.text()
             else -> null
@@ -412,15 +425,16 @@ class DatesController(
                 allMode = allMode,
                 preview = previewRows,
                 selectedCount = previewRows.count { r -> r.checked },
-                blocked = p.blockedByNames,
+                byPosition = p.byPosition,
                 editable = editable,
-                canAddRange = editable && !allMode && !p.hasBlockingIssues,
+                canAddRange = editable && !allMode && !p.byPosition && !p.hasBlockingIssues,
                 pending = pending,
                 notices = notices,
                 blockingText = blocking,
                 needsOverlapChoice = p.assignments.any { a -> DateWarning.DST_OVERLAP in a.warnings },
                 overlapChoice = overlapChoice,
                 canApply = p.canApply && snap.writable && !busy && !it.running,
+                canRestore = snap.writable && !busy && !it.running && history.canRestore(snap),
             )
         }
     }
@@ -449,15 +463,13 @@ class DatesController(
         }
     }
 
-    /** Tutti i file, per numero; in fondo quelli senza nome numerico. */
+    /** Tutti i file, nell'ordine con cui ricevono le date. */
     private fun buildPreview(snap: FolderSnapshot, p: DatePlan): List<DatePreviewRow> {
         val assigned = p.assignments.associateBy { it.item.id }
-        val rejected = p.exclusions.filter { it.reason != DateExclusionReason.NO_RULE }.associateBy { it.item.id }
         val locked = lockedNumbers()
         val selected = rows.mapNotNull(::rangeOf)
-        val order = compareBy<Pair<MediaItem, Long?>> { it.second ?: Long.MAX_VALUE }
-            .thenComparing { a, b -> NaturalOrderComparator.compare(a.first.fileName, b.first.fileName) }
-        return snap.items.map { it to numberOf(it) }.sortedWith(order).map { (item, number) ->
+        return DateRules.ordered(snap.items).map { item ->
+            val number = DateRules.numberOf(item)
             val a = assigned[item.id]
             val meta = metadata[snap.pathOf(item)]
             DatePreviewRow(
@@ -470,13 +482,11 @@ class DatesController(
                 currentSource = meta?.captureSource,
                 fileModified = meta?.fileModifyDate,
                 next = raw(a?.target?.let { Format.dateTime(it) } ?: "—"),
-                // I nomi non numerici sono già spiegati dall'avviso sopra la tabella.
-                warning = failures[versionOf(item)] ?: a?.let(::warningOf) ?: rejected[item.id]?.takeIf { it.reason != DateExclusionReason.NOT_NUMERIC }
-                    ?.let { Res.string.dates_warning_number_out_of_range.text() },
-                blocking = versionOf(item) in failures || (a?.blocking ?: (item.id in rejected)),
+                warning = failures[versionOf(item)] ?: a?.let(::warningOf),
+                blocking = versionOf(item) in failures || a?.blocking == true,
                 // Conta solo l'intervallo: una data incompleta non toglie la selezione.
-                checked = number != null && (allMode || selected.any { number in it }),
-                checkable = editable && !allMode && number != null && locked.none { number in it },
+                checked = if (p.byPosition) proposing else allMode || selected.any { number!! in it },
+                checkable = editable && !allMode && !p.byPosition && locked.none { number!! in it },
             )
         }
     }
@@ -516,34 +526,56 @@ class DatesController(
             messages.show(Res.string.folder_changed_check_preview.text(), MessageKind.WARNING)
             return
         }
+        run(Res.string.dates_updating, p.assignments.size, ::summary) { onProgress ->
+            applyDates(p, snap, metadata, cancelFlag, onProgress).also {
+                if (p.byPosition) completed = it.complete
+                // Lavoro concluso, anche in parte: non resta nulla in sospeso. Se non è partito, i valori restano;
+                // restano anche se manca qualche file senza numero, così si riprova con le stesse date.
+                if (it.stale == null && (!p.byPosition || completed)) resetForm()
+            }
+        }
+    }
+
+    /** Riporta nei file le date che avevano prima degli aggiornamenti fatti in questa cartella. */
+    private fun restore() {
+        val snap = snapshot ?: return
+        if (!_state.value.canRestore) return
+        run(Res.string.dates_restoring, history.match(snap).count { it.second != null }, ::restoreSummary) { onProgress ->
+            restoreDates(snap, cancelFlag, onProgress).also { if (it.stale == null) completed = false }
+        }
+    }
+
+    private fun run(
+        label: StringResource,
+        total: Int,
+        summaryOf: (DatesOutcome) -> SummaryUi,
+        work: suspend (onProgress: (DatesProgress) -> Unit) -> DatesOutcome,
+    ) {
+        val sessionId = snapshot?.sessionId
         cancelFlag.set(false)
         clearOutcome()
-        _state.update { it.copy(confirm = null, running = true, cancelling = false, progress = progress(DatesProgress(0, p.assignments.size, null))) }
+        _state.update { it.copy(confirm = null, running = true, cancelling = false, progress = progress(label, DatesProgress(0, total, null))) }
         recompute() // tutti i controlli si disattivano subito
         runJob = scope.launch {
             val outcome = try {
-                applyDates(p, snap, metadata, cancelFlag) { pr ->
-                    _state.update { it.copy(progress = progress(pr)) }
-                }
+                work { pr -> _state.update { it.copy(progress = progress(label, pr)) } }
             } catch (e: OperationBusyException) {
                 DatesOutcome(emptyList(), false, Res.string.error_operation_in_progress.text())
             }
-            // Lavoro concluso, anche in parte: non resta nulla in sospeso. Se non è partito, i valori restano.
-            if (outcome.stale == null) resetForm()
             // La cartella è già stata riletta: la tabella riparte con le date nuove insieme all'esito.
-            session.currentSnapshot?.let { if (it.sessionId == snap.sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
+            session.currentSnapshot?.let { if (it.sessionId == sessionId && it.revision != snapshot?.revision) onSnapshot(it) }
             // Una nuova rilettura della cartella annulla la lettura in corso e ne avvia un'altra: si attende l'ultima.
             while (metadataJob?.isActive == true) metadataJob?.join()
             val reasons = outcome.results.associate { it.fileName to it.message }
             failures = buildMap { snapshot?.items?.forEach { item -> reasons[item.fileName]?.let { put(versionOf(item), it) } } }
-            if (snapshot?.sessionId == snap.sessionId) _state.update { it.copy(summary = summary(outcome)) }
+            if (snapshot?.sessionId == sessionId) _state.update { it.copy(summary = summaryOf(outcome)) }
             _state.update { it.copy(running = false, cancelling = false, progress = null) }
             recompute()
         }
     }
 
-    private fun progress(p: DatesProgress): ProgressUi {
-        val text = Res.string.dates_updating.text((p.done + 1).coerceAtMost(p.total), p.total)
+    private fun progress(label: StringResource, p: DatesProgress): ProgressUi {
+        val text = label.text((p.done + 1).coerceAtMost(p.total), p.total)
         val file = p.currentFile?.let { raw("  ·  " + it.asShown()) } ?: Localized.EMPTY
         return ProgressUi(text + file, if (p.total == 0) 0f else p.done.toFloat() / p.total)
     }
@@ -574,6 +606,21 @@ class DatesController(
         val kind = when {
             errors > 0 || partial > 0 -> MessageKind.ERROR
             o.cancelled || notDone > 0 -> MessageKind.WARNING
+            else -> MessageKind.SUCCESS
+        }
+        return SummaryUi(text, kind)
+    }
+
+    private fun restoreSummary(o: DatesOutcome): SummaryUi {
+        o.stale?.let { return SummaryUi(it, MessageKind.WARNING) }
+        val errors = o.count(DateFileStatus.ERROR)
+        var text = Res.string.dates_restored.text(Format.files(o.count(DateFileStatus.UPDATED)))
+        if (errors > 0) text += raw(" ") + Res.string.dates_result_errors.text(errors) + raw(".")
+        if (o.skipped > 0) text += raw(" ") + Res.string.dates_restore_skipped.text(o.skipped)
+        if (o.cancelled) text += raw(" ") + Res.string.dates_restore_cancelled.text()
+        val kind = when {
+            errors > 0 -> MessageKind.ERROR
+            o.cancelled || o.skipped > 0 -> MessageKind.WARNING
             else -> MessageKind.SUCCESS
         }
         return SummaryUi(text, kind)

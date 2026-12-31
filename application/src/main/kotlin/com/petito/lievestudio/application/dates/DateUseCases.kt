@@ -17,10 +17,12 @@ import com.petito.lievestudio.domain.dates.DateRuleInput
 import com.petito.lievestudio.domain.dates.DateRules
 import com.petito.lievestudio.domain.dates.OverlapChoice
 import com.petito.lievestudio.domain.model.FolderSnapshot
+import com.petito.lievestudio.domain.model.MediaItem
 import com.petito.lievestudio.strings.*
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -53,8 +55,36 @@ data class DatesOutcome(
     val results: List<DateFileResult>,
     val cancelled: Boolean,
     val stale: Localized? = null,
+    /** Ripristino: file modificati o spostati dopo l'aggiornamento, quindi non toccati. */
+    val skipped: Int = 0,
 ) {
+    /** Ogni file ha le date richieste. */
+    val complete: Boolean
+        get() = stale == null && results.all { it.status == DateFileStatus.UPDATED || it.status == DateFileStatus.ALREADY_CORRECT }
+
     fun count(status: DateFileStatus) = results.count { it.status == status }
+}
+
+/** Un file alla volta: quello in corso si conclude anche se arriva un annullamento. */
+internal suspend fun <T> processFiles(
+    files: List<T>,
+    nameOf: (T) -> String,
+    cancelRequested: AtomicBoolean,
+    onProgress: (DatesProgress) -> Unit,
+    process: suspend (T) -> DateFileResult,
+): DatesOutcome {
+    var cancelled = false
+    val results = files.mapIndexed { index, file ->
+        if (cancelRequested.get()) {
+            cancelled = true
+            DateFileResult(nameOf(file), DateFileStatus.NOT_PROCESSED)
+        } else {
+            onProgress(DatesProgress(index, files.size, nameOf(file)))
+            withContext(NonCancellable) { process(file) }
+        }
+    }
+    onProgress(DatesProgress(files.size, files.size, null))
+    return DatesOutcome(results, cancelled)
 }
 
 /**
@@ -68,6 +98,7 @@ class ApplyDates(
     private val reader: MetadataReader,
     private val writer: MetadataWriter,
     private val timeWriter: FileTimeWriter,
+    private val history: DatesHistory,
     private val coordinator: OperationCoordinator,
 ) {
     suspend operator fun invoke(
@@ -84,25 +115,11 @@ class ApplyDates(
         if (!plan.canApply) {
             return@runExclusive DatesOutcome(emptyList(), false, Res.string.dates_error_invalid_plan.text())
         }
-        val results = mutableListOf<DateFileResult>()
-        val todo = plan.assignments
-        var cancelled = false
-        todo.forEachIndexed { index, assignment ->
-            if (cancelRequested.get()) {
-                cancelled = true
-                results += DateFileResult(assignment.item.fileName, DateFileStatus.NOT_PROCESSED)
-                return@forEachIndexed
-            }
-            onProgress(DatesProgress(index, todo.size, assignment.item.fileName))
-            // Il file corrente si conclude anche se arriva un annullamento.
-            val result = withContext(NonCancellable) {
-                processOne(snapshot, assignment, currentMetadata[snapshot.pathOf(assignment.item)])
-            }
-            results += result
+        val outcome = processFiles(plan.assignments, { it.item.fileName }, cancelRequested, onProgress) {
+            processOne(snapshot, it, currentMetadata[snapshot.pathOf(it.item)])
         }
-        onProgress(DatesProgress(todo.size, todo.size, null))
         session.refresh()
-        DatesOutcome(results, cancelled)
+        outcome
     }
 
     private suspend fun processOne(
@@ -125,11 +142,20 @@ class ApplyDates(
             return DateFileResult(item.fileName, DateFileStatus.ALREADY_CORRECT)
         }
 
+        // Senza conoscere le date di partenza non si potrebbero ripristinare: il file non si tocca.
+        val original = before?.takeIf { it.error == null } ?: reader.read(listOf(path))[path]?.takeIf { it.error == null }
+            ?: return DateFileResult(item.fileName, DateFileStatus.ERROR, Res.string.dates_original_unreadable.text())
         val write = writer.writeDates(path, target)
         if (!write.succeeded) {
             return DateFileResult(item.fileName, DateFileStatus.ERROR, write.error ?: Res.string.dates_error_exiftool.text())
         }
+        val result = finish(item, path, expected, instant)
+        files.fingerprint(path)?.let { history.record(snapshot, item, original, it) }
+        return result
+    }
 
+    /** Rilettura dei campi appena scritti, poi date del filesystem. */
+    private suspend fun finish(item: MediaItem, path: Path, expected: String, instant: Instant): DateFileResult {
         val after = reader.read(listOf(path))[path]
         val matched = after?.let { tagsMatch(it, expected) } ?: emptyList()
         val present = after?.let { presentTags(it) } ?: emptySet()

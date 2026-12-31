@@ -6,7 +6,6 @@
     <string name="error_folder_not_writable">Cannot write to this folder.</string>
     <string name="unknown">unknown</string>
     <string name="error_no_active_folder">No active folder.</string>
-    <string name="log_lines_omitted">… %1$s lines omitted …</string>
     <string name="error_file_exists">%1$s already exists</string>
     <string name="choose_folder">Choose a folder</string>
     <string name="files_one">1 file</string>
@@ -18,7 +17,6 @@
     <string name="joined_with_and">%1$s and %2$s</string>
     <string name="error_operation_in_progress">Another operation is in progress.</string>
     <string name="cancelling">Cancelling…</string>
-    <string name="log_copied">Log copied. It may contain personal file names and paths.</string>
     <string name="not_available">Not available</string>
     <string name="thumbnail_unavailable">Preview not available</string>
     <string name="video">Video</string>
@@ -134,8 +132,6 @@
     <string name="dates_file_fields_not_updated">Fields not updated: %1$s</string>
     <string name="dates_filesystem_mismatch">The modification date read back does not match (%1$s).</string>
     <string name="dates_filesystem_error">Cannot set the file dates.</string>
-    <string name="dates_non_numeric_one">1 file does not have a numeric name. Fix the name in Rename to edit dates and times.</string>
-    <string name="dates_non_numeric_other">%1$s files do not have a numeric name. Fix the names in Rename to edit dates and times.</string>
     <string name="dates_duplicate_numbers">Some numbers are duplicated (e.g. 3.JPG and 3.MOV, or 3 and 003): they will get the same date and time.</string>
     <string name="dates_range_no_match">Range %1$s does not match any file.</string>
     <string name="dates_error_skipped_hour">A time falls in the hour skipped when daylight saving time starts. Choose another time.</string>
@@ -145,7 +141,6 @@
     <string name="dates_warning_offset_to_choose">to be chosen</string>
     <string name="dates_warning_repeated_hour">Repeated hour: offset %1$s</string>
     <string name="dates_warning_duplicate_number">Duplicate number</string>
-    <string name="dates_warning_number_out_of_range">Number out of range</string>
     <string name="dates_preview_reading">Reading…</string>
     <string name="dates_result_updated_one">1 file updated</string>
     <string name="dates_result_updated_other">%1$s files updated</string>
@@ -159,6 +154,12 @@
     <string name="dates_result_cancelled">Operation cancelled: dates already written are kept.</string>
     <string name="all_files">All files</string>
     <string name="dates_updating">Updating %1$s of %2$s</string>
+    <string name="dates_restoring">Restoring %1$s of %2$s</string>
+    <string name="dates_restored">Old dates restored for %1$s.</string>
+    <string name="dates_restore_skipped">Files changed or moved in the meantime, not restored: %1$s.</string>
+    <string name="dates_restore_cancelled">Operation cancelled: press Discard changes again to restore the other files.</string>
+    <string name="dates_file_not_restored">Old dates not fully restored.</string>
+    <string name="dates_original_unreadable">Current dates cannot be read: the file was not changed.</string>
     <string name="dates_field_from">From</string>
     <string name="dates_field_to">To</string>
     <string name="dates_range_add">Add range</string>
@@ -181,10 +182,9 @@
     <string name="select_file">Select %1$s</string>
     <string name="dates_tooltip_tag">Tag: %1$s</string>
     <string name="dates_tooltip_modified">File modified: %1$s</string>
-    <string name="copy_log">Copy log</string>
     <string name="dates_confirm_title_one">Redate 1 original file?</string>
     <string name="dates_confirm_title_other">Redate %1$s original files?</string>
-    <string name="dates_confirm_no_backup">Dates will be changed without making backup copies.</string>
+    <string name="dates_confirm_restorable">Until you change folder or quit the app, you can restore the old dates with Discard changes.</string>
     <string name="dates_confirm_button">Redate</string>
 
     <!-- Convertire -->
@@ -221,8 +221,6 @@
     <string name="compress_saved">Saved %1$s</string>
     <string name="compress_optimized_count">Already optimized: %1$s</string>
     <string name="compress_failed_count">Failed: %1$s</string>
-    <string name="compress_log_unknown_version">unknown version</string>
-    <string name="compress_log_cancelled">Cancelled by the user. Temporary files removed, files already compressed kept.</string>
 
     <!-- Operazioni in corso e chiusura -->
     <string name="operation_rename">Renaming in progress</string>

@@ -51,6 +51,11 @@ internal object ExifToolArgs {
             file.toAbsolutePath().toString(),
         )
 
+    /** Prima si tolgono i tre campi da ogni gruppo, poi si riscrivono solo quelli che c'erano, con il valore letto. */
+    fun restoreDates(file: Path, tags: List<MetadataTag>): List<String> =
+        listOf("-overwrite_original") + common + listOf("-DateTimeOriginal=", "-CreateDate=", "-ModifyDate=") +
+            tags.map { "-${it.group}:${it.name}=${it.value}" } + file.toAbsolutePath().toString()
+
     /** `-unsafe` e `-icc_profile`: orientamento e profilo colore non sono inclusi in `-all:all`. */
     fun copyAll(source: Path, target: Path, upright: Boolean): List<String> =
         listOf("-overwrite_original") + common + listOf(
@@ -164,6 +169,9 @@ class ExifToolMetadataWriter(
 ) : MetadataWriter {
     override suspend fun writeDates(file: Path, value: LocalDateTime): MetadataWriteResult =
         write(ExifToolArgs.writeDates(file, value.format(DateRules.EXIF_FORMAT)))
+
+    override suspend fun restoreDates(file: Path, tags: List<MetadataTag>): MetadataWriteResult =
+        write(ExifToolArgs.restoreDates(file, tags))
 
     override suspend fun copyAll(source: Path, target: Path, upright: Boolean): MetadataWriteResult =
         write(ExifToolArgs.copyAll(source, target, upright))

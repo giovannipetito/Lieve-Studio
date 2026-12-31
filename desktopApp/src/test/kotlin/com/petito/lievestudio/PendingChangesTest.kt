@@ -53,7 +53,7 @@ class PendingChangesTest {
             window.dropOnHeader(listOf(folder.toPath()))
             waitUntil { window.state.value.folder.status == FolderStatus.READY && state.preview.isNotEmpty() && !state.metadataLoading && order.isNotEmpty() }
         }
-        fun scene() = ImageComposeScene(960 * 2, 760 * 2, Density(2f)) {
+        fun scene() = uiScene(960 * 2, 760 * 2, Density(2f)) {
             LieveTheme(false) { MainContent(window, numbering, scope.get(), dates, compress, leadingInset = 0.dp) }
         }
         fun close() {
@@ -200,29 +200,50 @@ class PendingChangesTest {
         assertEquals(4, state.selectedCount)
     }
 
+    /** Con un nome non numerico: niente intervalli né caselle, data e ora valgono per tutti i file. */
     @Test
-    fun nonNumericNameBlocksAndResets() = app(*numbers(1..3)) {
+    fun nonNumericNamesUpdateEveryFile() = app(*numbers(1..3)) {
         range(0, "1", "3")
         window.selectTab(Tab.DATES)
         dates.addRow()
         locked(true)
-        // Una copia compressa compare da sola nella cartella: l'aggiornamento automatico blocca e azzera.
+        // Una copia compressa compare da sola nella cartella: il modulo cambia e riparte dai valori iniziali.
         File(folder, "3_compressed.mov").writeText("x")
-        waitUntil { state.blocked }
-        assertEquals(listOf("" to ""), bounds)
-        assertFalse(state.pending || state.editable || state.canAddRange || state.canApply)
-        assertEquals("1 file non ha un nome numerico. Correggi il nome in Rinominare per modificare date e orari.", state.blockingText?.it)
-        assertEquals("3_compressed.mov", state.preview.last().fileName)
-        assertEquals(null, state.preview.last().warning)
-        assertEquals(4, state.preview.size)
-        assertTrue(state.preview.none { it.checkable || it.checked })
-        dates.setAll(true); range(0, "1", "2"); click("1.jpg"); dates.stepDate(id(0), 1)
-        assertFalse(state.allMode || state.pending)
-        assertTrue(state.rows.none { it.dateTimeEnabled || it.boundsEnabled })
-        locked(false)
+        waitUntil { state.byPosition }
+        fun next() = state.preview.map { it.next.it }
+        fun untouched() {
+            // Il tasto è già acceso, con la data di oggi e le 12:00, senza bloccare gli altri tab.
+            assertFalse(state.pending || state.canAddRange || state.canRestore)
+            assertTrue(state.canApply)
+            assertEquals((1..4).map { "12:0$it" }, next().map { it.takeLast(5) })
+            assertEquals("Aggiorna 4 file", state.applyLabel.it)
+        }
+        assertEquals(1, state.rows.size)
+        assertEquals(null, state.blockingText)
+        assertEquals(listOf("1.jpg", "2.jpg", "3.jpg", "3_compressed.mov"), state.preview.map { it.fileName })
+        assertTrue(state.editable && state.rows.single().dateTimeEnabled && state.preview.none { it.checkable || it.blocking })
+        untouched(); locked(false)
+        // Caselle, "Tutti i file" e "+" non ci sono e non hanno effetto.
+        dates.setAll(true); click("1.jpg"); dates.addRow()
+        assertFalse(state.allMode); untouched()
+
+        dates.updateDate(id(0), "2026/08/20"); dates.updateTime(id(0), "09:00")
+        assertEquals((1..4).map { "2026/08/20  09:0$it" }, next())
+        assertTrue(state.canApply); locked(true)
+        // Una rilettura della cartella non azzera i valori e un file nuovo prende il suo posto.
         File(folder, "IMG_9.jpg").writeText("x")
         waitUntil { state.preview.size == 5 }
-        assertTrue(state.blockingText!!.it.startsWith("2 file non hanno un nome numerico. Correggi i nomi"))
+        assertEquals("2026/08/20  09:05", state.preview.last().next.it)
+        File(folder, "IMG_9.jpg").delete()
+        waitUntil { state.preview.size == 4 }
+        dates.updateTime(id(0), "25:00")
+        assertTrue(state.rows.single().timeError); assertFalse(state.canApply)
+        dates.discardChanges()
+        untouched(); locked(false)
+        // Tolto il nome non numerico tornano intervalli e caselle.
+        File(folder, "3_compressed.mov").delete()
+        waitUntil { !state.byPosition }
+        assertTrue(state.preview.all { it.checkable })
     }
 
     @Test
@@ -299,7 +320,7 @@ class PendingChangesTest {
         dates.requestApply()
         System.getProperty("lieve.screenshots")?.let { out ->
             val scene = scene(); scene.settle()
-            File(out, "41-datare-conferma.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "41-datare-conferma.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
             scene.close()
         }
         dates.confirmApply()
@@ -318,7 +339,7 @@ class PendingChangesTest {
         assertTrue(state.preview.size == 2 && state.preview.all { it.warning != null && it.blocking && it.checkable })
         System.getProperty("lieve.screenshots")?.let { out ->
             val scene = scene(); scene.settle()
-            File(out, "42-datare-errori.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "42-datare-errori.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
             scene.close()
         }
         click("1.jpg") // una nuova modifica chiude l'esito
@@ -343,7 +364,7 @@ class PendingChangesTest {
             com.petito.lievestudio.presentation.common.Tab.entries.forEach { tab ->
                 window.selectTab(tab); waitUntil { window.state.value.tab == tab }
                 val scene = scene(); scene.settle()
-                File(out, "40-nomi-lunghi-$tab.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(out, "40-nomi-lunghi-$tab.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
             }
         }
@@ -356,7 +377,7 @@ class PendingChangesTest {
         val scene = scene()
         fun snap(name: String) = System.getProperty("lieve.screenshots")?.let(::File)?.let { out ->
             out.mkdirs()
-            File(out, "$name.png").writeBytes(scene.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(out, "$name.png").writeBytes(scene.frame().encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
         try {
             scene.settle(); snap("27-prima-dei-clic")
@@ -367,18 +388,18 @@ class PendingChangesTest {
             assertEquals("2" to "3", bounds.single())
             dates.addRow(); scene.settle()
             assertTrue(state.rows[1].active)
-            scene.click(Offset(318f, 134f + BAR_GAP * 2)) // campo "Da" del primo intervallo, bloccato
+            scene.click(Offset(318f, 98f + TABS + BAR_GAP * 2)) // campo "Da" del primo intervallo, bloccato
             assertTrue(state.rows[0].active)
             locked(true)
             scene.click(Offset(600f, 48f)) // tab Comprimi
             assertEquals(Tab.DATES, window.state.value.tab)
             // Solo passaggio del cursore: sotto il tab disattivato compare il suggerimento.
-            fun below() = org.jetbrains.skia.Bitmap.makeFromImage(scene.render(System.nanoTime())).let { b ->
+            fun below() = org.jetbrains.skia.Bitmap.makeFromImage(scene.frame()).let { b ->
                 (72..90).flatMap { y -> (610..860 step 2).map { x -> b.getColor(x * 2, y * 2) } }
             }
-            scene.sendPointerEvent(PointerEventType.Move, Offset(300f, 700f) * 2f); scene.settle()
+            scene.pointer(PointerEventType.Move, Offset(300f, 700f) * 2f); scene.settle()
             val before = below()
-            scene.sendPointerEvent(PointerEventType.Move, Offset(600f, 48f) * 2f)
+            scene.pointer(PointerEventType.Move, Offset(600f, 48f) * 2f)
             repeat(30) { scene.settle(1) }
             snap("28-tab-bloccato")
             assertTrue(before != below(), "suggerimento visibile")
@@ -401,9 +422,9 @@ class PendingChangesTest {
     }
 
     private companion object {
-        val CHECK_FIRST = Offset(904f, 247f + BAR_GAP * 2)
+        val CHECK_FIRST = Offset(904f, 211f + TABS + BAR_GAP * 2)
         val DISCARD = Offset(752f, 736f)
-        val OPEN_FOLDER get() = Offset(142f, 86f + BAR_GAP)
+        val OPEN_FOLDER get() = Offset(142f, 50f + TABS + BAR_GAP)
         const val ROW = 45f
     }
 }
